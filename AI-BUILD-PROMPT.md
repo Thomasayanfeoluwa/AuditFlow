@@ -1,4 +1,4 @@
-# Document Intake Agent — Master Build Prompt
+# AuditFlow — Master Build Prompt
 
 > **How to use this prompt:**
 > Copy everything from the grey box below and paste it as your first message to the AI you are building with. After that, follow the phase-by-phase instructions. Do not start the next phase until the AI confirms the current phase's "Done when" check passes.
@@ -6,7 +6,7 @@
 ---
 
 ````
-You are helping me build a project called the **Document Intake Agent**.
+You are helping me build a project called **AuditFlow**.
 
 ## What this project does (plain language)
 
@@ -130,7 +130,7 @@ All demo data is made up. No real personal or financial data is used.
 ## Project folder layout (build exactly this)
 
 ```
-doc-intake-agent/
+AuditFlow/
 ├── app/
 │   ├── main.py                  # HTTP routes only
 │   ├── config.py                # settings from environment variables

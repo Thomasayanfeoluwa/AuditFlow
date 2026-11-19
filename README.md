@@ -1,4 +1,4 @@
-# Document Intake Agent
+# AuditFlow
 
 **Software that reads business documents, checks its own work, and asks a person when it is unsure.**
 
@@ -8,7 +8,7 @@ This README has three jobs: explain the project to anyone (Part A and B), tell a
 
 **Build status: nothing is built yet.** Tick the boxes in section 14 only when that phase's "Done when" check passes.
 
-**How this project is used.** This is a personal showcase project, built to show prospective buyers what a document-intake agent can do. It runs on free tiers as they are (Gemini, Groq, OpenRouter, NVIDIA NIM, Neon, Vercel Hobby, Modal Starter and AWS credits). It is a demonstration, not a hosted SaaS, and the demo documents are made up (generated or public samples).
+**How this project is used.** This is a personal showcase project, built to show prospective buyers what AuditFlow can do. It runs on free tiers as they are (Gemini, Groq, OpenRouter, NVIDIA NIM, Neon, Vercel Hobby, Modal Starter and AWS credits). It is a demonstration, not a hosted SaaS, and the demo documents are made up (generated or public samples).
 
 ---
 
@@ -672,7 +672,7 @@ All development tools are free. AI models, Xero and AWS are external services wi
 ## 10. Project structure (build this layout)
 
 ```
-doc-intake-agent/
+AuditFlow/
 ├── app/
 │   ├── main.py                  # HTTP routes only
 │   ├── config.py                # settings from environment
@@ -1248,8 +1248,8 @@ You have API keys for Google Gemini, Groq, OpenRouter and NVIDIA NIM. This table
 ## 17. Target quick start (works after Phase 13)
 
 ```bash
-git clone https://github.com/your-username/doc-intake-agent
-cd doc-intake-agent
+git clone https://github.com/Thomasayanfeoluwa/AuditFlow
+cd AuditFlow
 cp .env.example .env            # add your keys
 docker compose up --build       # app on http://localhost:8000, API docs at /docs
 python -m eval.make_samples     # builds the demo documents
