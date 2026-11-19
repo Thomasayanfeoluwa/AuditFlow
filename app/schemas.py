@@ -1,0 +1,1 @@
+"""Pydantic schemas for Invoice and API request/response shapes. Implemented in Phase 2/5."""
