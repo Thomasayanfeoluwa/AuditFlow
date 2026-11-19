@@ -6,11 +6,11 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: audit_flow
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d audit_flow"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d audit_flow" ]
       interval: 5s
       timeout: 5s
       retries: 10

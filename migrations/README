@@ -1,0 +1,15 @@
+# Migrations
+
+Managed by Alembic.
+
+Create a new migration after changing `app/db/models.py`:
+
+    alembic revision --autogenerate -m "describe the change"
+
+Apply all pending migrations:
+
+    alembic upgrade head
+
+Rollback one step:
+
+    alembic downgrade -1
