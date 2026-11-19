@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+pypdf
+pydantic
+scikit-learn
+httpx
+anthropic
+reportlab
+pytest
+# optional tracing: pip install langfuse, then set LANGFUSE_* keys in .env
