@@ -1,25 +1,12 @@
+"""HTTP routes only. Business logic lives in the modules under app/."""
+
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(
-    title="Document Intake Agent",
-    description="Reads business documents, validates data, and flags uncertainties for review.",
-    version="0.1.0",
-)
+from app.config import settings
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
+app = FastAPI(title=settings.app_name, version=settings.app_version)
 
 @app.get("/health")
-def health_check():
-    return {
-        "status": "healthy",
-        "service": "doc-intake-agent",
-        "version": "0.1.0",
-    }
+def health() -> dict[str, str]:
+    """Liveness probe used by Docker HEALTHCHECK and by CI smoke tests."""
+    return {"status": "ok", "version": settings.app_version}

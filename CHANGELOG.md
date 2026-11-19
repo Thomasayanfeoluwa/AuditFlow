@@ -1,10 +1,12 @@
-# Document Intake Agent
+# Changelog
+
+All notable changes are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
 ### Added
-- Initial project structure created (app, tests, eval, migrations, frontend, deploy, infra, docs)
-- Git repository initialized
-- Basic FastAPI application with `GET /health` endpoint
-- Health check tests with pytest
-- Docker and Docker Compose configuration with PostgreSQL and pgvector
-- Ruff and pytest configuration in `pyproject.toml`
+- Phase 1: repository scaffold, FastAPI `/health` endpoint, docker-compose
+  with PostgreSQL + pgvector, baseline CI (ruff + pytest), project layout
+  matching the README.
