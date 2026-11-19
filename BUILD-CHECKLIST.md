@@ -1,4 +1,4 @@
-# Document Intake Agent — Personal Build Checklist
+# AuditFlow — Personal Build Checklist
 
 Fill this in yourself as you complete each phase.
 **Rule: tick a box only when every item under it passes. Never skip forward.**
