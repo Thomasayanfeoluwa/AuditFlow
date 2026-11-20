@@ -1,0 +1,22 @@
+{
+  "file": "photo_05.jpg",
+  "group": "photo",
+  "split": "dev",
+  "vendor": "Acme Corp",
+  "invoice_number": "INV-2026-0099",
+  "invoice_date": "2026-05-20",
+  "currency": "USD",
+  "subtotal": 1500.0,
+  "tax": 120.0,
+  "total": 1620.0,
+  "line_items": [
+    {
+      "description": "Support",
+      "quantity": 1,
+      "unit_price": 1500.0,
+      "amount": 1500.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "phone_photo"
+}

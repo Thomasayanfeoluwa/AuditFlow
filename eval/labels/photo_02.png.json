@@ -1,0 +1,22 @@
+{
+  "file": "photo_02.png",
+  "group": "photo",
+  "split": "dev",
+  "vendor": "Marseille Textiles",
+  "invoice_number": "MT-2026-0701",
+  "invoice_date": "2026-04-15",
+  "currency": "EUR",
+  "subtotal": 750.0,
+  "tax": 150.0,
+  "total": 900.0,
+  "line_items": [
+    {
+      "description": "Services",
+      "quantity": 1,
+      "unit_price": 750.0,
+      "amount": 750.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "rotation"
+}

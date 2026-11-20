@@ -1,0 +1,22 @@
+{
+  "file": "photo_06.jpg",
+  "group": "photo",
+  "split": "dev",
+  "vendor": "Brieux SARL",
+  "invoice_number": "F-2026-0855",
+  "invoice_date": "2026-06-01",
+  "currency": "EUR",
+  "subtotal": 2000.0,
+  "tax": 400.0,
+  "total": 2400.0,
+  "line_items": [
+    {
+      "description": "Marchandise",
+      "quantity": 1,
+      "unit_price": 2000.0,
+      "amount": 2000.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "phone_photo"
+}

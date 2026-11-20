@@ -1,0 +1,22 @@
+{
+  "file": "messy_05.pdf",
+  "group": "messy",
+  "split": "dev",
+  "vendor": "London Bookshop Ltd",
+  "invoice_number": "LB-2026-0801",
+  "invoice_date": "2026-05-10",
+  "currency": "GBP",
+  "subtotal": 600.0,
+  "tax": 0.0,
+  "total": 600.0,
+  "line_items": [
+    {
+      "description": "Books",
+      "quantity": 15,
+      "unit_price": 40.0,
+      "amount": 600.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "bill_to_above_vendor"
+}

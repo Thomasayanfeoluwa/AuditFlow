@@ -1,0 +1,22 @@
+{
+  "file": "photo_03.jpg",
+  "group": "photo",
+  "split": "dev",
+  "vendor": "Kora Digital Services",
+  "invoice_number": "INV-3001",
+  "invoice_date": "2026-04-05",
+  "currency": "NGN",
+  "subtotal": 250000.0,
+  "tax": 18750.0,
+  "total": 268750.0,
+  "line_items": [
+    {
+      "description": "Web redesign",
+      "quantity": 1,
+      "unit_price": 250000.0,
+      "amount": 250000.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "phone_photo"
+}

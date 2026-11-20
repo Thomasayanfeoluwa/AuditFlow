@@ -1,0 +1,22 @@
+{
+  "file": "messy_01.pdf",
+  "group": "messy",
+  "split": "dev",
+  "vendor": "Kora Digital Services",
+  "invoice_number": "INV-5001",
+  "invoice_date": "2026-05-15",
+  "currency": "NGN",
+  "subtotal": 100000.0,
+  "tax": 7500.0,
+  "total": 107500.0,
+  "line_items": [
+    {
+      "description": "Consulting",
+      "quantity": 1,
+      "unit_price": 100000.0,
+      "amount": 100000.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "order_date_first"
+}

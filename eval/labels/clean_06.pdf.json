@@ -1,0 +1,15 @@
+{
+  "file": "clean_06.pdf",
+  "group": "clean",
+  "split": "dev",
+  "vendor": "Tetra Energy",
+  "invoice_number": null,
+  "invoice_date": "2026-04-10",
+  "currency": "NGN",
+  "subtotal": 25000.0,
+  "tax": 1875.0,
+  "total": 26875.0,
+  "line_items": [],
+  "expected_route": "needs_review",
+  "trap": "prose_no_invoice_number"
+}

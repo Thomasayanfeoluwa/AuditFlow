@@ -1,0 +1,22 @@
+{
+  "file": "photo_04.jpg",
+  "group": "photo",
+  "split": "dev",
+  "vendor": "Harrow & Co",
+  "invoice_number": "H-2026-0088",
+  "invoice_date": "2026-04-12",
+  "currency": "GBP",
+  "subtotal": 300.0,
+  "tax": 60.0,
+  "total": 360.0,
+  "line_items": [
+    {
+      "description": "Consulting",
+      "quantity": 2,
+      "unit_price": 150.0,
+      "amount": 300.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "phone_photo"
+}

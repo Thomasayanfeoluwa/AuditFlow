@@ -1,0 +1,22 @@
+{
+  "file": "clean_04.pdf",
+  "group": "clean",
+  "split": "dev",
+  "vendor": "Brieux SARL",
+  "invoice_number": "F-2026-0587",
+  "invoice_date": "2026-03-14",
+  "currency": "EUR",
+  "subtotal": 1500.0,
+  "tax": 300.0,
+  "total": 1800.0,
+  "line_items": [
+    {
+      "description": "Marchandise",
+      "quantity": 1,
+      "unit_price": 1500.0,
+      "amount": 1500.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "european_number_style"
+}

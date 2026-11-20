@@ -1,0 +1,22 @@
+{
+  "file": "messy_07.pdf",
+  "group": "messy",
+  "split": "locked",
+  "vendor": "Atlas Freight",
+  "invoice_number": "AF-2026-0715",
+  "invoice_date": "2026-05-15",
+  "currency": "USD",
+  "subtotal": 460.0,
+  "tax": 40.0,
+  "total": 500.0,
+  "line_items": [
+    {
+      "description": "Freight",
+      "quantity": 1,
+      "unit_price": 460.0,
+      "amount": 460.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "amount_due_with_previous"
+}

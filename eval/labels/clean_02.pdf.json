@@ -1,0 +1,22 @@
+{
+  "file": "clean_02.pdf",
+  "group": "clean",
+  "split": "dev",
+  "vendor": "Brightline Supply",
+  "invoice_number": "BL-451",
+  "invoice_date": "2026-02-20",
+  "currency": "USD",
+  "subtotal": 1000.0,
+  "tax": 75.0,
+  "total": 1075.0,
+  "line_items": [
+    {
+      "description": "Consulting",
+      "quantity": 2,
+      "unit_price": 500.0,
+      "amount": 1000.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "abbreviated_labels"
+}

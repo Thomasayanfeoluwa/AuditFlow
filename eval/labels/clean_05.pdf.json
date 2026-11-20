@@ -1,0 +1,22 @@
+{
+  "file": "clean_05.pdf",
+  "group": "clean",
+  "split": "dev",
+  "vendor": "London Bookshop Ltd",
+  "invoice_number": "LB-2026-0117",
+  "invoice_date": "2026-03-22",
+  "currency": "GBP",
+  "subtotal": 800.0,
+  "tax": 0.0,
+  "total": 800.0,
+  "line_items": [
+    {
+      "description": "Books",
+      "quantity": 20,
+      "unit_price": 40.0,
+      "amount": 800.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "no_tax"
+}
