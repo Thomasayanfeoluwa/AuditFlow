@@ -232,7 +232,7 @@
       "line_items": [
         {"description": "Marchandise", "quantity": 1, "unit_price": 1500.00, "amount": 1500.00}
       ],
-      "expected_route": "needs_review",
+      "expected_route": "needs_review_note",
       "expected_flags": ["R8"]
     },
     {
@@ -544,7 +544,7 @@
         {"description": "Maintenance", "quantity": 1, "unit_price": 500.00, "amount": 500.00}
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R11"]
+      "expected_flags": ["R8", "R11"]
     },
     {
       "file": "messy_05.pdf",
