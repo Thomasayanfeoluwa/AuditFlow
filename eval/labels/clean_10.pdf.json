@@ -17,6 +17,6 @@
       "amount": 1500.0
     }
   ],
-  "expected_route": "needs_review",
+  "expected_route": "needs_review_note",
   "trap": "near_duplicate_of_clean_04"
 }
