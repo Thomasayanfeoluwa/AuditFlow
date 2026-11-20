@@ -7,3 +7,4 @@ sqlalchemy==2.0.36
 alembic==1.14.0
 pgvector==0.3.6
 reportlab==4.2.5
+pycountry==24.6.1
