@@ -1,0 +1,46 @@
+{
+  "file": "clean_07.pdf",
+  "group": "clean",
+  "split": "dev",
+  "vendor": "Atlas Freight",
+  "invoice_number": "AF-2026-0501",
+  "invoice_date": "2026-02-28",
+  "currency": "USD",
+  "subtotal": 600.0,
+  "tax": 30.0,
+  "total": 630.0,
+  "line_items": [
+    {
+      "description": "Shipping",
+      "quantity": 1,
+      "unit_price": 300.0,
+      "amount": 300.0
+    },
+    {
+      "description": "Handling",
+      "quantity": 1,
+      "unit_price": 50.0,
+      "amount": 50.0
+    },
+    {
+      "description": "Insurance",
+      "quantity": 1,
+      "unit_price": 80.0,
+      "amount": 80.0
+    },
+    {
+      "description": "Customs",
+      "quantity": 1,
+      "unit_price": 120.0,
+      "amount": 120.0
+    },
+    {
+      "description": "Fuel surcharge",
+      "quantity": 1,
+      "unit_price": 50.0,
+      "amount": 50.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "many_line_items"
+}

@@ -1,0 +1,22 @@
+{
+  "file": "photo_08.jpg",
+  "group": "photo",
+  "split": "locked",
+  "vendor": "Atlas Freight",
+  "invoice_number": "AF-2026-0621",
+  "invoice_date": "2026-06-21",
+  "currency": "USD",
+  "subtotal": 400.0,
+  "tax": 32.0,
+  "total": 432.0,
+  "line_items": [
+    {
+      "description": "Freight",
+      "quantity": 1,
+      "unit_price": 400.0,
+      "amount": 400.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "phone_photo"
+}

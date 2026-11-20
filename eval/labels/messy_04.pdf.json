@@ -1,0 +1,22 @@
+{
+  "file": "messy_04.pdf",
+  "group": "messy",
+  "split": "dev",
+  "vendor": "Zenith Systems Ltd",
+  "invoice_number": "ZS-AD-001",
+  "invoice_date": "2026-03-04",
+  "currency": "USD",
+  "subtotal": 500.0,
+  "tax": 40.0,
+  "total": 540.0,
+  "line_items": [
+    {
+      "description": "Maintenance",
+      "quantity": 1,
+      "unit_price": 500.0,
+      "amount": 500.0
+    }
+  ],
+  "expected_route": "needs_review",
+  "trap": "ambiguous_date"
+}

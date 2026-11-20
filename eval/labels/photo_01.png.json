@@ -1,0 +1,22 @@
+{
+  "file": "photo_01.png",
+  "group": "photo",
+  "split": "dev",
+  "vendor": "Zenith Systems Ltd",
+  "invoice_number": "ZS-2026-0301",
+  "invoice_date": "2026-03-01",
+  "currency": "USD",
+  "subtotal": 500.0,
+  "tax": 40.0,
+  "total": 540.0,
+  "line_items": [
+    {
+      "description": "Maintenance",
+      "quantity": 1,
+      "unit_price": 500.0,
+      "amount": 500.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "blur"
+}

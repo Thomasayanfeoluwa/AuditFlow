@@ -1,0 +1,22 @@
+{
+  "file": "messy_03.pdf",
+  "group": "messy",
+  "split": "dev",
+  "vendor": "Brieux SARL",
+  "invoice_number": "F-2026-0901",
+  "invoice_date": "2026-06-15",
+  "currency": "EUR",
+  "subtotal": 500.0,
+  "tax": 100.0,
+  "total": 620.0,
+  "line_items": [
+    {
+      "description": "Marchandise",
+      "quantity": 1,
+      "unit_price": 500.0,
+      "amount": 500.0
+    }
+  ],
+  "expected_route": "needs_review",
+  "trap": "arithmetic_fail"
+}

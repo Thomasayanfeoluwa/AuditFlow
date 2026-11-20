@@ -1,0 +1,22 @@
+{
+  "file": "photo_10.jpg",
+  "group": "photo",
+  "split": "locked",
+  "vendor": "London Bookshop Ltd",
+  "invoice_number": "LB-2026-0705",
+  "invoice_date": "2026-07-05",
+  "currency": "GBP",
+  "subtotal": 400.0,
+  "tax": 0.0,
+  "total": 400.0,
+  "line_items": [
+    {
+      "description": "Books",
+      "quantity": 10,
+      "unit_price": 40.0,
+      "amount": 400.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "phone_photo_shadow"
+}

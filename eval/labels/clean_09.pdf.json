@@ -1,0 +1,22 @@
+{
+  "file": "clean_09.pdf",
+  "group": "clean",
+  "split": "locked",
+  "vendor": "Brightline Supply",
+  "invoice_number": "BL-452",
+  "invoice_date": "2026-03-01",
+  "currency": "USD",
+  "subtotal": 1500.0,
+  "tax": 120.0,
+  "total": 1620.0,
+  "line_items": [
+    {
+      "description": "Maintenance",
+      "quantity": 1,
+      "unit_price": 1500.0,
+      "amount": 1500.0
+    }
+  ],
+  "expected_route": "blocked",
+  "trap": "duplicate_of_clean_03"
+}

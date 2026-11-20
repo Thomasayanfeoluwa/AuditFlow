@@ -1,0 +1,22 @@
+{
+  "file": "clean_01.pdf",
+  "group": "clean",
+  "split": "dev",
+  "vendor": "Acme Corp",
+  "invoice_number": "INV-2026-0001",
+  "invoice_date": "2026-02-15",
+  "currency": "USD",
+  "subtotal": 2500.0,
+  "tax": 200.0,
+  "total": 2700.0,
+  "line_items": [
+    {
+      "description": "Consulting hours",
+      "quantity": 50,
+      "unit_price": 50.0,
+      "amount": 2500.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "none"
+}

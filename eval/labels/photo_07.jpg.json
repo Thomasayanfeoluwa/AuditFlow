@@ -1,0 +1,22 @@
+{
+  "file": "photo_07.jpg",
+  "group": "photo",
+  "split": "dev",
+  "vendor": "Tetra Energy",
+  "invoice_number": "TE-2026-0310",
+  "invoice_date": "2026-06-10",
+  "currency": "NGN",
+  "subtotal": 80000.0,
+  "tax": 6000.0,
+  "total": 86000.0,
+  "line_items": [
+    {
+      "description": "Fuel supply",
+      "quantity": 1,
+      "unit_price": 80000.0,
+      "amount": 80000.0
+    }
+  ],
+  "expected_route": "auto_approve",
+  "trap": "phone_photo"
+}

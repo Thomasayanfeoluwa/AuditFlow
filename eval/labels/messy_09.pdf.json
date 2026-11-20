@@ -1,0 +1,22 @@
+{
+  "file": "messy_09.pdf",
+  "group": "messy",
+  "split": "locked",
+  "vendor": "Zenith Systems Ltd",
+  "invoice_number": "ZS-CN-2026-0001",
+  "invoice_date": "2026-07-01",
+  "currency": "USD",
+  "subtotal": -500.0,
+  "tax": -40.0,
+  "total": -540.0,
+  "line_items": [
+    {
+      "description": "Refund",
+      "quantity": 1,
+      "unit_price": -500.0,
+      "amount": -500.0
+    }
+  ],
+  "expected_route": "needs_review_note",
+  "trap": "credit_note"
+}
