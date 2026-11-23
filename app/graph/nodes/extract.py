@@ -49,7 +49,7 @@ def _parse_response(text: str) -> Invoice | None:
         return None
     try:
         return Invoice(**data)
-    except Exception as exc:  # noqa: BLE001 — any schema mismatch means bad output
+    except Exception as exc:
         logger.warning("model returned JSON that does not match Invoice schema: %s", exc)
         return None
 
@@ -84,7 +84,7 @@ def extract(
                 temperature=0.0,
             ),
         )
-    except Exception as exc:  # noqa: BLE001 — any model-call failure routes to human
+    except Exception as exc:
         logger.warning("Gemini call failed: %s", exc)
         return None
 
