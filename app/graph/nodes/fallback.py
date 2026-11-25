@@ -41,11 +41,12 @@ _TAX_RE = re.compile(
     re.IGNORECASE,
 )
 _TOTAL_RE = re.compile(
-    r"(?:grand\s*total|total\s*due|total)\s*[:\-]?\s*([-\d.,]+)",
+    r"\b(?:grand\s*total|total\s*due|total)\b\s*[:\-]?\s*([-\d.,]+)",
     re.IGNORECASE,
 )
 _VENDOR_RE = re.compile(
-    r"(?:vendor|supplier|from|seller|company)\s*[:\-]\s*(.+)",
+    r"(?:vendor|supplier|from|seller|company)\s*[:\-]\s*"
+    r"([^\n]+?)(?=\s+(?:invoice|total|date|number|tax|subtotal|grand|amount|currency)\b|\n|$)",
     re.IGNORECASE,
 )
 
@@ -99,7 +100,9 @@ def _find_vendor(text: str) -> str | None:
     """Look for a 'Vendor:' style prefix. Else fall back to the first non-heading line."""
     m = _VENDOR_RE.search(text)
     if m:
-        return m.group(1).strip()[:256]
+        v = m.group(1).strip().rstrip(".,;:").strip()
+        if v:
+            return v[:256]
     # Best effort: first non-empty line that is not obviously a heading.
     skip = {"invoice", "tax invoice", "receipt", "bill to", "ship to", "sold to"}
     for line in text.splitlines():
