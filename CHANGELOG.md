@@ -17,3 +17,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   30 tests (one pass and one fail per rule); `eval/run_eval.py` scores the
   exam with a stub extractor. Results: field accuracy 100% (30/30 all fields),
   routing accuracy 100% (30/30), silent errors 0/30, false alarms 0/23.
+
+### In progress
+- **Phase 5 (Reader 1):** Gemini extractor prompt and API integration 
+  completed. Currently adding the deterministic rules-based fallback 
+  extractor (File 3).
