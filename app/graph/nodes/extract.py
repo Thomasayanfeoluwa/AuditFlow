@@ -17,6 +17,7 @@ from google import genai
 from google.genai import types
 
 from app.config import settings
+from app.graph.nodes.fallback import fallback_extract
 from app.schemas import Invoice
 
 logger = logging.getLogger("app.extract")
@@ -54,38 +55,64 @@ def _parse_response(text: str) -> Invoice | None:
         return None
 
 
+def extract_with_source(
+    document_text: str,
+    image_bytes: bytes | None = None,
+    image_mime: str = "image/png",
+) -> tuple[Invoice | None, str]:
+    """Try Gemini first, then the rules-based fallback.
+
+    Returns (Invoice or None, source) where source is one of:
+      "gemini"   — real model extraction
+      "fallback" — regex extraction (less reliable; pipeline MUST flag for review)
+      "failed"   — both failed
+    """
+    # 1. Try Gemini.
+    client = _client()
+    if client is not None:
+        contents: list[Any] = [_PROMPT]
+        if image_bytes is not None:
+            contents.append(types.Part.from_bytes(data=image_bytes, mime_type=image_mime))
+        if document_text:
+            contents.append(f"Extracted text:\n\n{document_text}")
+
+        try:
+            response = client.models.generate_content(
+                model=MODEL_ID,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.0,
+                ),
+            )
+            parsed = _parse_response(response.text or "")
+            if parsed is not None:
+                return parsed, "gemini"
+            logger.warning("gemini returned malformed JSON; trying fallback")
+        except Exception as exc:
+            logger.warning("gemini call failed: %s", exc)
+
+    # 2. Fallback (text only — images have no fallback).
+    if image_bytes is not None:
+        logger.warning("no fallback for images; routing to human")
+        return None, "failed"
+
+    fallback = fallback_extract(document_text)
+    if fallback is not None:
+        return fallback, "fallback"
+
+    return None, "failed"
+
+
 def extract(
     document_text: str,
     image_bytes: bytes | None = None,
     image_mime: str = "image/png",
 ) -> Invoice | None:
-    """Call Gemini once. Return Invoice or None.
+    """Compatibility wrapper. Returns only the Invoice (or None).
 
-    `document_text` is used for PDFs, DOCX, XLSX, TXT.
-    `image_bytes` is used for photos and scanned pages; if provided, the
-    text is still passed as context but the image is the primary input.
+    Callers that need to know the source (e.g. the pipeline in Phase 7)
+    should use extract_with_source() instead.
     """
-    client = _client()
-    if client is None:
-        return None
-
-    contents: list[Any] = [_PROMPT]
-    if image_bytes is not None:
-        contents.append(types.Part.from_bytes(data=image_bytes, mime_type=image_mime))
-    if document_text:
-        contents.append(f"Extracted text:\n\n{document_text}")
-
-    try:
-        response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.0,
-            ),
-        )
-    except Exception as exc:
-        logger.warning("Gemini call failed: %s", exc)
-        return None
-
-    return _parse_response(response.text or "")
+    invoice, _ = extract_with_source(document_text, image_bytes, image_mime)
+    return invoice
