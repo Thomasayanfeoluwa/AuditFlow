@@ -75,10 +75,14 @@ Examples of an **invalid** quote (do NOT do this):
 
 ### line_items (optional)
 - Return `[]` if the document has no line items.
-- Each item: `{ "description", "quantity", "unit_price", "amount" }`.
-- Quote: the whole line, e.g. `"Consulting 2 × 500.00 = 1000.00"`.
-- If not printable as a single line, quote the description.
-- Do not compute `quantity × unit_price`.
+- Each item MUST be a plain object with exactly these four keys: `description`, `quantity`, `unit_price`, `amount`.
+- Do NOT wrap individual line-item fields in `{value, quote, page_number}` objects. Line items are plain values — do not quote them.
+- Example of the correct shape:
+  ```json
+  "line_items": [
+    {"description": "Consulting", "quantity": 50, "unit_price": 50.00, "amount": 2500.00}
+  ]
+- Do not compute quantity × unit_price.
 
 ---
 
