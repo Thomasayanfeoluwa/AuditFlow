@@ -31,3 +31,6 @@ frontend/.vite/
 
 # Docker
 *.pid
+
+# Per-run eval artifacts (keep folder, ignore contents)
+eval/results/*.json
