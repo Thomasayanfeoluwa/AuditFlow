@@ -10,7 +10,6 @@ Includes:
 from __future__ import annotations
 
 import json
-import logging
 import time
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
@@ -79,7 +78,7 @@ def resolve_doc_path(name: str) -> Path:
 def extract_with_retry(text: str, img_bytes: bytes | None, mime: str) -> tuple[Invoice | None, str, str]:
     """Call extract_with_source with retries on failure. Returns (invoice, source, reason)."""
     last_reason = ""
-    for attempt, delay in enumerate([0.0] + RETRY_DELAYS):
+    for attempt, delay in enumerate([0.0] *RETRY_DELAYS):
         if delay > 0:
             time.sleep(delay)
         inv, source = extract_with_source(text, img_bytes, mime)
@@ -160,18 +159,17 @@ def main() -> None:
         text = ""
         img_bytes = None
         mime = "image/jpeg"
-        is_image = False
+
         if doc_path.suffix.lower() == ".pdf":
             text = pdf_parser.parse(doc_path).text
         else:
             img_bytes = doc_path.read_bytes()
-            is_image = True
             if doc_path.suffix.lower() == ".png":
                 mime = "image/png"
             # For images there is no extracted text — Gemini read the pixels.
             # R12 (too little text) does not apply to successfully-read images.
             # The real pipeline (Phase 7) will pass OCR text here. For now,
-            # provide a placeholder that reflects reality: content was read.
+            # we provide a placeholder that reflects reality: content was read.
             text = f"[image content read directly by model from {doc['file']}]"
 
         # Extract with retry
@@ -287,15 +285,15 @@ def print_report(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
     else:
         print("Safety catch rate:   n/a  (no wrong values)")
 
-    # A false alarm is ONLY when: the AI read everything perfectly, 
+    # A false alarm is ONLY when: the AI read everything perfectly,
     # but the rules still flagged it anyway.
     true_clean_docs = [
-        d for d in per_doc 
+        d for d in per_doc
         if all(d.field_results.values())  # AI got every field right
         and d.expected_route == "auto_approve" # Label says it should be clean
     ]
     fa = sum(1 for d in true_clean_docs if d.flags_fired)
-    
+
     print(
         f"False alarm rate:    {fa:2d} / {len(true_clean_docs)}  "
         f"({100 * fa / max(1, len(true_clean_docs)):.1f}%) of truly perfect docs got flagged"
