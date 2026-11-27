@@ -55,3 +55,14 @@
 **Deferred:**
 - Correct pricing of fallback-model answers is a Phase 15 concern. For now, R14 catches
   fallback-model misreads as designed.
+
+### Phase 7.2 — Durable checkpointer
+- Graph state saved to Postgres after every node. Survives process restart.
+- build_graph_persistent() and get_checkpointer() read DATABASE_URL via
+  app.config.settings (same pattern as migrations/env.py).
+- Checkpoint tables created by LangGraph's .setup() on first call:
+  checkpoints, checkpoint_blobs, checkpoint_writes, checkpoint_migrations.
+- Dev note: Docker Postgres is exposed on host port 5433 (5432 is taken by a
+  native Windows Postgres). Host-side test runs need:
+  $env:DATABASE_URL = "postgresql+psycopg://postgres:postgres@localhost:5433/audit_flow"
+  .env keeps db:5432 for in-container use — unchanged.
