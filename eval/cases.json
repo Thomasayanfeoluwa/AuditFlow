@@ -236,7 +236,7 @@
       "expected_flags": ["R8"]
     },
     {
-      "file": "photo_01.png",
+      "file": "photo_01.pdf",
       "group": "photo",
       "split": "dev",
       "source_type": "degraded",
@@ -259,7 +259,7 @@
       "expected_flags": []
     },
     {
-      "file": "photo_02.png",
+      "file": "photo_02.pdf",
       "group": "photo",
       "split": "dev",
       "source_type": "degraded",
@@ -414,7 +414,7 @@
       "expected_flags": []
     },
     {
-      "file": "photo_09.png",
+      "file": "photo_09.pdf",
       "group": "photo",
       "split": "locked",
       "source_type": "degraded",
