@@ -170,7 +170,7 @@ def main() -> None:
 
         # 2. Reader 2 (blind). For images, pass the OCR text if we have it.
         #    For this exam, we use the same text for both readers.
-        inv2, quotes2 = second_read(ocr_text)
+        inv2, quotes2, r2_source = second_read(ocr_text)
         if inv2 is None:
             # Reader 2 failed entirely — route to human (R14 will fire below)
             inv2 = Invoice()
@@ -215,7 +215,7 @@ def main() -> None:
                 currency=label.get("currency"),
             ))
 
-        print(f"[{idx:2d}/30] {doc['file']:16s} -> R1:{source:8s} | R2:{'ok' if inv2.vendor else 'missing'}")
+        print(f"[{idx:2d}/30] {doc['file']:16s} -> R1:{source:8s} | R2:{r2_source}")
         if idx < len(docs):
             time.sleep(SLEEP_BETWEEN_DOCS)
 

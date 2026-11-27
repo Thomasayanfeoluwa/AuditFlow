@@ -132,7 +132,7 @@ def _call_nvidia(document_text: str) -> str | None:
             "temperature": 0.0,
             "response_format": {"type": "json_object"},
         }
-        with httpx.Client(timeout=30.0) as http_client:
+        with httpx.Client(timeout=90.0) as http_client:
             r = http_client.post(url, headers=headers, json=payload)
             r.raise_for_status()
             return r.json()["choices"][0]["message"]["content"]
@@ -168,36 +168,27 @@ def _call_openrouter(document_text: str) -> str | None:
         return None
 
 
-def second_read(document_text: str) -> tuple[Invoice | None, dict[str, EvidenceQuote]]:
-    """Run Reader 2 with automatic fallback cascade loaded from settings:
-
-    1. Groq primary (settings.second_reader_model)
-    2. Groq fallback (settings.second_reader_fallback_model)
-    3. NVIDIA NIM fallback (settings.nvidia_nim_model)
-    4. OpenRouter fallback (settings.openrouter_model)
+def second_read(document_text: str) -> tuple[Invoice | None, dict[str, EvidenceQuote], str]:
+    """Run Reader 2 with resilient multi-provider fallback cascade:
+    1. Groq primary (gpt-oss-120b)
+    2. Groq fallback (gpt-oss-20b)
+    3. NVIDIA NIM fallback (nemotron-3.5-lightning)
+    4. OpenRouter fallback
     """
-    raw_json = None
+    attempts = [
+        ("groq:120b", lambda: _call_groq(document_text, model=settings.second_reader_model)),
+        ("groq:20b", lambda: _call_groq(document_text, model=settings.second_reader_fallback_model)),
+        ("nvidia", lambda: _call_nvidia(document_text)),
+        ("openrouter", lambda: _call_openrouter(document_text)),
+    ]
 
-    # 1. Try Groq Primary (e.g. gpt-oss-120b)
-    raw_json = _call_groq(document_text, model=settings.second_reader_model)
+    for model_label, call in attempts:
+        raw_json = call()
+        if not raw_json:
+            continue
+        invoice, quotes = _parse_response(raw_json)
+        if invoice is not None:
+            return invoice, quotes, model_label
 
-    # 2. If Groq Primary hits 429, try Groq Fallback (e.g. gpt-oss-20b)
-    if not raw_json:
-        logger.warning("Groq primary failed; trying Groq fallback: %s...", settings.second_reader_fallback_model)
-        raw_json = _call_groq(document_text, model=settings.second_reader_fallback_model)
-
-    # 3. If Groq is completely exhausted, fail over to NVIDIA NIM
-    if not raw_json:
-        logger.warning("Groq exhausted; falling back to NVIDIA NIM: %s...", settings.nvidia_nim_model)
-        raw_json = _call_nvidia(document_text)
-
-    # 4. If NVIDIA fails, fail over to OpenRouter
-    if not raw_json:
-        logger.warning("NVIDIA NIM exhausted; falling back to OpenRouter: %s...", settings.openrouter_model)
-        raw_json = _call_openrouter(document_text)
-
-    if not raw_json:
-        logger.error("All Reader 2 providers failed. Routing document to human.")
-        return None, {}
-
-    return _parse_response(raw_json)
+    logger.error("All Reader 2 providers failed. Routing document to human.")
+    return None, {}, "all_failed"

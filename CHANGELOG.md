@@ -25,10 +25,33 @@
   **Exam results (Phase 5):** field accuracy 90–97%, routing accuracy 93.3%,
   silent errors 1/30 (expected — Phase 6 Reader 2 will catch it),
   false alarms 0/21 (0.0%). Run saved to `eval/results/run_20261126_222003.json`.
-  - **Phase 6:** Reader 2 (Second Read) with independent blind extraction and evidence quotes.
-  Added resilient multi-provider fallback cascade (Groq 120b -> Groq 20b -> NVIDIA NIM -> OpenRouter).
-  Dual-reader comparison engine (R14) catches quote tampering and field disagreements.
-  Enhanced Tesseract OCR preprocessing for mobile photos.
-  **Exam results (Phase 6):** Field accuracy 90–100%, routing accuracy 96.7% (29/30),
-  **silent errors: 0 / 30 (0.0%)**, safety catch rate: 100% (4/4), false alarm rate: 6.7%.
-  Run saved to `eval/results/run_20261127_165301.json`.
+### Phase 6 — Reader 2 + comparison (DONE)
+
+**Built:**
+- Reader 2 blind extraction with evidence quotes (Groq openai/gpt-oss-120b primary,
+  cascade to gpt-oss-20b → NVIDIA NIM → OpenRouter). Different model family from Reader 1.
+- R14 comparison engine: quote validity + field consensus, pure code.
+- Safe default: R2 unavailable → hard R14 → needs_review (never silent auto-approve).
+- Model tracking: eval now reports which model answered R2 (`groq:120b` / `groq:20b` / `nvidia` / `openrouter` / `all_failed`).
+- Retry on per-minute 429 before cascading (skips retry for per-day limits where waiting cannot help).
+
+**Eval run 20261127_213135 (rate-limited conditions):**
+- Silent errors: 0 / 30 (0.0%)
+- Safety catch: 4 / 4 (100%)
+- Routing: 29 / 30 (96.7%)
+  - 1 mismatch: messy_05 flagged R14 (Groq 120b TPD limit forced fallback to 20b, which
+    misreads the Bill-To trap; 20b returned a wrong vendor; R14 correctly caught the
+    disagreement and routed to needs_review; label expects auto_approve assuming 120b).
+- R2 model breakdown: 2 docs on 120b, 26 on 20b, 2 on nvidia, 0 missing, 0 all_failed.
+
+**Known limitation (rate limits):**
+- Under Groq free-tier daily cap (200,000 tokens/day), later documents fall back to
+  smaller models which are weaker on adversarial layouts. The system correctly routes
+  to human review in those cases. The routing number drops by design, not by bug.
+- Under full quota, expect 30/30. **Re-run and update this section with a clean-quota
+  number before publishing.**
+- Safe-default path (R2 = None or empty) is unit-tested in `tests/test_compare_safe_default.py`.
+
+**Deferred:**
+- Correct pricing of fallback-model answers is a Phase 15 concern. For now, R14 catches
+  fallback-model misreads as designed.

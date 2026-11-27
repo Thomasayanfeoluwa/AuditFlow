@@ -119,12 +119,46 @@ def compare_fields(r1: Invoice, r2: Invoice) -> list[Flag]:
 
 def compare_readers(
     r1: Invoice,
-    r2: Invoice,
+    r2: Invoice | None,
     quotes: dict[str, EvidenceQuote],
     document_text: str,
 ) -> list[Flag]:
-    """Run all comparisons and return a combined list of R14 flags."""
+    """Run all comparisons and return a combined list of R14 flags.
+
+    Safe default: if Reader 2 is unavailable, this is
+    NOT 'no disagreement' — it is missing evidence. Fire one hard R14 so the
+    document goes to a human. Never let a failed second read auto-approve.
+
+    Two shapes of 'Reader 2 unavailable':
+    - r2 is None       (second_read returned None, {})
+    - r2 is an Invoice with all seven fields None (caller did inv2 = Invoice())
+    Both are treated the same way.
+    """
     flags = []
+
+    # Case 1: Reader 2 completely failed
+    if r2 is None:
+        flags.append(Flag(
+            rule_id="R14",
+            field=None,
+            severity=FlagSeverity.hard,
+            message="Reader 2 unavailable — second blind read did not complete; cannot verify independent agreement",
+        ))
+        return flags
+
+    # Case 2: Reader 2 returned an empty Invoice (all fields None)
+    r2_fields = ("vendor", "invoice_number", "invoice_date", "currency",
+                 "subtotal", "tax", "total")
+    if all(getattr(r2, f, None) is None for f in r2_fields):
+        flags.append(Flag(
+            rule_id="R14",
+            field=None,
+            severity=FlagSeverity.hard,
+            message="Reader 2 returned an empty extraction — no independent verification possible",
+        ))
+        return flags
+
+    # Case 3: Normal comparison
     flags.extend(verify_quotes(quotes, document_text))
     flags.extend(compare_fields(r1, r2))
     return flags
