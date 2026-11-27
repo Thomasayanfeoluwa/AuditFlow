@@ -15,10 +15,27 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://postgres:postgres@db:5432/audit_flow"
     )
+    # AI Providers & Keys
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    
+    nvidia_nim_api_key: str = ""
+    nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
+
+    # Reader 2 Models & Fallbacks
+    second_reader_provider: str = "groq"
+    second_reader_model: str = "openai/gpt-oss-120b"
+    second_reader_fallback_model: str = "openai/gpt-oss-20b"
+    nvidia_nim_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
+    openrouter_model: str = "nvidia/nemotron-3.5-lightning:free"
+
     sheet_webhook_url: str = ""
     sheet_webhook_token: str = ""
-
 
 settings = Settings()

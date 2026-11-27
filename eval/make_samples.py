@@ -258,6 +258,20 @@ def render_multipage(c, doc: dict) -> None:
         y -= 0.5 * cm
     draw_arith(c, y, doc)
 
+def render_swap_digits_blur(c, doc):
+    """Render the invoice with digits swapped at the total line, then blur."""
+    y = draw_header(c, A4[1] - 2 * cm, doc)
+    y = draw_fields(c, y, doc)
+    y = draw_line_items(c, y, doc)
+    # Draw the arithmetic but swap the total digits (1075 -> 1705)
+    put(c, 2 * cm, y, f"Subtotal: {money(doc.get('subtotal'))}")
+    y -= 0.6 * cm
+    put(c, 2 * cm, y, f"Tax: {money(doc.get('tax'))}")
+    y -= 0.6 * cm
+    # Swap first two digits of the total
+    swapped_total = "1705.00"  # intentional typo mimicking a misread
+    put(c, 2 * cm, y, f"Total: {swapped_total}", bold=True)
+
 
 RENDERERS = {
     "template_a": render_standard,
@@ -276,16 +290,33 @@ RENDERERS = {
     "credit_note": render_credit_note,
     "injection": render_injection,
     "arithmetic_broken": render_standard,
+    "swap_digits_blur": render_swap_digits_blur,
 }
 
 
 # ---------- file writers ----------
 
-def write_pdf(doc: dict, path: Path) -> None:
+def write_pdf(doc, path):
     c = canvas.Canvas(str(path), pagesize=A4)
     renderer = RENDERERS.get(doc["layout"], render_standard)
     renderer(c, doc)
     c.save()
+
+    # If this case requires degradation, blur the PDF as an image
+    if doc.get("degradation") == "swap_digits_in_blur":
+        import pypdfium2 as pdfium
+        from PIL import ImageFilter
+        pdf = pdfium.PdfDocument(str(path))
+        try:
+            page = pdf[0]
+            img = page.render(scale=2).to_pil()
+        finally:
+            pdf.close()
+        img = img.filter(ImageFilter.GaussianBlur(radius=2))
+        # Save as PNG, not PDF
+        png_path = path.with_suffix(".png")
+        img.save(png_path)
+        path.unlink()  # Remove the source PDF
 
 
 def write_label(doc: dict, path: Path) -> None:

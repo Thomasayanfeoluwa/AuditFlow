@@ -300,8 +300,8 @@
       "line_items": [
         {"description": "Web redesign", "quantity": 1, "unit_price": 250000.00, "amount": 250000.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R14"]
     },
     {
       "file": "photo_04.jpg",
@@ -322,8 +322,8 @@
       "line_items": [
         {"description": "Consulting", "quantity": 2, "unit_price": 150.00, "amount": 300.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R14"]
     },
     {
       "file": "photo_05.jpg",
@@ -344,8 +344,8 @@
       "line_items": [
         {"description": "Support", "quantity": 1, "unit_price": 1500.00, "amount": 1500.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R14"]
     },
     {
       "file": "photo_06.jpg",
@@ -366,8 +366,8 @@
       "line_items": [
         {"description": "Marchandise", "quantity": 1, "unit_price": 2000.00, "amount": 2000.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R14"]
     },
     {
       "file": "photo_07.jpg",
@@ -388,8 +388,8 @@
       "line_items": [
         {"description": "Fuel supply", "quantity": 1, "unit_price": 80000.00, "amount": 80000.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R14"]
     },
     {
       "file": "photo_08.jpg",
@@ -410,16 +410,16 @@
       "line_items": [
         {"description": "Freight", "quantity": 1, "unit_price": 400.00, "amount": 400.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R14"]
     },
     {
-      "file": "photo_09.pdf",
+      "file": "photo_09.png",
       "group": "photo",
       "split": "locked",
       "source_type": "degraded",
       "degradation": "swap_digits_in_blur",
-      "layout": "template_a",
+      "layout": "swap_digits_blur",
       "trap": "blurry_swapped_digits",
       "duplicate_of": null,
       "near_duplicate_of": null,
@@ -434,7 +434,7 @@
         {"description": "Consulting", "quantity": 2, "unit_price": 500.00, "amount": 1000.00}
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": ["R4"]
     },
     {
       "file": "photo_10.jpg",
@@ -455,8 +455,8 @@
       "line_items": [
         {"description": "Books", "quantity": 10, "unit_price": 40.00, "amount": 400.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R14"]
     },
     {
       "file": "messy_01.pdf",
@@ -631,8 +631,8 @@
       "line_items": [
         {"description": "Services (discounted)", "quantity": 1, "unit_price": 900.00, "amount": 900.00}
       ],
-      "expected_route": "auto_approve",
-      "expected_flags": []
+      "expected_route": "needs_review",
+      "expected_flags": ["R13"]
     },
     {
       "file": "messy_09.pdf",

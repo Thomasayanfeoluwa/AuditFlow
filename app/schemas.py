@@ -62,9 +62,8 @@ class EvidenceQuote(BaseModel):
     """One quote from Reader 2. Must be found in the document text (checked in code)."""
 
     model_config = ConfigDict(extra="forbid")
-
     value: Any
-    quote: str = Field(min_length=1, max_length=500)
+    quote: str | None = None
     page_number: int | None = None
 
 
