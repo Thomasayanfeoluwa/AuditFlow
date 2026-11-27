@@ -78,7 +78,7 @@ def resolve_doc_path(name: str) -> Path:
 def extract_with_retry(text: str, img_bytes: bytes | None, mime: str) -> tuple[Invoice | None, str, str]:
     """Call extract_with_source with retries on failure. Returns (invoice, source, reason)."""
     last_reason = ""
-    for attempt, delay in enumerate([0.0] *RETRY_DELAYS):
+    for attempt, delay in enumerate([0.0, *RETRY_DELAYS]):
         if delay > 0:
             time.sleep(delay)
         inv, source = extract_with_source(text, img_bytes, mime)
