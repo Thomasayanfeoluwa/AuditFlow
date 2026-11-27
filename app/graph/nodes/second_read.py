@@ -8,12 +8,11 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from pathlib import Path
 from typing import Any
 
-from groq import Groq
 import httpx
+from groq import Groq
 
 from app.config import settings
 from app.schemas import EvidenceQuote, Invoice

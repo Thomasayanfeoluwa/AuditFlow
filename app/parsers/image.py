@@ -45,7 +45,7 @@ def parse(path: Path) -> ParsedDocument:
             # Convert to grayscale and apply autocontrast to enhance faint text
             gray = img.convert("L")
             enhanced = ImageOps.autocontrast(gray)
-            
+
             # Use PSM 6 (uniform block) to capture headers that default PSM drops
             text = pytesseract.image_to_string(enhanced, config="--psm 6", lang="eng")
             if not text.strip():
