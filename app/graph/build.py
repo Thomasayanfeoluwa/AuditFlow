@@ -17,11 +17,16 @@ Why build_graph takes a node_registry:
 from __future__ import annotations
 
 import logging
+import os
+import re
 from collections.abc import Callable
 from typing import Any
 
+import psycopg
+from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 
+from app.config import settings
 from app.graph.nodes.compare import compare_readers
 from app.graph.nodes.extract import extract_with_source
 from app.graph.nodes.second_read import second_read
@@ -96,6 +101,38 @@ def _default_nodes() -> dict[str, NodeFn]:
         "validate": node_validate,
         "route": node_route,
     }
+
+
+# P7.2 — Durable checkpointer (Uses the PostgreSQL checkpointer)
+
+_checkpointer_cache: dict[str, PostgresSaver] = {}
+
+
+def _resolve_db_url() -> str:
+    """Same logic as migrations/env.py: env var first, settings second."""
+    return os.environ.get("DATABASE_URL") or settings.database_url
+
+
+def _to_psycopg_dsn(url: str) -> str:
+    """psycopg3 does not accept the '+psycopg' driver suffix. Strip it."""
+    return re.sub(r"^postgresql\+psycopg2?://", "postgresql://", url)
+
+
+def get_checkpointer() -> PostgresSaver:
+    """One connection per process. Creates checkpoint tables on first call."""
+    db_url = _resolve_db_url()
+    if db_url in _checkpointer_cache:
+        return _checkpointer_cache[db_url]
+    conn = psycopg.connect(_to_psycopg_dsn(db_url), autocommit=True)
+    cp = PostgresSaver(conn)
+    cp.setup()
+    _checkpointer_cache[db_url] = cp
+    return cp
+
+
+def build_graph_persistent(node_registry: dict[str, NodeFn] | None = None):
+    checkpointer = get_checkpointer()
+    return build_graph(checkpointer=checkpointer, node_registry=node_registry)
 
 
 def build_graph(checkpointer=None, node_registry: dict[str, NodeFn] | None = None):
