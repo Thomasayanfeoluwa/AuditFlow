@@ -19,3 +19,6 @@ openpyxl==3.1.5
 pandas==2.2.3
 google-genai==1.0.0
 groq==0.13.0
+langgraph==1.2.24
+langgraph-checkpoint-postgres==3.2.1
+psycopg[binary]==3.2.3

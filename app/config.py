@@ -18,13 +18,13 @@ class Settings(BaseSettings):
     # AI Providers & Keys
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
-    
+
     groq_api_key: str = ""
     groq_base_url: str = "https://api.groq.com/openai/v1"
-    
+
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    
+
     nvidia_nim_api_key: str = ""
     nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
 
