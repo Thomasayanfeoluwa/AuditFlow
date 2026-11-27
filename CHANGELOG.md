@@ -25,3 +25,10 @@
   **Exam results (Phase 5):** field accuracy 90–97%, routing accuracy 93.3%,
   silent errors 1/30 (expected — Phase 6 Reader 2 will catch it),
   false alarms 0/21 (0.0%). Run saved to `eval/results/run_20261126_222003.json`.
+  - **Phase 6:** Reader 2 (Second Read) with independent blind extraction and evidence quotes.
+  Added resilient multi-provider fallback cascade (Groq 120b -> Groq 20b -> NVIDIA NIM -> OpenRouter).
+  Dual-reader comparison engine (R14) catches quote tampering and field disagreements.
+  Enhanced Tesseract OCR preprocessing for mobile photos.
+  **Exam results (Phase 6):** Field accuracy 90–100%, routing accuracy 96.7% (29/30),
+  **silent errors: 0 / 30 (0.0%)**, safety catch rate: 100% (4/4), false alarm rate: 6.7%.
+  Run saved to `eval/results/run_20261127_165301.json`.

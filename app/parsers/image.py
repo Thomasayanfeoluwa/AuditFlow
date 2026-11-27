@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 
 import pytesseract
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.parsers.router import ParsedDocument
 
@@ -42,9 +42,14 @@ def parse(path: Path) -> ParsedDocument:
 
     try:
         with Image.open(path) as img:
-            # Convert to grayscale: better OCR accuracy, faster.
+            # Convert to grayscale and apply autocontrast to enhance faint text
             gray = img.convert("L")
-            text = pytesseract.image_to_string(gray, lang="eng")
+            enhanced = ImageOps.autocontrast(gray)
+            
+            # Use PSM 6 (uniform block) to capture headers that default PSM drops
+            text = pytesseract.image_to_string(enhanced, config="--psm 6", lang="eng")
+            if not text.strip():
+                text = pytesseract.image_to_string(enhanced, lang="eng")
     except UnidentifiedImageError as exc:
         raise ValueError(f"Not a readable image: {path.name}") from exc
 

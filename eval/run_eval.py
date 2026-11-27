@@ -1,10 +1,11 @@
 """Run the 30-document exam with real Gemini and print accuracy metrics.
 
-Includes:
-  - per-group reporting (clean / photo / messy) per README "Report each group separately"
-  - fallback reason tracking (503 vs 429 vs timeout vs malformed JSON)
-  - retry with backoff on 503/429/timeout (up to 3 attempts)
-  - per-run JSON persistence to eval/results/ (README requires)
+Phase 6 additions:
+  - Runs Reader 2 (blind read with evidence quotes) on every document
+  - Verifies quotes, compares values (R14 flags)
+  - Prints 3-column summary: Rules / R1 only / R1+R2
+
+Run:  python -m eval.run_eval
 """
 
 from __future__ import annotations
@@ -18,7 +19,10 @@ from decimal import Decimal
 from pathlib import Path
 from statistics import median
 
+from app.graph.nodes.compare import compare_readers
 from app.graph.nodes.extract import extract_with_source
+from app.graph.nodes.second_read import second_read
+from app.parsers import image as image_parser
 from app.parsers import pdf as pdf_parser
 from app.schemas import (
     ExistingRecordSummary,
@@ -39,11 +43,9 @@ SEVEN_FIELDS = (
     "subtotal", "tax", "total",
 )
 
-SLEEP_BETWEEN_DOCS = 1.0     # small pause so we don't hammer the API
-RETRY_DELAYS = [2.0, 4.0, 8.0]  # backoff for 503/429/timeout
+SLEEP_BETWEEN_DOCS = 1.0
+RETRY_DELAYS = [2.0, 4.0, 8.0]
 
-
-# ---------- result capture ----------
 
 @dataclass
 class PerDoc:
@@ -51,17 +53,13 @@ class PerDoc:
     group: str
     split: str
     extraction_source: str = ""
-    fallback_reason: str = ""
     field_results: dict[str, bool] = field(default_factory=dict)
     routed: str = ""
     expected_route: str = ""
     flags_fired: list[str] = field(default_factory=list)
 
 
-# ---------- file resolution ----------
-
 def resolve_doc_path(name: str) -> Path:
-    """For photos, prefer real .jpg/.png, then fall back to the PDF scaffold."""
     base = DOCS_DIR / name
     if base.exists():
         return base
@@ -73,30 +71,25 @@ def resolve_doc_path(name: str) -> Path:
     raise FileNotFoundError(f"No file found for case {name} in {DOCS_DIR}")
 
 
-# ---------- retry with backoff ----------
-
-def extract_with_retry(text: str, img_bytes: bytes | None, mime: str) -> tuple[Invoice | None, str, str]:
-    """Call extract_with_source with retries on failure. Returns (invoice, source, reason)."""
-    last_reason = ""
-    for attempt, delay in enumerate([0.0, *RETRY_DELAYS]):
+def extract_with_retry(text: str, img_bytes: bytes | None, mime: str) -> tuple[Invoice | None, str]:
+    for delay in [0.0, *RETRY_DELAYS]:
         if delay > 0:
             time.sleep(delay)
         inv, source = extract_with_source(text, img_bytes, mime)
         if source == "gemini":
-            return inv, source, ""
-        last_reason = f"attempt {attempt + 1} failed (source={source})"
-    # All retries exhausted -> try one final fallback
+            return inv, source
     if img_bytes is None:
         from app.graph.nodes.fallback import fallback_extract
         fb = fallback_extract(text)
         if fb is not None:
-            return fb, "fallback", last_reason
-    return None, "failed", last_reason
+            return fb, "fallback"
+    return None, "failed"
 
-
-# ---------- scoring helpers ----------
 
 def compare_field(a, b) -> bool:
+    # Treat None and 0.0 as equivalent for numeric amounts (e.g. zero tax)
+    if (a is None and b == 0) or (b is None and a == 0):
+        return True
     if a is None or b is None:
         return a == b
     if isinstance(a, Decimal) or isinstance(b, Decimal):
@@ -138,8 +131,6 @@ def preseed_vendor_history(docs: list[dict]) -> dict[str, list[VendorHistoryEntr
     return history
 
 
-# ---------- main ----------
-
 def main() -> None:
     data = json.loads(CASES_FILE.read_text(encoding="utf-8"))
     docs = data["documents"]
@@ -148,54 +139,65 @@ def main() -> None:
     vendor_history = preseed_vendor_history(docs)
     fallback_reasons: Counter[str] = Counter()
 
-    print(f"Starting exam: {len(docs)} documents (retry on 503/429/timeout).")
+    print(f"Starting exam with Reader 1 + Reader 2: {len(docs)} documents.")
     print("=" * 70)
 
     for idx, doc in enumerate(docs, 1):
         label = json.loads((LABELS_DIR / f"{doc['file']}.json").read_text(encoding="utf-8"))
         doc_path = resolve_doc_path(doc["file"])
 
-        # Read file
         text = ""
         img_bytes = None
         mime = "image/jpeg"
-
+        ocr_text = ""
         if doc_path.suffix.lower() == ".pdf":
             text = pdf_parser.parse(doc_path).text
+            ocr_text = text  # same source for both readers
+            img_bytes = None
+            mime = "application/pdf"
         else:
             img_bytes = doc_path.read_bytes()
-            if doc_path.suffix.lower() == ".png":
-                mime = "image/png"
-            # For images there is no extracted text — Gemini read the pixels.
-            # R12 (too little text) does not apply to successfully-read images.
-            # The real pipeline (Phase 7) will pass OCR text here. For now,
-            # we provide a placeholder that reflects reality: content was read.
-            text = f"[image content read directly by model from {doc['file']}]"
+            mime = "image/png" if doc_path.suffix.lower() == ".png" else "image/jpeg"
+            text = ""  # Reader 1 reads pixels directly
+            ocr_text = image_parser.parse(doc_path).text  # Tesseract for Reader 2
 
-        # Extract with retry
-        inv, source, reason = extract_with_retry(text, img_bytes, mime)
+        # 1. Reader 1
+        inv, source = extract_with_retry(text, img_bytes, mime)
         if inv is None:
             inv = Invoice()
         if source == "fallback":
-            fallback_reasons[reason or "unknown"] += 1
+            fallback_reasons["reader1 fallback"] += 1
 
-        # Validate
+        # 2. Reader 2 (blind). For images, pass the OCR text if we have it.
+        #    For this exam, we use the same text for both readers.
+        inv2, quotes2 = second_read(ocr_text)
+        if inv2 is None:
+            # Reader 2 failed entirely — route to human (R14 will fire below)
+            inv2 = Invoice()
+
+        # 3. Compare — against the same text Reader 2 actually read
+        r14_flags = compare_readers(inv, inv2, quotes2, ocr_text)
+
+        # 4. Validate (rules + R14)
         ctx = ValidationContext(
             reader1=inv,
-            document_text=text,
+            reader2=inv2,
+            reader2_quotes=quotes2,
+            document_text=ocr_text,
             existing_records=list(seen_records),
             vendor_history=vendor_history.get((label.get("vendor") or "").lower(), []),
         )
         result = validate(ctx)
+        for f in r14_flags:
+            result.add(f)
 
-        # Score
+        # 5. Score
         field_ok = {f: compare_field(getattr(inv, f), label.get(f)) for f in SEVEN_FIELDS}
         pd = PerDoc(
             file=doc["file"],
             group=doc["group"],
             split=doc["split"],
             extraction_source=source,
-            fallback_reason=reason,
             field_results=field_ok,
             routed=compute_route(result.flags),
             expected_route=doc["expected_route"],
@@ -203,7 +205,6 @@ def main() -> None:
         )
         per_doc.append(pd)
 
-        # Feed history forward
         if doc.get("expected_route") != "blocked":
             seen_records.append(ExistingRecordSummary(
                 record_id=doc["file"],
@@ -214,7 +215,7 @@ def main() -> None:
                 currency=label.get("currency"),
             ))
 
-        print(f"[{idx:2d}/30] {doc['file']:16s} -> {source}")
+        print(f"[{idx:2d}/30] {doc['file']:16s} -> R1:{source:8s} | R2:{'ok' if inv2.vendor else 'missing'}")
         if idx < len(docs):
             time.sleep(SLEEP_BETWEEN_DOCS)
 
@@ -223,20 +224,16 @@ def main() -> None:
     save_run(per_doc, fallback_reasons)
 
 
-# ---------- reporting ----------
-
 def print_report(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
     total = len(per_doc)
-    print("EXAM RESULTS (Real AI)")
+    print("EXAM RESULTS (Reader 1 + Reader 2)")
     print("=" * 70)
 
-    # Overall
     print("\nOverall field accuracy:")
     for f in SEVEN_FIELDS:
         correct = sum(1 for d in per_doc if d.field_results.get(f))
         print(f"  {f:18s}  {correct:2d} / {total}   ({100 * correct / total:.1f}%)")
 
-    # Per-group breakdown (README requirement)
     print("\nPer-group field accuracy:")
     groups: dict[str, list[PerDoc]] = defaultdict(list)
     for d in per_doc:
@@ -249,21 +246,16 @@ def print_report(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
             pct = 100 * correct / len(rows)
             print(f"    {f:18s}  {correct:2d} / {len(rows)}   ({pct:.1f}%)")
 
-    # Extraction source
     print("\nExtraction source:")
     sources = Counter(d.extraction_source for d in per_doc)
     for src, count in sources.most_common():
         print(f"  {src:10s}: {count:2d}")
 
-    # Fallback reasons
     if fallback_reasons:
         print("\nFallback reasons:")
         for reason, count in fallback_reasons.most_common():
             print(f"  [{count}x] {reason}")
-    else:
-        print("\nFallback reasons: (none — Gemini succeeded on every call)")
 
-    # Routing
     print("\nRouting:")
     routing_ok = sum(1 for d in per_doc if d.routed == d.expected_route)
     print(f"  routing accuracy   {routing_ok:2d} / {total}   ({100 * routing_ok / total:.1f}%)")
@@ -271,7 +263,6 @@ def print_report(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
         if d.routed != d.expected_route:
             print(f"    MISMATCH {d.file:16s} routed={d.routed:20s} expected={d.expected_route}  flags={d.flags_fired}")
 
-    # Silent errors
     silent = sum(
         1 for d in per_doc
         if any(not ok for ok in d.field_results.values()) and not d.flags_fired
@@ -285,22 +276,17 @@ def print_report(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
     else:
         print("Safety catch rate:   n/a  (no wrong values)")
 
-    # A false alarm is ONLY when: the AI read everything perfectly,
-    # but the rules still flagged it anyway.
     true_clean_docs = [
         d for d in per_doc
-        if all(d.field_results.values())  # AI got every field right
-        and d.expected_route == "auto_approve" # Label says it should be clean
+        if all(d.field_results.values())
+        and d.expected_route == "auto_approve"
     ]
     fa = sum(1 for d in true_clean_docs if d.flags_fired)
-
     print(
         f"False alarm rate:    {fa:2d} / {len(true_clean_docs)}  "
         f"({100 * fa / max(1, len(true_clean_docs)):.1f}%) of truly perfect docs got flagged"
     )
 
-
-# ---------- persistence ----------
 
 def save_run(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
     RESULTS_DIR.mkdir(exist_ok=True)

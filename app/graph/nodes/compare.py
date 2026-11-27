@@ -35,17 +35,36 @@ def verify_quotes(
     quotes: dict[str, EvidenceQuote],
     document_text: str,
 ) -> list[Flag]:
-    """Check that every quote exists in the document text."""
+    """Check that every quote exists in the document text.
+
+    Field with a value but no quote is *unverifiable* and gets R14.
+    A field with no value is skipped (R14 fires via compare_fields if R1 had a value).
+    """
     flags: list[Flag] = []
     for field, quote_obj in quotes.items():
-        if not quote_obj.quote:
+        # No value from Reader 2 — nothing to verify here. compare_fields handles mismatch.
+        if quote_obj.value is None:
             continue
+        # Value present but no quote — unverifiable per README.
+        if not quote_obj.quote:
+            flags.append(Flag(
+                rule_id="R14",
+                field=field,
+                severity=FlagSeverity.hard,
+                message=f"Reader 2 provided '{field}' without an evidence quote",
+                reader2_value=str(quote_obj.value),
+                quote=None,
+                quote_verified=False,
+            ))
+            continue
+        # Quote present — verify it appears in the document text.
         if quote_obj.quote not in document_text:
             flags.append(Flag(
                 rule_id="R14",
                 field=field,
                 severity=FlagSeverity.hard,
                 message=f"Reader 2's quote for '{field}' not found in document",
+                reader2_value=str(quote_obj.value),
                 quote=quote_obj.quote,
                 quote_verified=False,
             ))
