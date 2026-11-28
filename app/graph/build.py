@@ -20,6 +20,7 @@ import logging
 import os
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import psycopg
@@ -27,6 +28,8 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 
 from app.config import settings
+from app.db.models import RunEvent
+from app.db.session import SessionLocal
 from app.graph.nodes.compare import compare_readers
 from app.graph.nodes.extract import extract_with_source
 from app.graph.nodes.second_read import second_read
@@ -72,7 +75,7 @@ def node_compare(state: GraphState) -> dict[str, Any]:
 
 
 def node_validate(state: GraphState) -> dict[str, Any]:
-    # Phase 7.1: cross-document context (existing_records, vendor_history) is
+    # Cross-document context (existing_records, vendor_history) is
     # empty for single-document pipeline tests. A later gate loads them from
     # the database before invoking the graph.
     ctx = ValidationContext(
@@ -92,6 +95,78 @@ def node_validate(state: GraphState) -> dict[str, Any]:
 def node_route(state: GraphState) -> dict[str, Any]:
     return {"route": _compute_route(state.get("validation_flags", []))}
 
+def _write_run_event(
+    record_id, step: str, status: str, *, model_id: str | None = None
+) -> RunEvent:
+    """Insert one run_events row. Caller owns the session and commits."""
+    ev = RunEvent(record_id=record_id, step=step, status=status, model_id=model_id)
+    return ev
+
+
+def _mark_run_event_done(
+    event_id, *, status: str, model_id: str | None = None
+) -> None:
+    """Update an existing run_events row to finished/failed. Own session."""
+    db = SessionLocal()
+    try:
+        ev = db.get(RunEvent, event_id)
+        if ev is None:
+            return
+        ev.status = status
+        ev.finished_at = datetime.now(UTC)
+        if model_id:
+            ev.model_id = model_id[:128]
+        db.commit()
+    finally:
+        db.close()
+
+
+def _with_events(step_name: str, fn: NodeFn) -> NodeFn:
+    """Wrap a node so it writes run_events started/finished rows.
+
+    Skips writing if state has no record_id (allows wiring tests to run
+    DB-free). Uses its own DB sessions so caller sessions are unaffected.
+    """
+    import uuid as _uuid
+
+    def wrapped(state: GraphState) -> dict[str, Any]:
+        record_id_str = state.get("record_id")
+        if not record_id_str:
+            return fn(state)
+
+        try:
+            record_id = (
+                _uuid.UUID(record_id_str)
+                if isinstance(record_id_str, str)
+                else record_id_str
+            )
+        except (ValueError, TypeError):
+            # record_id is not a valid UUID (e.g. test thread ids).
+            # Skip the run_events write rather than crash the pipeline.
+            return fn(state)
+
+        db = SessionLocal()
+        try:
+            ev = _write_run_event(record_id, step_name, "started")
+            db.add(ev)
+            db.commit()
+            db.refresh(ev)
+            event_id = ev.id
+        finally:
+            db.close()
+
+        try:
+            result = fn(state)
+        except Exception:
+            _mark_run_event_done(event_id, status="failed")
+            raise
+
+        r2_model = result.get("r2_model") if isinstance(result, dict) else None
+        _mark_run_event_done(event_id, status="finished", model_id=r2_model)
+        return result
+
+    return wrapped
+
 
 def _default_nodes() -> dict[str, NodeFn]:
     return {
@@ -103,7 +178,7 @@ def _default_nodes() -> dict[str, NodeFn]:
     }
 
 
-# P7.2 — Durable checkpointer (Uses the PostgreSQL checkpointer)
+# Durable checkpointer (Uses the PostgreSQL checkpointer)
 
 _checkpointer_cache: dict[str, PostgresSaver] = {}
 
@@ -132,10 +207,18 @@ def get_checkpointer() -> PostgresSaver:
 
 def build_graph_persistent(node_registry: dict[str, NodeFn] | None = None):
     checkpointer = get_checkpointer()
-    return build_graph(checkpointer=checkpointer, node_registry=node_registry)
+    return build_graph(
+        checkpointer=checkpointer,
+        node_registry=node_registry,
+        write_events=True,
+    )
 
 
-def build_graph(checkpointer=None, node_registry: dict[str, NodeFn] | None = None):
+def build_graph(
+    checkpointer=None,
+    node_registry: dict[str, NodeFn] | None = None,
+    write_events: bool = False,
+):
     """Compile the Phase 7.1 graph.
 
     checkpointer: pass a LangGraph checkpointer for pause/resume (P7.2).
@@ -143,6 +226,8 @@ def build_graph(checkpointer=None, node_registry: dict[str, NodeFn] | None = Non
     node_registry: override node functions (tests use this). Default = real nodes.
     """
     nodes = node_registry or _default_nodes()
+    if write_events:
+        nodes = {name: _with_events(name, fn) for name, fn in nodes.items()}
 
     builder = StateGraph(GraphState)
     for name, fn in nodes.items():

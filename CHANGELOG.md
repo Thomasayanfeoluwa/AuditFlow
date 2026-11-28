@@ -77,3 +77,15 @@
 - IntakeResult now exposes mime_type.
 - Known limitation: BackgroundTasks in TestClient runs synchronously; the "<2s"
   test mocks the pipeline. Real-socket timing proven in Phase 13.
+
+### run_events written per graph node
+
+- Every graph node writes one run_events row on start (status=started),
+  updated to finished (or failed) when the node returns.
+- Opt-in: build_graph(write_events=True). build_graph_persistent turns it on.
+  Default off so wiring tests stay DB-free.
+- model_id captured from the second_read node's r2_model field.
+- Non-UUID record_id (test contexts) silently skips the write and runs the
+  node — the wrapper never blocks the pipeline on event bookkeeping.
+- On node failure the row is marked failed and the exception re-raises so
+  routing continues correctly.
