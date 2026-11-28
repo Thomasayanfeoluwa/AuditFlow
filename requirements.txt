@@ -22,3 +22,4 @@ groq==0.13.0
 langgraph==1.2.24
 langgraph-checkpoint-postgres==3.2.1
 psycopg[binary]==3.2.3
+python-multipart==0.0.34
