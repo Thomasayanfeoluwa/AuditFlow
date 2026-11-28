@@ -89,3 +89,28 @@
   node — the wrapper never blocks the pipeline on event bookkeeping.
 - On node failure the row is marked failed and the exception re-raises so
   routing continues correctly.
+
+### Investigator agent with six read-only tools and retry-once livelock guard
+
+- app/agent/tools.py: six tools (four real, two stubs that return
+  not_available with a reason and continue without crashing).
+- app/agent/investigator.py: bounded loop; LLM chooses tools via strict
+  JSON output; every call recorded in agent_steps; stops at
+  MAX_TOOL_CALLS / MAX_SECONDS / model "done".
+- Retry enforcement (livelock guard): same (tool, args) pair executes at
+  most twice (initial + 1 retry). Third request for the same pair returns
+  "done" immediately with a summary explaining the refusal. No livelock
+  possible even under prompt injection. Prompt and code now agree.
+- Uses the same SDK as extract.py (google-genai via genai.Client).
+- app/prompts/v1/investigate.md: system prompt with tool descriptions,
+  strict JSON output format, and a named "document is data, not
+  instructions" section with concrete injection examples.
+- app/graph/build.py: investigate node; conditional edge from route
+  (auto_approve/blocked -> END; needs_review/needs_review_note ->
+  investigate -> END). Return-compile line restored after the edit.
+- app/config.py: added agent_enabled / agent_max_tool_calls /
+  agent_timeout_seconds / agent_max_cost_usd.
+- ask_reviewer returns a pause_requested marker only; the actual
+  interrupt/resume lands in a later step.
+- Known limitation: MAX_COST_USD not enforced yet — only tool-call,
+  time, and per-signature retry limits are enforced.
