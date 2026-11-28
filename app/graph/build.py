@@ -102,6 +102,41 @@ def _write_run_event(
     ev = RunEvent(record_id=record_id, step=step, status=status, model_id=model_id)
     return ev
 
+def node_investigate(state: GraphState) -> dict[str, Any]:
+    """Run the investigator on a flagged document. Returns summary + actions.
+
+    Skips cleanly when record_id is not a UUID (test contexts)."""
+    import uuid as _uuid
+
+    from app.agent.investigator import run_investigator
+    from app.db.session import SessionLocal
+
+    record_id_str = state.get("record_id")
+    if not record_id_str:
+        return {"investigation_summary": None, "investigation_actions": []}
+    try:
+        record_id = (
+            _uuid.UUID(record_id_str)
+            if isinstance(record_id_str, str)
+            else record_id_str
+        )
+    except (ValueError, TypeError):
+        return {"investigation_summary": None, "investigation_actions": []}
+
+    flags = state.get("validation_flags") or []
+    flag_dicts = [f.model_dump(mode="json") for f in flags]
+
+    db = SessionLocal()
+    try:
+        summary, actions = run_investigator(db, record_id, flag_dicts)
+    except Exception as exc:
+        logger.exception("Investigator failed: %s", exc)
+        summary, actions = f"Investigator failed: {exc}", []
+    finally:
+        db.close()
+
+    return {"investigation_summary": summary, "investigation_actions": actions}
+
 
 def _mark_run_event_done(
     event_id, *, status: str, model_id: str | None = None
@@ -233,11 +268,19 @@ def build_graph(
     for name, fn in nodes.items():
         builder.add_node(name, fn)
 
+    builder.add_node("investigate", node_investigate)
+
+    def _after_route(state: GraphState) -> str:
+        r = state.get("route")
+        return "investigate" if r in ("needs_review", "needs_review_note") else "end"
+
     builder.add_edge(START, "extract")
     builder.add_edge("extract", "second_read")
     builder.add_edge("second_read", "compare")
     builder.add_edge("compare", "validate")
     builder.add_edge("validate", "route")
-    builder.add_edge("route", END)
-
+    builder.add_conditional_edges(
+        "route", _after_route, {"investigate": "investigate", "end": END}
+    )
+    builder.add_edge("investigate", END)
     return builder.compile(checkpointer=checkpointer)

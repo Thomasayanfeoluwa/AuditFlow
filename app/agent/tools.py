@@ -1,0 +1,161 @@
+"""Read-only tools for the investigator agent.
+
+Every tool returns a plain dict. None writes to the database, approves,
+sends, or mutates state. The two stub tools (search_document,
+check_xero_for_bill) return a status dict explaining what is not yet wired.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import Document, Record
+from app.storage import get_storage
+
+logger = logging.getLogger("app.agent.tools")
+
+
+def get_vendor_history(
+    db: Session, record_id: uuid.UUID, vendor: str | None = None
+) -> dict[str, Any]:
+    if not vendor:
+        return {"status": "error", "error": "vendor is required"}
+    rows = db.scalars(
+        select(Record)
+        .where(Record.vendor == vendor)
+        .where(Record.id != record_id)
+        .order_by(Record.created_at.desc())
+        .limit(10)
+    ).all()
+    return {
+        "status": "ok",
+        "vendor": vendor,
+        "invoice_count": len(rows),
+        "recent_totals": [str(r.total) for r in rows if r.total is not None],
+    }
+
+
+def find_possible_duplicates(
+    db: Session,
+    record_id: uuid.UUID,
+    vendor: str | None = None,
+    invoice_number: str | None = None,
+) -> dict[str, Any]:
+    if not (vendor or invoice_number):
+        return {"status": "error", "error": "vendor or invoice_number required"}
+    stmt = select(Record).where(Record.id != record_id)
+    if vendor:
+        stmt = stmt.where(Record.vendor == vendor)
+    if invoice_number:
+        stmt = stmt.where(Record.invoice_number == invoice_number)
+    rows = db.scalars(stmt.limit(5)).all()
+    return {
+        "status": "ok",
+        "match_count": len(rows),
+        "matches": [
+            {
+                "record_id": str(r.id),
+                "vendor": r.vendor,
+                "invoice_number": r.invoice_number,
+                "total": str(r.total) if r.total is not None else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+def re_read_region(
+    db: Session,
+    record_id: uuid.UUID,
+    page_number: int = 1,
+    question: str = "What is printed on this page?",
+) -> dict[str, Any]:
+    rec = db.get(Record, record_id)
+    if rec is None:
+        return {"status": "error", "error": "record not found"}
+    doc = db.get(Document, rec.document_id)
+    if doc is None:
+        return {"status": "error", "error": "document not found"}
+
+    storage = get_storage()
+    path: Path = storage.path_for(doc.storage_path)
+    if not path.exists():
+        return {"status": "error", "error": "file missing on disk"}
+
+    try:
+        from app.graph.nodes.extract import extract_with_source
+    except Exception as exc:
+        return {"status": "error", "error": f"extract module unavailable: {exc}"}
+
+    text = ""
+    img_bytes: bytes | None = None
+    mime = doc.mime_type or "image/jpeg"
+    if doc.file_type == "text":
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            text = ""
+    elif doc.file_type == "image":
+        img_bytes = path.read_bytes()
+
+    inv, source = extract_with_source(text, img_bytes, mime)
+    if inv is None:
+        return {"status": "error", "error": "vision model returned nothing"}
+    return {
+        "status": "ok",
+        "page_number": page_number,
+        "question": question,
+        "extracted": inv.model_dump(mode="json"),
+        "source": source,
+    }
+
+
+def ask_reviewer(
+    db: Session, record_id: uuid.UUID, question: str
+) -> dict[str, Any]:
+    """Marker only: records the intent to ask a person.
+    The actual pause-and-resume wiring lands in a later step."""
+    return {
+        "status": "pause_requested",
+        "question": question,
+        "note": "Pause/resume will be wired later; recorded here for now.",
+    }
+
+
+def search_document(
+    db: Session, record_id: uuid.UUID, query: str
+) -> dict[str, Any]:
+    return {
+        "status": "not_available",
+        "reason": "no_embeddings_yet",
+        "note": "Document vector search will be wired when the embeddings step lands.",
+        "query": query,
+    }
+
+
+def check_xero_for_bill(
+    db: Session, record_id: uuid.UUID, invoice_number: str | None = None
+) -> dict[str, Any]:
+    return {
+        "status": "not_available",
+        "reason": "not_connected",
+        "note": "Xero read-only lookup will be wired when the connector step lands.",
+        "invoice_number": invoice_number,
+    }
+
+
+TOOL_REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
+    "get_vendor_history": get_vendor_history,
+    "find_possible_duplicates": find_possible_duplicates,
+    "re_read_region": re_read_region,
+    "ask_reviewer": ask_reviewer,
+    "search_document": search_document,
+    "check_xero_for_bill": check_xero_for_bill,
+}

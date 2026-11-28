@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     nvidia_nim_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
     openrouter_model: str = "nvidia/nemotron-3.5-lightning:free"
 
+    agent_enabled: bool = True
+    agent_max_tool_calls: int = 5
+    agent_timeout_seconds: int = 30
+    agent_max_cost_usd: float = 0.02
+
     sheet_webhook_url: str = ""
     sheet_webhook_token: str = ""
 
