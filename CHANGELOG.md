@@ -66,3 +66,14 @@
   native Windows Postgres). Host-side test runs need:
   $env:DATABASE_URL = "postgresql+psycopg://postgres:postgres@localhost:5433/audit_flow"
   .env keeps db:5432 for in-container use — unchanged.
+
+### Phase 7.3 — POST /ingest (async ingestion)
+
+- Endpoint accepts a file, saves via storage abstraction, creates Document + Record,
+  schedules pipeline via FastAPI BackgroundTasks, returns record_id immediately.
+- app/graph/runner.py: background worker parses the file, invokes the graph with
+  thread_id = record_id, updates Record.status from route.
+- app/storage/: one interface (StorageBackend), LocalStorage only; Phase 14 adds S3.
+- IntakeResult now exposes mime_type.
+- Known limitation: BackgroundTasks in TestClient runs synchronously; the "<2s"
+  test mocks the pipeline. Real-socket timing proven in Phase 13.

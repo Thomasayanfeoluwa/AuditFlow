@@ -16,7 +16,7 @@ engine = create_engine(
 )
 
 SessionLocal = sessionmaker(
-    bing=engine,
+    bind=engine,
     autoflush=False,
     autocommit=False,
     expire_on_commit=False,

@@ -38,10 +38,11 @@ MAX_PDF_PAGES = 100
 @dataclass(frozen=True)
 class IntakeResult:
     """Outcome of the intake checks. `accepted=True` means safe to parse."""
-    accepted : bool
+    accepted: bool
     file_type: str | None
     sha256: str
     size_bytes: int
+    mime_type: str | None = None
     reason: str | None = None
 
 
@@ -134,4 +135,5 @@ def check_file(
 
     return IntakeResult(
         accepted=True, file_type=file_type, sha256=sha, size_bytes=size,
+        mime_type=mime,
     )
