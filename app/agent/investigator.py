@@ -1,11 +1,16 @@
-"""Bounded investigator loop.
+"""Bounded investigator loop with pause/resume support.
 
-Given a record id and a list of flags, ask the model which tool to call next,
-dispatch the tool, record the step in agent_steps, repeat until done or limits.
+Given a record id and flags, the model chooses tool calls via strict JSON.
+Every call is recorded in agent_steps. Loop stops at MAX_TOOL_CALLS,
+MAX_SECONDS, model "done", or when the same (tool, args) pair executes more
+than twice (retry-once livelock guard).
 
-Retry enforcement: same (tool, args) pair executes at most twice (initial + 1
-retry). A third request for the same pair returns "done" immediately — no
-livelock possible.
+Pause/resume: when the model requests ask_reviewer, this function returns
+early with paused=True. The graph routes to a dedicated pause node that
+calls interrupt(). On resume, this function is called again with the prior
+messages / actions / executions / step plus reviewer_answer. It injects the
+answer as the tool result and continues — no state is lost, no LLM call is
+repeated.
 
 LLM uses the same SDK as extract.py: google-genai (genai.Client).
 """
@@ -37,7 +42,6 @@ _PROMPT = (
 
 LLMCall = Callable[[list[dict[str, str]]], str]
 
-# Same (tool, args) can execute at most this many times before we stop.
 MAX_EXECUTIONS_PER_SIGNATURE = 2
 
 
@@ -124,33 +128,69 @@ def run_investigator(
     record_id: uuid.UUID,
     flags: list[dict[str, Any]],
     llm_call: LLMCall | None = None,
-) -> tuple[str, list[dict[str, Any]]]:
+    messages: list[dict[str, Any]] | None = None,
+    actions: list[dict[str, Any]] | None = None,
+    executions: dict[str, int] | None = None,
+    step: int = 0,
+    reviewer_answer: str | None = None,
+) -> tuple[
+    str,                      # summary ("" if paused)
+    list[dict[str, Any]],     # actions
+    list[dict[str, Any]],     # messages
+    dict[str, int],           # executions
+    int,                      # step
+    bool,                     # paused
+]:
     if llm_call is None:
         llm_call = _default_gemini_call
 
-    messages: list[dict[str, str]] = [
-        {"role": "system", "content": _PROMPT},
-        {"role": "user", "content": _format_flags(flags)},
-    ]
-    actions: list[dict[str, Any]] = []
-    executions: dict[str, int] = {}
+    if messages is None:
+        messages = [
+            {"role": "system", "content": _PROMPT},
+            {"role": "user", "content": _format_flags(flags)},
+        ]
+    actions = list(actions or [])
+    executions = dict(executions or {})
+
+    # Resume path: inject the reviewer's answer as the tool result for ask_reviewer.
+    if reviewer_answer is not None:
+        messages.append(
+            {
+                "role": "user",
+                "content": "Tool result: "
+                + json.dumps({"status": "ok", "answer": reviewer_answer}, default=str),
+            }
+        )
+
     start = time.perf_counter()
-    step = 0
 
     while step < MAX_TOOL_CALLS:
         if time.perf_counter() - start > MAX_SECONDS:
-            return f"Investigator stopped at time limit after {step} tool calls.", actions
+            return (
+                f"Investigator stopped at time limit after {step} tool calls.",
+                actions, messages, executions, step, False,
+            )
+
         try:
             raw = llm_call(messages)
         except Exception as exc:
             logger.warning("Investigator LLM call failed: %s", exc)
-            return f"Investigator LLM call failed: {exc}", actions
+            return (
+                f"Investigator LLM call failed: {exc}",
+                actions, messages, executions, step, False,
+            )
 
         decision = _parse_decision(raw)
         if decision is None:
-            return f"Investigator returned unparseable output: {raw[:200]}", actions
+            return (
+                f"Investigator returned unparseable output: {raw[:200]}",
+                actions, messages, executions, step, False,
+            )
         if decision["action"] == "done":
-            return str(decision.get("summary", "Investigator finished.")), actions
+            return (
+                str(decision.get("summary", "Investigator finished.")),
+                actions, messages, executions, step, False,
+            )
 
         tool_name = decision.get("tool", "")
         args = decision.get("args") or {}
@@ -161,9 +201,8 @@ def run_investigator(
         if executions.get(sig, 0) >= MAX_EXECUTIONS_PER_SIGNATURE:
             return (
                 f"Investigator stopping: '{tool_name}' with the same arguments "
-                f"was already executed {MAX_EXECUTIONS_PER_SIGNATURE} times. "
-                f"Unable to proceed without a different request.",
-                actions,
+                f"was already executed {MAX_EXECUTIONS_PER_SIGNATURE} times.",
+                actions, messages, executions, step, False,
             )
 
         tool_fn = TOOL_REGISTRY.get(tool_name)
@@ -186,11 +225,20 @@ def run_investigator(
         )
         _record_agent_step(db, record_id, step, tool_name, args, result)
         messages.append({"role": "assistant", "content": raw})
+
+        if result.get("status") == "pause_needed":
+            # ask_reviewer signalled a pause. Return early WITHOUT appending
+            # the tool result — that happens on resume, once we have the answer.
+            return ("", actions, messages, executions, step, True)
+
         messages.append(
             {
                 "role": "user",
-                "content": f"Tool result: {json.dumps(result, default=str)[:1500]}",
+                "content": "Tool result: " + json.dumps(result, default=str)[:1500],
             }
         )
 
-    return f"Investigator stopped at tool call limit ({MAX_TOOL_CALLS}).", actions
+    return (
+        f"Investigator stopped at tool call limit ({MAX_TOOL_CALLS}).",
+        actions, messages, executions, step, False,
+    )

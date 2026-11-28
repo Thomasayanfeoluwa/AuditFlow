@@ -120,12 +120,14 @@ def re_read_region(
 def ask_reviewer(
     db: Session, record_id: uuid.UUID, question: str
 ) -> dict[str, Any]:
-    """Marker only: records the intent to ask a person.
-    The actual pause-and-resume wiring lands in a later step."""
+    """Signal the investigator to pause the graph and wait for a human.
+
+    The actual interrupt() happens in a dedicated graph node, not here —
+    nodes that call interrupt() must have no side effects before the pause.
+    """
     return {
-        "status": "pause_requested",
+        "status": "pause_needed",
         "question": question,
-        "note": "Pause/resume will be wired later; recorded here for now.",
     }
 
 

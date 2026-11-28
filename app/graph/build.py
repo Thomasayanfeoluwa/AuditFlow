@@ -16,6 +16,7 @@ Why build_graph takes a node_registry:
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -102,10 +103,23 @@ def _write_run_event(
     ev = RunEvent(record_id=record_id, step=step, status=status, model_id=model_id)
     return ev
 
-def node_investigate(state: GraphState) -> dict[str, Any]:
-    """Run the investigator on a flagged document. Returns summary + actions.
+def _extract_pending_question(messages: list[dict[str, Any]]) -> str:
+    """Find the last assistant message that requested ask_reviewer."""
+    for msg in reversed(messages):
+        if msg.get("role") != "assistant":
+            continue
+        try:
+            data = json.loads(msg.get("content", ""))
+            if isinstance(data, dict) and data.get("tool") == "ask_reviewer":
+                args = data.get("args") or {}
+                return str(args.get("question", "Please review this document."))
+        except Exception:
+            continue
+    return "Please review this document."
 
-    Skips cleanly when record_id is not a UUID (test contexts)."""
+
+def node_investigate(state: GraphState) -> dict[str, Any]:
+    """Run (or resume) the investigator. Store summary OR pending question."""
     import uuid as _uuid
 
     from app.agent.investigator import run_investigator
@@ -113,7 +127,7 @@ def node_investigate(state: GraphState) -> dict[str, Any]:
 
     record_id_str = state.get("record_id")
     if not record_id_str:
-        return {"investigation_summary": None, "investigation_actions": []}
+        return {"investigation_summary": None, "investigation_paused": False}
     try:
         record_id = (
             _uuid.UUID(record_id_str)
@@ -121,22 +135,79 @@ def node_investigate(state: GraphState) -> dict[str, Any]:
             else record_id_str
         )
     except (ValueError, TypeError):
-        return {"investigation_summary": None, "investigation_actions": []}
+        return {"investigation_summary": None, "investigation_paused": False}
 
     flags = state.get("validation_flags") or []
     flag_dicts = [f.model_dump(mode="json") for f in flags]
 
+    messages = state.get("investigator_messages") or None
+    actions = state.get("investigator_actions") or []
+    executions = state.get("investigator_executions") or {}
+    step = state.get("investigator_step") or 0
+    reviewer_answer = state.get("reviewer_answer")
+
     db = SessionLocal()
     try:
-        summary, actions = run_investigator(db, record_id, flag_dicts)
+        summary, actions, messages, executions, step, paused = run_investigator(
+            db,
+            record_id,
+            flag_dicts,
+            messages=messages,
+            actions=actions,
+            executions=executions,
+            step=step,
+            reviewer_answer=reviewer_answer,
+        )
     except Exception as exc:
         logger.exception("Investigator failed: %s", exc)
-        summary, actions = f"Investigator failed: {exc}", []
+        return {
+            "investigation_summary": f"Investigator failed: {exc}",
+            "investigator_actions": actions,
+            "investigator_messages": messages or [],
+            "investigator_executions": executions,
+            "investigator_step": step,
+            "investigation_paused": False,
+            "reviewer_answer": None,
+        }
     finally:
         db.close()
 
-    return {"investigation_summary": summary, "investigation_actions": actions}
+    if paused:
+        return {
+            "investigation_summary": None,
+            "investigator_actions": actions,
+            "investigator_messages": messages,
+            "investigator_executions": executions,
+            "investigator_step": step,
+            "investigation_paused": True,
+            "pending_question": _extract_pending_question(messages),
+            "reviewer_answer": None,
+        }
 
+    return {
+        "investigation_summary": summary,
+        "investigator_actions": actions,
+        "investigator_messages": messages,
+        "investigator_executions": executions,
+        "investigator_step": step,
+        "investigation_paused": False,
+        "pending_question": None,
+        "reviewer_answer": None,
+    }
+
+
+def node_pause_for_reviewer(state: GraphState) -> dict[str, Any]:
+    """Pause the graph; wait for a human. On resume, return their answer.
+
+    This node is the ONLY place interrupt() is called inside the investigation
+    flow. Nodes that call interrupt() re-run from the start on resume, so this
+    node must have no side effects before the call.
+    """
+    from langgraph.types import interrupt
+
+    question = state.get("pending_question") or "Please review this document."
+    answer = interrupt(question)
+    return {"reviewer_answer": answer}
 
 def _mark_run_event_done(
     event_id, *, status: str, model_id: str | None = None
@@ -269,10 +340,14 @@ def build_graph(
         builder.add_node(name, fn)
 
     builder.add_node("investigate", node_investigate)
+    builder.add_node("pause_for_reviewer", node_pause_for_reviewer)
 
     def _after_route(state: GraphState) -> str:
         r = state.get("route")
         return "investigate" if r in ("needs_review", "needs_review_note") else "end"
+
+    def _after_investigate(state: GraphState) -> str:
+        return "pause_for_reviewer" if state.get("investigation_paused") else "end"
 
     builder.add_edge(START, "extract")
     builder.add_edge("extract", "second_read")
@@ -282,5 +357,10 @@ def build_graph(
     builder.add_conditional_edges(
         "route", _after_route, {"investigate": "investigate", "end": END}
     )
-    builder.add_edge("investigate", END)
+    builder.add_conditional_edges(
+        "investigate",
+        _after_investigate,
+        {"pause_for_reviewer": "pause_for_reviewer", "end": END},
+    )
+    builder.add_edge("pause_for_reviewer", "investigate")
     return builder.compile(checkpointer=checkpointer)

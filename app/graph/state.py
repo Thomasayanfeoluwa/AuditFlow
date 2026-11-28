@@ -17,7 +17,7 @@ from app.schemas import EvidenceQuote, Flag, Invoice
 
 class GraphState(TypedDict, total=False):
     # --- Input (set before the graph runs) ---
-    record_id: str          # stable ID; becomes thread_id when checkpointer is added (P7.2)
+    record_id: str          # stable ID; becomes thread_id when checkpointer is added
     file_path: str
     text: str               # extracted text (PDFs: PDF text; images: "")
     img_bytes: bytes | None # raw bytes for Reader 1's vision input (images/PDF)
@@ -43,6 +43,14 @@ class GraphState(TypedDict, total=False):
     # --- Investigator (added in P7.5) ---
     investigation_summary: str | None
     investigation_actions: list[dict[str, Any]]
+        # --- Investigator pause/resume state ---
+    investigator_messages: list[dict[str, Any]]
+    investigator_actions: list[dict[str, Any]]
+    investigator_executions: dict[str, int]
+    investigator_step: int
+    investigation_paused: bool
+    pending_question: str | None
+    reviewer_answer: str | None
 
     # --- Human decision (added in P7.6) ---
     decision: dict[str, Any] | None
