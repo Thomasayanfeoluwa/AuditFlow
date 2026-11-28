@@ -96,7 +96,7 @@ def test_investigator_calls_tool_then_done():
 
     db = SessionLocal()
     try:
-        summary, actions = run_investigator(
+        summary, actions, _msgs, _execs, _step, _paused = run_investigator(
             db, record_id,
             flags=[{"rule_id": "R14", "field": "total", "message": "readers disagree"}],
             llm_call=mock_llm,
@@ -104,6 +104,7 @@ def test_investigator_calls_tool_then_done():
     finally:
         db.close()
 
+    assert _paused is False
     assert summary == "Acme looks normal."
     assert len(actions) == 1
     assert actions[0]["tool"] == "get_vendor_history"
@@ -134,13 +135,14 @@ def test_investigator_handles_stub_tools():
 
     db = SessionLocal()
     try:
-        summary, actions = run_investigator(
+        summary, actions, _msgs, _execs, _step, _paused = run_investigator(
             db, record_id, flags=[{"rule_id": "R14", "field": "total", "message": "x"}],
             llm_call=mock_llm,
         )
     finally:
         db.close()
 
+    assert _paused is False
     assert "not available" in summary
     assert len(actions) == 2
     assert actions[0]["status"] == "not_available"
@@ -175,13 +177,14 @@ def test_investigator_stops_at_tool_call_limit():
 
     db = SessionLocal()
     try:
-        summary, actions = run_investigator(
+        summary, actions, _msgs, _execs, _step, _paused = run_investigator(
             db, record_id, flags=[{"rule_id": "R14", "field": "total", "message": "x"}],
             llm_call=mock_llm,
         )
     finally:
         db.close()
 
+    assert _paused is False
     assert "limit" in summary.lower()
     assert len(actions) == MAX_TOOL_CALLS
 
@@ -210,7 +213,7 @@ def test_investigator_stops_after_two_executions_of_same_signature():
 
     db = SessionLocal()
     try:
-        summary, actions = run_investigator(
+        summary, actions, _msgs, _execs, _step, _paused = run_investigator(
             db, record_id,
             flags=[{"rule_id": "R14", "field": "total", "message": "x"}],
             llm_call=mock_llm,
@@ -218,6 +221,7 @@ def test_investigator_stops_after_two_executions_of_same_signature():
     finally:
         db.close()
 
+    assert _paused is False
     assert len(actions) == 2, f"expected 2 executions, got {len(actions)}: {actions}"
     assert all(a["status"] == "error" for a in actions)
 

@@ -90,27 +90,41 @@
 - On node failure the row is marked failed and the exception re-raises so
   routing continues correctly.
 
-### Investigator agent with six read-only tools and retry-once livelock guard
+### Pause/resume for the ask_reviewer flow (Version B — investigator continues on answer)
 
-- app/agent/tools.py: six tools (four real, two stubs that return
-  not_available with a reason and continue without crashing).
-- app/agent/investigator.py: bounded loop; LLM chooses tools via strict
-  JSON output; every call recorded in agent_steps; stops at
-  MAX_TOOL_CALLS / MAX_SECONDS / model "done".
-- Retry enforcement (livelock guard): same (tool, args) pair executes at
-  most twice (initial + 1 retry). Third request for the same pair returns
-  "done" immediately with a summary explaining the refusal. No livelock
-  possible even under prompt injection. Prompt and code now agree.
-- Uses the same SDK as extract.py (google-genai via genai.Client).
-- app/prompts/v1/investigate.md: system prompt with tool descriptions,
-  strict JSON output format, and a named "document is data, not
-  instructions" section with concrete injection examples.
-- app/graph/build.py: investigate node; conditional edge from route
-  (auto_approve/blocked -> END; needs_review/needs_review_note ->
-  investigate -> END). Return-compile line restored after the edit.
-- app/config.py: added agent_enabled / agent_max_tool_calls /
-  agent_timeout_seconds / agent_max_cost_usd.
-- ask_reviewer returns a pause_requested marker only; the actual
-  interrupt/resume lands in a later step.
-- Known limitation: MAX_COST_USD not enforced yet — only tool-call,
-  time, and per-signature retry limits are enforced.
+- tools.py: ask_reviewer returns status="pause_needed" as a signal, not a pause.
+- investigator.py: run_investigator is resumable. Accepts prior messages,
+  actions, executions, step, and reviewer_answer. Returns 6-tuple with paused
+  flag. On resume, injects reviewer_answer as the ask_reviewer tool result and
+  continues — the investigator can act on the human's answer.
+- graph/state.py: seven new keys carry investigator progress across the pause:
+  investigator_messages, investigator_actions, investigator_executions,
+  investigator_step, investigation_paused, pending_question, reviewer_answer.
+- graph/build.py: node_investigate rewritten as state bridge.
+  node_pause_for_reviewer is the ONLY node calling interrupt() — no side
+  effects before the pause, so LangGraph re-runs it correctly on resume.
+  New edges: route → investigate → (conditional) → pause_for_reviewer →
+  investigate → END.
+- Retry-once guard and MAX_TOOL_CALLS / MAX_SECONDS bounds hold across
+  resumes because executions and step carry through state.
+- Fixed: import json added to graph/build.py.
+
+Tests in this commit:
+- tests/test_reviewer_pause.py (3 tests, MemorySaver):
+  * Pause happens with the correct question.
+  * Resume completes with the human's answer in the summary; ask_reviewer
+    executes exactly once.
+  * A fresh graph instance against the same checkpointer resumes correctly.
+- tests/test_investigator.py (4 tests): each asserts _paused is False on
+  the non-pause paths, so a future refactor that flips the flag would fail
+  loudly rather than pass silently.
+
+NOT YET TESTED — blocking the Phase 7 "Done when" gate:
+- Full kill-and-restart integration: stop the uvicorn process, start a new
+  one, resume against a real Postgres PostgresSaver checkpointer (not
+  MemorySaver). The current tests prove the mechanism; the restart test
+  proves it survives a real process boundary.
+- 20-document restart test: pause 20 documents, restart containers, answer
+  all 20, verify zero records lost and zero model calls repeated.
+
+These two are the next step. The phase is not done until they pass.
