@@ -28,8 +28,9 @@ def stub_graph(monkeypatch):
     monkeypatch.setattr("app.graph.runner._get_graph", lambda: _Stub())
 
 
-def _tiny_txt(unique: str) -> bytes:
-    return f"Vendor: Acme\nTotal: 100.00\nref: {unique}".encode()
+def _tiny_txt(_tag: str = "") -> bytes:
+    """Unique content per call so repeated runs never collide on SHA-256."""
+    return f"Vendor: Acme\nTotal: 100.00\nref: {uuid.uuid4().hex}".encode()
 
 
 def test_ingest_returns_immediately(client, monkeypatch):
