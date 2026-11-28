@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     agent_timeout_seconds: int = 30
     agent_max_cost_usd: float = 0.02
 
+    modify_max_rounds: int = 5
+
     sheet_webhook_url: str = ""
     sheet_webhook_token: str = ""
 

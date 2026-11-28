@@ -1,0 +1,627 @@
+"""Decision endpoint tests: approve, reject, idempotency, version, audit."""
+
+from __future__ import annotations
+
+import json
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+import app.agent.investigator as inv_mod
+from app.db.models import AuditEvent, Decision, Document, Record
+from app.db.session import SessionLocal
+from app.graph.build import build_graph_persistent
+from app.main import app
+
+
+def _seed_record() -> uuid.UUID:
+    db = SessionLocal()
+    try:
+        doc = Document(
+            sha256_hash=uuid.uuid4().hex,
+            filename=f"dec-{uuid.uuid4().hex[:8]}.txt",
+            file_type="text",
+            mime_type="text/plain",
+            size_bytes=10,
+            storage_path="dec-test.txt",
+        )
+        db.add(doc)
+        db.flush()
+        rec = Record(
+            document_id=doc.id,
+            status="needs_review",
+            vendor="Acme",
+            invoice_number="INV-DEC",
+            flags=[],
+        )
+        db.add(rec)
+        db.commit()
+        db.refresh(rec)
+        return rec.id
+    finally:
+        db.close()
+
+
+def _seed_paused_thread(record_id: uuid.UUID) -> None:
+    """Drive the real (Postgres-backed) graph to the approval interrupt.
+
+    Uses build_graph_persistent() so the seed lands on the same checkpointer
+    the endpoint reads. MemorySaver would prove the endpoint resumes *a*
+    graph, not *the* graph.
+    """
+    def mock_gemini(_messages):
+        return json.dumps({"action": "done", "summary": "no tools needed"})
+
+    original = inv_mod._default_gemini_call
+    inv_mod._default_gemini_call = mock_gemini
+    try:
+        graph = build_graph_persistent(node_registry={
+            "extract": lambda s: {"inv": None, "inv_source": "mock"},
+            "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
+            "compare": lambda s: {"r14_flags": []},
+            "validate": lambda s: {"validation_flags": []},
+            "route": lambda s: {"route": "needs_review"},
+        })
+        cfg = {"configurable": {"thread_id": str(record_id)}}
+        graph.invoke(
+            {
+                "record_id": str(record_id),
+                "text": "",
+                "img_bytes": None,
+                "mime": "",
+                "ocr_text": "",
+            },
+            config=cfg,
+        )
+        snapshot = graph.get_state(cfg)
+        assert snapshot.interrupts, "seed did not pause at approve"
+    finally:
+        inv_mod._default_gemini_call = original
+
+
+@pytest.fixture(scope="module", autouse=True)
+def db_reachable():
+    try:
+        db = SessionLocal()
+        db.execute(select(1))
+        db.close()
+    except Exception as e:
+        pytest.skip(f"DB not reachable: {e}")
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+def test_approve_marks_record_approved(client):
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        version = rec.version
+    finally:
+        db.close()
+
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "approve",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r.status_code == 200, r.text
+
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        assert rec.status == "approved"
+        assert rec.version == version + 1
+        dec = db.scalar(select(Decision).where(Decision.record_id == rid))
+        assert dec is not None
+        assert dec.action == "approve"
+    finally:
+        db.close()
+
+
+def test_reject_requires_reason(client):
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "reject",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r.status_code == 400
+
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "reject",
+        "reason": "duplicate",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r.status_code == 200, r.text
+    db = SessionLocal()
+    try:
+        assert db.get(Record, rid).status == "rejected"
+    finally:
+        db.close()
+
+
+def test_idempotent_duplicate_decision(client):
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    key = uuid.uuid4().hex
+    payload = {
+        "action": "approve",
+        "record_version": version,
+        "decision_key": key,
+    }
+    r1 = client.post(f"/records/{rid}/decision", json=payload)
+    assert r1.status_code == 200, r1.text
+
+    r2 = client.post(f"/records/{rid}/decision", json=payload)
+    assert r2.status_code == 200
+    assert "duplicate" in r2.json()["detail"].lower()
+
+    db = SessionLocal()
+    try:
+        rows = db.scalars(
+            select(Decision).where(Decision.record_id == rid)
+        ).all()
+        assert len(rows) == 1
+    finally:
+        db.close()
+
+
+def test_version_conflict_returns_409(client):
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "approve",
+        "record_version": version + 99,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r.status_code == 409
+
+
+def test_audit_trail_written(client):
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "approve",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+        "user_id": "reviewer-1",
+    })
+    assert r.status_code == 200, r.text
+
+    db = SessionLocal()
+    try:
+        audits = db.scalars(
+            select(AuditEvent).where(AuditEvent.record_id == rid)
+        ).all()
+        assert len(audits) >= 1
+        assert any(a.event_type.startswith("decision.") for a in audits)
+        assert any(a.actor == "reviewer-1" for a in audits)
+    finally:
+        db.close()
+
+
+def test_decision_without_paused_thread_returns_409(client):
+    """No paused thread -> 409; no Decision written; version unchanged."""
+    rid = _seed_record()
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "approve",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r.status_code == 409, r.text
+    assert "awaiting review" in r.json()["detail"].lower()
+
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        assert rec.status == "needs_review"
+        assert rec.version == version
+        rows = db.scalars(
+            select(Decision).where(Decision.record_id == rid)
+        ).all()
+        assert rows == []
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# Gap 5: audit trail must carry edits, reason, instruction
+# ---------------------------------------------------------------------------
+
+def test_audit_trail_carries_full_payload(client):
+    """Audit event payload must include reason, instruction, and edits fields."""
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "reject",
+        "reason": "duplicate",
+        "instruction": "check invoice date again",
+        "edits": {"vendor": "NewVendor"},
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+        "user_id": "reviewer-99",
+    })
+    assert r.status_code == 200, r.text
+
+    db = SessionLocal()
+    try:
+        audit = db.scalar(
+            select(AuditEvent).where(AuditEvent.record_id == rid)
+        )
+        assert audit is not None
+        p = audit.payload
+        assert p.get("reason") == "duplicate"
+        assert p.get("instruction") == "check invoice date again"
+        assert p.get("edits") == {"vendor": "NewVendor"}
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# Gap 6: three Modify rounds then Approve — extract/second_read not re-called
+# ---------------------------------------------------------------------------
+
+def test_three_modify_rounds_then_approve_no_reextraction(client):
+    """Three modify rounds then approve on one thread.
+
+    extract and second_read must NOT be re-called between modify rounds —
+    only validate_after_modify should run. We count calls via mock counters.
+    """
+    import threading
+
+    rid = _seed_record()
+
+    extract_calls = 0
+    second_read_calls = 0
+    lock = threading.Lock()
+
+    def counting_extract(s):
+        nonlocal extract_calls
+        with lock:
+            extract_calls += 1
+        return {"inv": None, "inv_source": "mock"}
+
+    def counting_second_read(s):
+        nonlocal second_read_calls
+        with lock:
+            second_read_calls += 1
+        return {"inv2": None, "quotes2": {}, "r2_model": "mock"}
+
+    import app.agent.investigator as inv_mod2
+    original_gemini = inv_mod2._default_gemini_call
+    inv_mod2._default_gemini_call = lambda m: json.dumps(
+        {"action": "done", "summary": "no tools needed"}
+    )
+    try:
+        graph = build_graph_persistent(node_registry={
+            "extract": counting_extract,
+            "second_read": counting_second_read,
+            "compare": lambda s: {"r14_flags": []},
+            "validate": lambda s: {"validation_flags": []},
+            "route": lambda s: {"route": "needs_review"},
+        })
+        cfg = {"configurable": {"thread_id": str(rid)}}
+        graph.invoke(
+            {
+                "record_id": str(rid),
+                "text": "",
+                "img_bytes": None,
+                "mime": "",
+                "ocr_text": "",
+            },
+            config=cfg,
+        )
+        snapshot = graph.get_state(cfg)
+        assert snapshot.interrupts, "graph did not pause at approve"
+    finally:
+        inv_mod2._default_gemini_call = original_gemini
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Round 1: modify
+    r1 = client.post(f"/records/{rid}/decision", json={
+        "action": "modify",
+        "edits": {"vendor": "EditedVendor1"},
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r1.status_code == 200, r1.text
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Round 2: modify
+    r2 = client.post(f"/records/{rid}/decision", json={
+        "action": "modify",
+        "edits": {"vendor": "EditedVendor2"},
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r2.status_code == 200, r2.text
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Round 3: modify
+    r3 = client.post(f"/records/{rid}/decision", json={
+        "action": "modify",
+        "edits": {"vendor": "EditedVendor3"},
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r3.status_code == 200, r3.text
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Final: approve
+    r4 = client.post(f"/records/{rid}/decision", json={
+        "action": "approve",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r4.status_code == 200, r4.text
+
+    db = SessionLocal()
+    try:
+        assert db.get(Record, rid).status == "approved"
+    finally:
+        db.close()
+
+    # extract and second_read must have been called exactly once (at the start).
+    assert extract_calls == 1, f"extract called {extract_calls}x (should be 1)"
+    assert second_read_calls == 1, f"second_read called {second_read_calls}x (should be 1)"
+
+
+# ---------------------------------------------------------------------------
+# Gap 7: hard flag blocks Approve until fixed
+# ---------------------------------------------------------------------------
+
+def test_hard_flag_blocks_approve(client):
+    """A document with an active hard flag must bounce back to the approve node
+    rather than committing. The record status must NOT become 'approved'."""
+    from app.schemas import Flag, FlagSeverity
+
+    rid = _seed_record()
+
+    # Seed the graph with a hard flag still active.
+    hard_flag = Flag(
+        rule_id="R1",
+        field="vendor",
+        severity=FlagSeverity.hard,
+        message="vendor missing — test sentinel",
+    )
+
+    import app.agent.investigator as inv_mod3
+    original_gemini = inv_mod3._default_gemini_call
+    inv_mod3._default_gemini_call = lambda m: json.dumps(
+        {"action": "done", "summary": "no tools needed"}
+    )
+    try:
+        graph = build_graph_persistent(node_registry={
+            "extract": lambda s: {"inv": None, "inv_source": "mock"},
+            "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
+            "compare": lambda s: {"r14_flags": []},
+            "validate": lambda s: {"validation_flags": [hard_flag]},
+            "route": lambda s: {"route": "needs_review"},
+        })
+        cfg = {"configurable": {"thread_id": str(rid)}}
+        graph.invoke(
+            {
+                "record_id": str(rid),
+                "text": "",
+                "img_bytes": None,
+                "mime": "",
+                "ocr_text": "",
+            },
+            config=cfg,
+        )
+        snapshot = graph.get_state(cfg)
+        assert snapshot.interrupts, "graph did not pause at approve"
+    finally:
+        inv_mod3._default_gemini_call = original_gemini
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Try to approve while the hard flag is still present.
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "approve",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    # The endpoint returns 200 (graph resumes successfully) but the graph must
+    # have bounced back to the approve interrupt — NOT committed.
+    assert r.status_code == 200, r.text
+
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        # Must NOT be approved while a hard flag is active.
+        assert rec.status != "approved", (
+            f"record was approved despite hard flag; status={rec.status}"
+        )
+    finally:
+        db.close()
+
+    # The definitive proof: the graph must be interrupted again (waiting for
+    # the reviewer to fix the flag before approving).
+    paused_graph = build_graph_persistent(node_registry={
+        "extract": lambda s: {"inv": None, "inv_source": "mock"},
+        "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
+        "compare": lambda s: {"r14_flags": []},
+        "validate": lambda s: {"validation_flags": [hard_flag]},
+        "route": lambda s: {"route": "needs_review"},
+    })
+    paused_snapshot = paused_graph.get_state({"configurable": {"thread_id": str(rid)}})
+    assert paused_snapshot.interrupts, (
+        "graph is NOT interrupted after blocked approve — "
+        "hard flag did not stop commit as required by §8A"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Gap 8: restart mid-Modify preserves state (PostgresSaver)
+# ---------------------------------------------------------------------------
+
+def test_restart_mid_modify_preserves_state(client):
+    """Simulate a process restart in the middle of a modify round.
+
+    Strategy: seed the paused thread, do one modify (which re-pauses at
+    approve), then build a *new* graph instance (simulating a fresh process)
+    using the same PostgresSaver and resume — state must be intact.
+    """
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Round 1: modify — graph re-pauses at approve.
+    r = client.post(f"/records/{rid}/decision", json={
+        "action": "modify",
+        "edits": {"vendor": "RestartTest"},
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r.status_code == 200, r.text
+
+    # "Restart": build a fresh graph instance (new object, same checkpointer DB).
+    fresh_graph = build_graph_persistent(node_registry={
+        "extract": lambda s: {"inv": None, "inv_source": "mock"},
+        "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
+        "compare": lambda s: {"r14_flags": []},
+        "validate": lambda s: {"validation_flags": []},
+        "route": lambda s: {"route": "needs_review"},
+    })
+    cfg = {"configurable": {"thread_id": str(rid)}}
+    snapshot = fresh_graph.get_state(cfg)
+
+    # State must be intact: thread still paused, decision_rounds preserved.
+    assert snapshot.interrupts, "state lost after simulated restart"
+    assert snapshot.values.get("decision_rounds", 0) >= 1, (
+        "decision_rounds not preserved after restart"
+    )
+
+    # Approve on the fresh graph instance to verify full resume works.
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    r2 = client.post(f"/records/{rid}/decision", json={
+        "action": "approve",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    })
+    assert r2.status_code == 200, r2.text
+
+    db = SessionLocal()
+    try:
+        assert db.get(Record, rid).status == "approved"
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# Gap 9: two reviewers → one 200 success + one 409 version conflict
+# ---------------------------------------------------------------------------
+
+def test_two_reviewers_one_409(client):
+    """Two concurrent reviewers submit against the same record version.
+
+    One must succeed (200) and the other must receive a 409 version conflict.
+    """
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Both submit with the SAME record_version — only the first should win.
+    payload_a = {
+        "action": "approve",
+        "record_version": version,
+        "decision_key": uuid.uuid4().hex,
+    }
+    payload_b = {
+        "action": "approve",
+        "record_version": version,       # <-- same version as A
+        "decision_key": uuid.uuid4().hex,
+    }
+
+    r_a = client.post(f"/records/{rid}/decision", json=payload_a)
+    # After A succeeds, the record version has been bumped; B must 409.
+    r_b = client.post(f"/records/{rid}/decision", json=payload_b)
+
+    statuses = {r_a.status_code, r_b.status_code}
+    assert 200 in statuses, f"Neither reviewer got 200: {r_a.status_code}, {r_b.status_code}"
+    assert 409 in statuses, f"No 409 raised: {r_a.status_code}, {r_b.status_code}"
