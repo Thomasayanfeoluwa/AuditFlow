@@ -52,6 +52,10 @@ class GraphState(TypedDict, total=False):
     pending_question: str | None
     reviewer_answer: str | None
 
+    # ---  approval decision ---
+    decision: dict[str, Any] | None
+    decision_rounds: int
+
     # --- Human decision (added in P7.6) ---
     decision: dict[str, Any] | None
 

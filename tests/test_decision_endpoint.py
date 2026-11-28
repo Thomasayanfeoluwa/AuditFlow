@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +16,19 @@ from app.db.models import AuditEvent, Decision, Document, Record
 from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
 from app.main import app
+from app.schemas import Invoice
+
+
+def _seed_invoice() -> Invoice:
+    return Invoice(
+        vendor="Acme",
+        invoice_number="INV-DEC",
+        invoice_date=date(2026, 1, 1),
+        currency="USD",
+        subtotal=Decimal("100.00"),
+        tax=Decimal("0.00"),
+        total=Decimal("100.00"),
+    )
 
 
 def _seed_record() -> uuid.UUID:
@@ -56,9 +71,10 @@ def _seed_paused_thread(record_id: uuid.UUID) -> None:
 
     original = inv_mod._default_gemini_call
     inv_mod._default_gemini_call = mock_gemini
+    seed_text = "Acme Corporation Invoice INV-DEC Date 2026-01-01 Total 100.00 USD"
     try:
         graph = build_graph_persistent(node_registry={
-            "extract": lambda s: {"inv": None, "inv_source": "mock"},
+            "extract": lambda s: {"inv": _seed_invoice(), "inv_source": "mock"},
             "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
             "compare": lambda s: {"r14_flags": []},
             "validate": lambda s: {"validation_flags": []},
@@ -68,10 +84,10 @@ def _seed_paused_thread(record_id: uuid.UUID) -> None:
         graph.invoke(
             {
                 "record_id": str(record_id),
-                "text": "",
+                "text": seed_text,
                 "img_bytes": None,
-                "mime": "",
-                "ocr_text": "",
+                "mime": "text/plain",
+                "ocr_text": seed_text,
             },
             config=cfg,
         )
@@ -324,7 +340,7 @@ def test_three_modify_rounds_then_approve_no_reextraction(client):
         nonlocal extract_calls
         with lock:
             extract_calls += 1
-        return {"inv": None, "inv_source": "mock"}
+        return {"inv": _seed_invoice(), "inv_source": "mock"}
 
     def counting_second_read(s):
         nonlocal second_read_calls
@@ -345,14 +361,15 @@ def test_three_modify_rounds_then_approve_no_reextraction(client):
             "validate": lambda s: {"validation_flags": []},
             "route": lambda s: {"route": "needs_review"},
         })
+        seed_text = "Acme Corporation Invoice INV-DEC Date 2026-01-01 Total 100.00 USD"
         cfg = {"configurable": {"thread_id": str(rid)}}
         graph.invoke(
             {
                 "record_id": str(rid),
-                "text": "",
+                "text": seed_text,
                 "img_bytes": None,
-                "mime": "",
-                "ocr_text": "",
+                "mime": "text/plain",
+                "ocr_text": seed_text,
             },
             config=cfg,
         )
@@ -463,14 +480,15 @@ def test_hard_flag_blocks_approve(client):
             "validate": lambda s: {"validation_flags": [hard_flag]},
             "route": lambda s: {"route": "needs_review"},
         })
+        seed_text = "Acme Corporation Invoice INV-DEC Date 2026-01-01 Total 100.00 USD"
         cfg = {"configurable": {"thread_id": str(rid)}}
         graph.invoke(
             {
                 "record_id": str(rid),
-                "text": "",
+                "text": seed_text,
                 "img_bytes": None,
-                "mime": "",
-                "ocr_text": "",
+                "mime": "text/plain",
+                "ocr_text": seed_text,
             },
             config=cfg,
         )
@@ -552,7 +570,7 @@ def test_restart_mid_modify_preserves_state(client):
 
     # "Restart": build a fresh graph instance (new object, same checkpointer DB).
     fresh_graph = build_graph_persistent(node_registry={
-        "extract": lambda s: {"inv": None, "inv_source": "mock"},
+        "extract": lambda s: {"inv": _seed_invoice(), "inv_source": "mock"},
         "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
         "compare": lambda s: {"r14_flags": []},
         "validate": lambda s: {"validation_flags": []},
