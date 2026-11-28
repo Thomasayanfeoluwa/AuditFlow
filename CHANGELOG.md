@@ -128,3 +128,32 @@ NOT YET TESTED — blocking the Phase 7 "Done when" gate:
   all 20, verify zero records lost and zero model calls repeated.
 
 These two are the next step. The phase is not done until they pass.
+
+### Approve/Reject/Modify decision endpoint
+
+- app/hitl/locking.py: version check + idempotency helpers.
+- app/hitl/decision.py: payload validation, Decision row insertion,
+  AuditEvent write.
+- app/graph/nodes/approve.py: approval pause node. interrupt() with the
+  review packet; on resume, returns the decision. Applies modify edits to
+  the state invoice in place, increments decision_rounds.
+- app/graph/nodes/commit.py: applies approve/reject to the record.
+- app/graph/build.py: wires approve + commit into the needs_review path.
+  investigate → approve → (conditional) → commit/reject/END.
+- app/graph/state.py: two new keys (decision, decision_rounds).
+- app/main.py: POST /records/{id}/decision. Validates payload, checks
+  idempotency and version, inserts Decision, writes audit, resumes
+  graph with Command(resume=...). Duplicate decision_key returns 200 with
+  "duplicate decision (no-op)"; version mismatch returns 409.
+
+Tests in this commit (5 of 7 from README):
+- approve → record marked approved, decision row written
+- reject → 400 without reason, 200 with reason, record marked rejected
+- double-click → 200 on first, "no-op" on second, one Decision row only
+- version conflict → 409
+- audit event written with event_type=decision.*, actor=user_id
+
+NOT YET TESTED — blocking Phase 7B "Done when":
+- Three modify rounds then approve, no re-extract
+- Restart mid-modify keeps all state
+- Modify with instruction triggers investigator re-run

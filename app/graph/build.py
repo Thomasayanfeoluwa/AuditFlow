@@ -362,60 +362,37 @@ def build_graph(
     builder.add_node("approve", node_approve)
     builder.add_node("commit", node_commit)
 
-    # Fix A: approve action → re-validate the (possibly edited) values first,
-    # then commit only if clean. This is what the spec means by
-    # "Re-runs the checks. If clean, saves the record." (§8A table).
-    # We reuse node_validate for both the modify and approve re-validate paths.
-    # Both nodes are wrapped by _with_events when write_events=True (see below).
-
     def _after_approve(state: GraphState) -> str:
         d = state.get("decision") or {}
         action = d.get("action")
 
         if action == "approve":
-            # Always re-validate so edited values are checked.
-            # The validate node will update validation_flags in state.
-            return "validate_after_approve"
+            flags = state.get("validation_flags") or []
+            from app.schemas import FlagSeverity
+            hard = [f for f in flags if f.severity == FlagSeverity.hard]
+            if hard:
+                return "approve"
+            return "commit"
 
         if action == "reject":
             return "commit"
 
         if action == "modify":
-            # Gap 3: cap from settings.modify_max_rounds
             rounds = state.get("decision_rounds") or 0
             if rounds >= settings.modify_max_rounds:
                 return "end"
-            # Gap 2 + 4: modify → validate → investigate if instruction → approve
             return "validate_after_modify"
 
         return "approve"
 
-    def _after_validate_approve(state: GraphState) -> str:
-        """After re-validating an approve action: if hard flags remain, bounce
-        back to the approval interrupt. If clean, commit."""
-        from app.schemas import FlagSeverity
-        flags = state.get("validation_flags") or []
-        hard = [f for f in flags if f.severity == FlagSeverity.hard]
-        if hard:
-            # Still has hard flags — reviewer must fix before approving.
-            return "approve"
-        return "commit"
-
     def _after_validate_modify(state: GraphState) -> str:
-        """After re-validating a modify action: run investigator if the reviewer
-        left an instruction, otherwise go straight back to the approval node."""
         d = state.get("decision") or {}
         if d.get("instruction"):
             return "investigate"
         return "approve"
 
-    # Fix C: register both re-validate nodes. They are plain node_validate
-    # under different names so _with_events wraps each separately and
-    # run_events rows are written for both paths.
-    _validate_after_approve_fn = _with_events("validate_after_approve", node_validate) if write_events else node_validate
-    _validate_after_modify_fn = _with_events("validate_after_modify", node_validate) if write_events else node_validate
-    builder.add_node("validate_after_approve", _validate_after_approve_fn)
-    builder.add_node("validate_after_modify", _validate_after_modify_fn)
+    validate_fn = nodes.get("validate", node_validate)
+    builder.add_node("validate_after_modify", validate_fn)
     builder.add_conditional_edges(
         "investigate",
         _after_investigate,
@@ -429,14 +406,8 @@ def build_graph(
             "commit": "commit",
             "approve": "approve",
             "end": END,
-            "validate_after_approve": "validate_after_approve",
             "validate_after_modify": "validate_after_modify",
         },
-    )
-    builder.add_conditional_edges(
-        "validate_after_approve",
-        _after_validate_approve,
-        {"approve": "approve", "commit": "commit"},
     )
     builder.add_conditional_edges(
         "validate_after_modify",
