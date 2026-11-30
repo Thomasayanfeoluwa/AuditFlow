@@ -11,10 +11,13 @@ re-runs nodes from the top on resume.
 
 from __future__ import annotations
 
+import uuid as _uuid
 from typing import Any
 
 from langgraph.types import interrupt
 
+from app.db.models import Record
+from app.db.session import SessionLocal
 from app.graph.state import GraphState
 
 
@@ -29,8 +32,22 @@ def _apply_edits(inv: Any, edits: dict[str, Any]) -> Any:
 
 def node_approve(state: GraphState) -> dict[str, Any]:
     flags = state.get("validation_flags") or []
+
+    # Retrieve record_version from DB or state so the review screen knows the version
+    record_version = 0
+    record_id_str = state.get("record_id")
+    if record_id_str:
+        try:
+            with SessionLocal() as db:
+                rec = db.get(Record, _uuid.UUID(record_id_str))
+                if rec is not None:
+                    record_version = rec.version
+        except Exception:
+            pass
+
     packet = {
         "record_id": state.get("record_id"),
+        "record_version": record_version,
         "reader1_values": (
             state["inv"].model_dump(mode="json") if state.get("inv") else None
         ),

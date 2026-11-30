@@ -238,3 +238,52 @@ def test_investigator_stops_after_two_executions_of_same_signature():
         assert len(rows) == 2, f"expected 2 agent_steps, got {len(rows)}"
     finally:
         db.close()
+
+def test_forced_tool_failure_recovers_gracefully(monkeypatch):
+    """Master prompt Phase 7: A forced tool failure sends the document
+    to a human with the original flags."""
+    from app.agent.investigator import TOOL_REGISTRY
+
+    record_id, _ = _seed_record()
+
+    # Force a tool to raise an unexpected RuntimeError
+    def exploding_tool(db, rec_id, **kwargs):
+        raise RuntimeError("Simulated external service timeout / tool failure")
+
+    monkeypatch.setitem(TOOL_REGISTRY, "get_vendor_history", exploding_tool)
+
+    replies = iter([
+        json.dumps({
+            "action": "call_tool",
+            "tool": "get_vendor_history",
+            "args": {"vendor": "Acme"},
+        }),
+        json.dumps({"action": "done", "summary": "Tool failed; continuing to human review."}),
+    ])
+
+    def mock_llm(_messages):
+        return next(replies)
+
+    original_flags = [{"rule_id": "R14", "field": "total", "message": "readers disagree"}]
+
+    db = SessionLocal()
+    try:
+        summary, actions, _msgs, _execs, _step, _paused = run_investigator(
+            db, record_id, flags=original_flags, llm_call=mock_llm,
+        )
+    finally:
+        db.close()
+
+    assert _paused is False
+    assert len(actions) == 1
+    assert actions[0]["status"] == "error"
+
+    db = SessionLocal()
+    try:
+        rows = db.scalars(
+            select(AgentStep).where(AgentStep.record_id == record_id)
+        ).all()
+        assert len(rows) == 1
+        assert json.loads(rows[0].result_summary).get("status") == "error"
+    finally:
+        db.close()
