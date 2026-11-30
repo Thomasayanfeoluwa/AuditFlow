@@ -9,14 +9,13 @@ import json
 import uuid
 
 import pytest
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 from sqlalchemy import select
 
 import app.agent.investigator as inv_mod
 from app.db.models import AgentStep, Document, Record
 from app.db.session import SessionLocal
-from app.graph.build import build_graph
+from app.graph.build import build_graph_persistent
 
 
 def _seed_record() -> uuid.UUID:
@@ -103,7 +102,7 @@ def test_graph_pauses_at_ask_reviewer(monkeypatch):
 
     monkeypatch.setattr(inv_mod, "_default_gemini_call", mock_gemini)
 
-    graph = build_graph(checkpointer=MemorySaver(), node_registry=_mocks())
+    graph = build_graph_persistent(node_registry=_mocks())
     cfg = {"configurable": {"thread_id": str(record_id)}}
 
     graph.invoke(_input(str(record_id)), config=cfg)
@@ -150,7 +149,7 @@ def test_resume_completes_with_answer(monkeypatch):
 
     monkeypatch.setattr(inv_mod, "_default_gemini_call", mock_gemini)
 
-    graph = build_graph(checkpointer=MemorySaver(), node_registry=_mocks())
+    graph = build_graph_persistent(node_registry=_mocks())
     cfg = {"configurable": {"thread_id": str(record_id)}}
 
     graph.invoke(_input(str(record_id)), config=cfg)
@@ -179,7 +178,7 @@ def test_pause_survives_new_graph_instance(monkeypatch):
     """A new graph instance reading the same checkpointer resumes correctly.
 
     This is the mechanism LangGraph uses to survive a process restart:
-    state lives in the checkpointer, not the graph object.
+    state lives in PostgresSaver via build_graph_persistent.
     """
     record_id = _seed_record()
 
@@ -201,15 +200,14 @@ def test_pause_survives_new_graph_instance(monkeypatch):
 
     monkeypatch.setattr(inv_mod, "_default_gemini_call", mock_gemini)
 
-    shared_cp = MemorySaver()
-
-    g1 = build_graph(checkpointer=shared_cp, node_registry=_mocks())
+    # First graph instance: runs to interrupt
+    g1 = build_graph_persistent(node_registry=_mocks())
     cfg = {"configurable": {"thread_id": str(record_id)}}
     g1.invoke(_input(str(record_id)), config=cfg)
     assert g1.get_state(cfg).values.get("investigation_paused") is True
 
-    # Simulate a fresh process by building a new graph against the same checkpointer.
-    g2 = build_graph(checkpointer=shared_cp, node_registry=_mocks())
+    # Simulate fresh process / container restart: new graph instance against PostgresSaver
+    g2 = build_graph_persistent(node_registry=_mocks())
     g2.invoke(Command(resume="London Bookshop Ltd"), config=cfg)
 
     state = g2.get_state(cfg)
