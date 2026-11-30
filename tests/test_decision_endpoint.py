@@ -645,3 +645,84 @@ def test_two_reviewers_one_409(client):
     statuses = {r_a.status_code, r_b.status_code}
     assert 200 in statuses, f"Neither reviewer got 200: {r_a.status_code}, {r_b.status_code}"
     assert 409 in statuses, f"No 409 raised: {r_a.status_code}, {r_b.status_code}"
+
+# ---------------------------------------------------------------------------
+# V2 / P7B-3: Modify edit introducing a hard flag re-blocks Approve
+# ---------------------------------------------------------------------------
+
+def test_modify_edit_introducing_hard_flag_reblocks_approve(client):
+    """Proves that a Modify round introducing a hard flag updates validation_flags
+    and blocks a subsequent Approve until corrected (README §8A, P7B-3)."""
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # 1. Modify with an edit that introduces a hard flag: R1 missing invoice_number
+    r_mod = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "modify",
+            "edits": {"invoice_number": ""},
+            "record_version": version,
+            "decision_key": uuid.uuid4().hex,
+        },
+    )
+    assert r_mod.status_code == 200, r_mod.text
+
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        version = rec.version
+    finally:
+        db.close()
+
+    # 2. Attempt to Approve — validate_after_approve re-checks and blocks it
+    r_app = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "approve",
+            "reason": "Trying to approve invalid invoice",
+            "record_version": version,
+            "decision_key": uuid.uuid4().hex,
+        },
+    )
+    assert r_app.status_code == 200, r_app.text
+
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        assert rec.status != "approved", "Record approved despite R1 hard flag!"
+        version = rec.version
+    finally:
+        db.close()
+
+    # Thread must still be interrupted at approve
+    graph = build_graph_persistent()
+    snapshot = graph.get_state({"configurable": {"thread_id": str(rid)}})
+    assert snapshot.interrupts, "Graph did not pause back at approve after hard flag"
+
+# 3. Now Approve with edits fixing the invoice_number -> should succeed and commit
+    r_fix = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "approve",
+            "reason": "Fixed invoice number in review",
+            "edits": {"invoice_number": "INV-VALID-FIXED"},
+            "record_version": version,
+            "decision_key": uuid.uuid4().hex,
+        },
+    )
+    assert r_fix.status_code == 200, r_fix.text
+
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        assert rec.status == "approved", "Record failed to approve after fixing hard flag"
+        assert rec.invoice_number == "INV-VALID-FIXED"
+    finally:
+        db.close()
