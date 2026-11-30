@@ -432,6 +432,7 @@ def test_three_modify_rounds_then_approve_no_reextraction(client):
     # Final: approve
     r4 = client.post(f"/records/{rid}/decision", json={
         "action": "approve",
+        "reason": "Approved by test",
         "record_version": version,
         "decision_key": uuid.uuid4().hex,
     })
@@ -594,6 +595,7 @@ def test_restart_mid_modify_preserves_state(client):
 
     r2 = client.post(f"/records/{rid}/decision", json={
         "action": "approve",
+        "reason": "Approved by test",
         "record_version": version,
         "decision_key": uuid.uuid4().hex,
     })

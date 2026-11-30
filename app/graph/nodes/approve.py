@@ -18,9 +18,17 @@ from langgraph.types import interrupt
 from app.graph.state import GraphState
 
 
+def _apply_edits(inv: Any, edits: dict[str, Any]) -> Any:
+    if inv is None:
+        return inv
+    for key, value in edits.items():
+        if hasattr(inv, key):
+            setattr(inv, key, value)
+    return inv
+
+
 def node_approve(state: GraphState) -> dict[str, Any]:
     flags = state.get("validation_flags") or []
-
     packet = {
         "record_id": state.get("record_id"),
         "reader1_values": (
@@ -36,37 +44,39 @@ def node_approve(state: GraphState) -> dict[str, Any]:
         "route": state.get("route"),
         "decision_rounds": state.get("decision_rounds") or 0,
     }
-    decision = interrupt(packet)
+
+    raw_decision = interrupt(packet)
+    decision: dict[str, Any] | None
+    if isinstance(raw_decision, dict):
+        decision = {
+            **raw_decision,
+            "action": raw_decision.get("action"),
+            "edits": raw_decision.get("edits") if isinstance(raw_decision.get("edits"), dict) else {},
+            "reason": raw_decision.get("reason"),
+            "role": raw_decision.get("role"),
+        }
+    else:
+        decision = raw_decision
 
     result: dict[str, Any] = {"decision": decision}
 
-    # On modify: apply the reviewer's field edits to inv so validate_after_modify
-    # re-checks the corrected values, not the originals.
-    if (
-        isinstance(decision, dict)
-        and decision.get("action") == "modify"
-        and isinstance(decision.get("edits"), dict)
-    ):
-        inv = state.get("inv")
-        if inv is not None:
-            for key, value in decision["edits"].items():
-                if hasattr(inv, key):
-                    setattr(inv, key, value)
-            result["inv"] = inv
-        result["decision_rounds"] = (state.get("decision_rounds") or 0) + 1
+    if isinstance(decision, dict):
+        action = decision.get("action")
+        edits = decision.get("edits") or {}
 
-    # On approve: also apply edits if the reviewer corrected fields while approving.
-    # validate_after_approve will re-run the checks on the corrected values.
-    if (
-        isinstance(decision, dict)
-        and decision.get("action") == "approve"
-        and isinstance(decision.get("edits"), dict)
-    ):
-        inv = state.get("inv")
-        if inv is not None:
-            for key, value in decision["edits"].items():
-                if hasattr(inv, key):
-                    setattr(inv, key, value)
-            result["inv"] = inv
+        # On modify: apply the reviewer's field edits to inv so validate_after_modify
+        # re-checks the corrected values, not the originals.
+        if action == "modify" and edits:
+            inv = _apply_edits(state.get("inv"), edits)
+            if inv is not None:
+                result["inv"] = inv
+            result["decision_rounds"] = (state.get("decision_rounds") or 0) + 1
+
+        # On approve: also apply edits if the reviewer corrected fields while approving.
+        # validate_after_approve will re-run the checks on the corrected values.
+        elif action == "approve" and edits:
+            inv = _apply_edits(state.get("inv"), edits)
+            if inv is not None:
+                result["inv"] = inv
 
     return result

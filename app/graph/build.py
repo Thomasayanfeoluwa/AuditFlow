@@ -346,7 +346,11 @@ def build_graph(
 
     def _after_route(state: GraphState) -> str:
         r = state.get("route")
-        return "investigate" if r in ("needs_review", "needs_review_note") else "end"
+        if r in ("needs_review", "needs_review_note"):
+            return "investigate"
+        if r == "auto_approve":
+            return "commit"
+        return "end"
 
     def _after_investigate(state: GraphState) -> str:
         return "pause_for_reviewer" if state.get("investigation_paused") else "end"
@@ -357,7 +361,9 @@ def build_graph(
     builder.add_edge("compare", "validate")
     builder.add_edge("validate", "route")
     builder.add_conditional_edges(
-        "route", _after_route, {"investigate": "investigate", "end": END}
+        "route",
+        _after_route,
+        {"investigate": "investigate", "commit": "commit", "end": END},
     )
     builder.add_node("approve", node_approve)
     builder.add_node("commit", node_commit)
@@ -365,24 +371,36 @@ def build_graph(
     def _after_approve(state: GraphState) -> str:
         d = state.get("decision") or {}
         action = d.get("action")
-
         if action == "approve":
             flags = state.get("validation_flags") or []
             from app.schemas import FlagSeverity
-            hard = [f for f in flags if f.severity == FlagSeverity.hard]
-            if hard:
-                return "approve"
-            return "commit"
 
+            reason = (d.get("reason") or "").strip()
+            role = d.get("role") or ""
+
+            r7_flags = [f for f in flags if f.rule_id == "R7"]
+            if r7_flags and (role != "admin" or not reason):
+                return "approve"
+
+            other_hard = [
+                f for f in flags
+                if f.severity == FlagSeverity.hard and f.rule_id != "R7"
+            ]
+            if other_hard:
+                return "approve"
+
+            soft = [f for f in flags if f.severity == FlagSeverity.soft]
+            if soft and not reason:
+                return "approve"
+
+            return "commit"
         if action == "reject":
             return "commit"
-
         if action == "modify":
             rounds = state.get("decision_rounds") or 0
             if rounds >= settings.modify_max_rounds:
-                return "end"
+                return "approve"
             return "validate_after_modify"
-
         return "approve"
 
     def _after_validate_modify(state: GraphState) -> str:
