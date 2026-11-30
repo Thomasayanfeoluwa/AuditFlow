@@ -368,40 +368,71 @@ def build_graph(
     builder.add_node("approve", node_approve)
     builder.add_node("commit", node_commit)
 
+    validate_fn = nodes.get("validate", node_validate)
+    builder.add_node("validate_after_modify", validate_fn)
+    builder.add_node("validate_after_approve", validate_fn)
+
     def _after_approve(state: GraphState) -> str:
+            d = state.get("decision") or {}
+            action = d.get("action")
+            if action == "approve":
+                if d.get("edits"):
+                    return "validate_after_approve"
+                flags = state.get("validation_flags") or []
+                from app.schemas import FlagSeverity
+
+                reason = (d.get("reason") or "").strip()
+                role = d.get("role") or ""
+
+                r7_flags = [f for f in flags if f.rule_id == "R7"]
+                if r7_flags and (role != "admin" or not reason):
+                    return "approve"
+
+                other_hard = [
+                    f for f in flags
+                    if f.severity == FlagSeverity.hard and f.rule_id != "R7"
+                ]
+                if other_hard:
+                    return "approve"
+
+                soft = [f for f in flags if f.severity == FlagSeverity.soft]
+                if soft and not reason:
+                    return "approve"
+
+                return "commit"
+            if action == "reject":
+                return "commit"
+            if action == "modify":
+                rounds = state.get("decision_rounds") or 0
+                if rounds >= settings.modify_max_rounds:
+                    return "approve"
+                return "validate_after_modify"
+            return "approve"
+
+    def _after_validate_approve(state: GraphState) -> str:
         d = state.get("decision") or {}
-        action = d.get("action")
-        if action == "approve":
-            flags = state.get("validation_flags") or []
-            from app.schemas import FlagSeverity
+        flags = state.get("validation_flags") or []
+        from app.schemas import FlagSeverity
 
-            reason = (d.get("reason") or "").strip()
-            role = d.get("role") or ""
+        reason = (d.get("reason") or "").strip()
+        role = d.get("role") or ""
 
-            r7_flags = [f for f in flags if f.rule_id == "R7"]
-            if r7_flags and (role != "admin" or not reason):
-                return "approve"
+        r7_flags = [f for f in flags if f.rule_id == "R7"]
+        if r7_flags and (role != "admin" or not reason):
+            return "approve"
 
-            other_hard = [
-                f for f in flags
-                if f.severity == FlagSeverity.hard and f.rule_id != "R7"
-            ]
-            if other_hard:
-                return "approve"
+        other_hard = [
+            f for f in flags
+            if f.severity == FlagSeverity.hard and f.rule_id != "R7"
+        ]
+        if other_hard:
+            return "approve"
 
-            soft = [f for f in flags if f.severity == FlagSeverity.soft]
-            if soft and not reason:
-                return "approve"
+        soft = [f for f in flags if f.severity == FlagSeverity.soft]
+        if soft and not reason:
+            return "approve"
 
-            return "commit"
-        if action == "reject":
-            return "commit"
-        if action == "modify":
-            rounds = state.get("decision_rounds") or 0
-            if rounds >= settings.modify_max_rounds:
-                return "approve"
-            return "validate_after_modify"
-        return "approve"
+        return "commit"
 
     def _after_validate_modify(state: GraphState) -> str:
         d = state.get("decision") or {}
@@ -409,8 +440,6 @@ def build_graph(
             return "investigate"
         return "approve"
 
-    validate_fn = nodes.get("validate", node_validate)
-    builder.add_node("validate_after_modify", validate_fn)
     builder.add_conditional_edges(
         "investigate",
         _after_investigate,
@@ -421,11 +450,17 @@ def build_graph(
         "approve",
         _after_approve,
         {
+            "validate_after_approve": "validate_after_approve",
             "commit": "commit",
             "approve": "approve",
             "end": END,
             "validate_after_modify": "validate_after_modify",
         },
+    )
+    builder.add_conditional_edges(
+        "validate_after_approve",
+        _after_validate_approve,
+        {"commit": "commit", "approve": "approve"},
     )
     builder.add_conditional_edges(
         "validate_after_modify",
