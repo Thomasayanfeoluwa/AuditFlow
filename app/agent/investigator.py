@@ -29,12 +29,36 @@ from google import genai
 from google.genai import types
 from sqlalchemy.orm import Session
 
+from app.agent import limits as agent_limits
 from app.agent.limits import MAX_SECONDS, MAX_TOOL_CALLS
 from app.agent.tools import TOOL_REGISTRY
 from app.config import settings
 from app.db.models import AgentStep
 
 logger = logging.getLogger("app.agent.investigator")
+
+_PROMPT = (
+    Path(__file__).resolve().parents[1] / "prompts" / "v1" / "investigate.md"
+).read_text(encoding="utf-8")
+
+LLMCall = Callable[[list[dict[str, str]]], str]
+
+MAX_EXECUTIONS_PER_SIGNATURE = 2
+
+# Conservative Gemini Flash token-to-USD estimate (~4 chars/token)
+_EST_INPUT_USD_PER_1K_TOKENS = 0.0001
+_EST_OUTPUT_USD_PER_1K_TOKENS = 0.0004
+
+
+def _estimate_call_cost_usd(messages: list[dict[str, Any]], output_text: str) -> float:
+    in_chars = sum(len(str(m.get("content", ""))) for m in messages)
+    out_chars = len(output_text or "")
+    in_tokens = in_chars / 4.0
+    out_tokens = out_chars / 4.0
+    return (in_tokens / 1000.0) * _EST_INPUT_USD_PER_1K_TOKENS + (
+        out_tokens / 1000.0
+    ) * _EST_OUTPUT_USD_PER_1K_TOKENS
+
 
 _PROMPT = (
     Path(__file__).resolve().parents[1] / "prompts" / "v1" / "investigate.md"
@@ -162,12 +186,19 @@ def run_investigator(
             }
         )
 
+    max_cost_usd = float(getattr(agent_limits, "MAX_COST_USD", 0.05))
+    spent_usd = 0.0
     start = time.perf_counter()
 
     while step < MAX_TOOL_CALLS:
         if time.perf_counter() - start > MAX_SECONDS:
             return (
                 f"Investigator stopped at time limit after {step} tool calls.",
+                actions, messages, executions, step, False,
+            )
+        if spent_usd >= max_cost_usd:
+            return (
+                f"Investigator stopped at cost limit (${max_cost_usd:.4f}) after {step} tool calls.",
                 actions, messages, executions, step, False,
             )
 
@@ -179,6 +210,7 @@ def run_investigator(
                 f"Investigator LLM call failed: {exc}",
                 actions, messages, executions, step, False,
             )
+        spent_usd += _estimate_call_cost_usd(messages, raw)
 
         decision = _parse_decision(raw)
         if decision is None:

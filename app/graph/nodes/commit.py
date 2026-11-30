@@ -16,26 +16,39 @@ logger = logging.getLogger("app.graph.commit")
 def node_commit(state: GraphState) -> dict[str, Any]:
     decision = state.get("decision")
     record_id_str = state.get("record_id")
-    if not decision or not record_id_str:
+    if not record_id_str:
+        logger.warning("node_commit called without record_id")
+        return {}
+
+    if not decision:
+        if state.get("route") == "auto_approve":
+            action = "approve"
+            edits = {}
+        else:
+            logger.warning("node_commit called without decision for record %s", record_id_str)
+            return {}
+    else:
+        action = decision.get("action")
+        edits = decision.get("edits") or {}
+
+    if action not in ("approve", "reject"):
+        logger.warning("node_commit received unknown action %r for record %s", action, record_id_str)
         return {}
 
     try:
         record_id = uuid.UUID(record_id_str)
     except (ValueError, TypeError):
-        return {}
-
-    action = decision.get("action")
-    if action not in ("approve", "reject"):
+        logger.warning("node_commit received invalid record_id %r", record_id_str)
         return {}
 
     db = SessionLocal()
     try:
         record = db.get(Record, record_id)
         if record is None:
+            logger.warning("node_commit could not find record %s", record_id_str)
             return {}
 
         if action == "approve":
-            edits = decision.get("edits") or {}
             for key, value in edits.items():
                 if hasattr(record, key):
                     setattr(record, key, value)
