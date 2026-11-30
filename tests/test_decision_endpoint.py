@@ -726,3 +726,55 @@ def test_modify_edit_introducing_hard_flag_reblocks_approve(client):
         assert rec.invoice_number == "INV-VALID-FIXED"
     finally:
         db.close()
+
+# ---------------------------------------------------------------------------
+# V3 / P7B-2 + P7B-7: graph.invoke runs BEFORE insert_decision / audit
+# ---------------------------------------------------------------------------
+
+def test_decision_and_audit_not_written_if_graph_invoke_fails(client, monkeypatch):
+    """If graph.invoke raises, the DB must NOT record a decision or bump the
+    version, proving audit reflects committed decisions only (P7B-2 + P7B-7)."""
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+
+    db = SessionLocal()
+    try:
+        version = db.get(Record, rid).version
+    finally:
+        db.close()
+
+    # Force graph.invoke to raise an unexpected runtime error
+    from langgraph.graph.state import CompiledStateGraph
+    def broken_invoke(self, *args, **kwargs):
+        raise RuntimeError("Simulated crash during graph resume")
+
+    monkeypatch.setattr(CompiledStateGraph, "invoke", broken_invoke)
+
+    decision_key = uuid.uuid4().hex
+    r = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "approve",
+            "record_version": version,
+            "decision_key": decision_key,
+        },
+    )
+    assert r.status_code == 500
+    assert "resume failed" in r.json()["detail"].lower()
+
+    # Database must remain clean: no Decision, version unchanged, no audit for this decision
+    db = SessionLocal()
+    try:
+        rec = db.get(Record, rid)
+        assert rec.version == version, "Version was bumped despite graph failure!"
+        dec = db.scalar(select(Decision).where(Decision.decision_key == decision_key))
+        assert dec is None, "Decision was written to DB despite graph failure!"
+        audit = db.scalar(
+            select(AuditEvent).where(
+                AuditEvent.record_id == rid,
+                AuditEvent.payload["decision_key"].as_string() == decision_key,
+            )
+        )
+        assert audit is None, "Audit was written despite graph failure!"
+    finally:
+        db.close()
