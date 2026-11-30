@@ -346,7 +346,7 @@ def build_graph(
 
     def _after_route(state: GraphState) -> str:
         r = state.get("route")
-        if r in ("needs_review", "needs_review_note"):
+        if r in ("needs_review", "needs_review_note", "blocked"):
             return "investigate"
         if r == "auto_approve":
             return "commit"
