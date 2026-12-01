@@ -14,11 +14,18 @@ COPY requirements.txt .
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 
 FROM base AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libmagic1 \
+    tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=builder /wheels /wheels
 RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* \
     && rm -rf /wheels
 
-RUN useradd --create-home --uid 1000 appuser
+RUN useradd --create-home --uid 1000 appuser \
+    && mkdir -p /app/output \
+    && chown -R appuser:appuser /app/output
 USER appuser
 
 COPY --chown=appuser:appuser app ./app
