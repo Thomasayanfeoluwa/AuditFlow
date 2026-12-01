@@ -45,4 +45,10 @@ class Settings(BaseSettings):
     sheet_webhook_url: str = ""
     sheet_webhook_token: str = ""
 
+    # Web access & Auth (Phase 8)
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    auth_secret: str = "auditflow-dev-secret-change-in-production"
+    auth_token_ttl_seconds: int = 86400
+
+
 settings = Settings()

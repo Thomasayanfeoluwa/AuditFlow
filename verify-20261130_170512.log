@@ -1,0 +1,166 @@
+**********************
+PowerShell transcript start
+Start time: 20261130170512
+Username: ELOHIM\ADEGOKE
+RunAs User: ELOHIM\ADEGOKE
+Configuration Name: 
+Machine: ELOHIM (Microsoft Windows NT 10.0.22000.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -noexit -command try { . "c:\Users\ADEGOKE\AppData\Local\Programs\Microsoft VS Code\661626d0e7\resources\app\out\vs\workbench\contrib\terminal\common\scripts\shellIntegration.ps1" } catch {}
+Process ID: 18172
+PSVersion: 7.6.10
+PSEdition: Core
+GitCommitId: 7.6.10
+OS: Microsoft Windows 10.0.22000
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+Working dir: C:\Users\ADEGOKE\Desktop\auditflow
+Script started: 2026-11-30T17:05:12.2739224+01:00
+
+=============================================================
+ S1 - FIX-1: does 'blocked' (R7) route reach 'investigate'?
+=============================================================
+  PASS: FIX-1 already applied: 'blocked' included in route -> investigate
+  proves -> P7B-8 Done-when - R7 admin override must be reachable
+
+=============================================================
+ S2 - FIX-2: does approve-with-edits re-validate?
+=============================================================
+  FAIL: FIX-2 CONFIRMED: 'validate_after_approve' nowhere in build.py
+     Current _after_approve loop-back branches:
+       line 383: return "approve"
+       line 390: return "approve"
+       line 394: return "approve"
+       line 402: return "approve"
+       line 404: return "approve"
+       line 410: return "approve"
+  proves -> P7B-3 Done-when - hard flag blocks approve *until fixed*
+
+=============================================================
+ S3 - FIX-3: audit/decision BEFORE graph.invoke?
+=============================================================
+  FAIL: FIX-3 CONFIRMED: insert_decision (byte 463) comes BEFORE graph.invoke (byte 3103)
+     If graph.invoke raises, DB says decision made but graph is still paused.
+  proves -> P7B-2 + P7B-7 Done-when - audit reflects COMMITTED decisions
+
+=============================================================
+ S4 - FIX-4: is 'record_version' in the review packet?
+=============================================================
+  FAIL: FIX-4 CONFIRMED: approve.py has NO 'record_version' - frontend cannot submit a valid decision
+  proves -> Phase 8.3 Review screen can submit decisions
+
+=============================================================
+ S5 - FIX-5: does POST /records/{id}/investigator-answer exist?
+=============================================================
+  FAIL: FIX-5 CONFIRMED: no /investigator-answer endpoint in main.py
+  proves -> Phase 7 Done-when - 'the answer resumes the same run'
+
+=============================================================
+ S6 - P7-3: does restart test use PostgresSaver or MemorySaver?
+=============================================================
+  FAIL: P7-3 CONFIRMED: test uses MemorySaver - CANNOT prove container restart
+  Checkpointer lines found:
+    line 12: from langgraph.checkpoint.memory import MemorySaver
+    line 106: graph = build_graph(checkpointer=MemorySaver(), node_registry=_mocks())
+    line 153: graph = build_graph(checkpointer=MemorySaver(), node_registry=_mocks())
+    line 179: """A new graph instance reading the same checkpointer resumes correctly.
+    line 182: state lives in the checkpointer, not the graph object.
+    line 204: shared_cp = MemorySaver()
+    line 206: g1 = build_graph(checkpointer=shared_cp, node_registry=_mocks())
+    line 211: # Simulate a fresh process by building a new graph against the same checkpointer.
+    line 212: g2 = build_graph(checkpointer=shared_cp, node_registry=_mocks())
+  proves -> Master prompt Phase 7 - 'redeploy (or restart containers), answer all 20'
+
+=============================================================
+ S7 - P7-4: does test force a RAISE, or only 'not_available'?
+=============================================================
+  FAIL: P7-4 CONFIRMED: test only covers 'not_available' (a SUCCESS status), not a raise
+  Relevant lines:
+    line 124: def test_investigator_handles_stub_tools():
+    line 148: assert actions[0]["status"] == "not_available"
+    line 149: assert actions[1]["status"] == "not_available"
+  proves -> Master prompt Phase 7 - 'A forced tool failure sends the document to a human with the original flags'
+
+=============================================================
+ S8 - P7-6: do exam results exist (agent on vs agent off)?
+=============================================================
+  PASS: eval/results/ has 12 file(s)
+  INFO: .gitkeep
+  INFO: run_20261126_003201.json
+  INFO: run_20261126_220353.json
+  INFO: run_20261126_222003.json
+  INFO: run_20261127_115740.json
+  INFO: run_20261127_123224.json
+  INFO: run_20261127_132926.json
+  INFO: run_20261127_145518.json
+  INFO: run_20261127_152417.json
+  INFO: run_20261127_165301.json
+  INFO: run_20261127_204740.json
+  INFO: run_20261127_213135.json
+  proves -> Master prompt Phase 7 - 'exam shows no increase in silent errors with agent enabled'
+
+=============================================================
+ S9 - Test inventory
+=============================================================
+  Test files present:
+  INFO: test_api.py
+  INFO: test_auth.py
+  INFO: test_charts.py
+  INFO: test_compare_safe_default.py
+  INFO: test_connectors.py
+  INFO: test_db.py
+  INFO: test_decision_endpoint.py
+  INFO: test_extractor.py
+  INFO: test_graph_checkpointer.py
+  INFO: test_graph.py
+  INFO: test_health.py
+  INFO: test_ingest_async.py
+  INFO: test_investigator.py
+  INFO: test_parsers.py
+  INFO: test_reviewer_pause.py
+  INFO: test_run_events.py
+  INFO: test_validation.py
+
+  Matching Done-when keywords:
+    tests/test_investigator.py: 4
+      C:\Users\ADEGOKE\Desktop\auditflow\.venv\Lib\site-packages\starlette\testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+
+=============================================================
+ S10 - Phase 8 endpoint checklist (via /openapi.json)
+=============================================================
+  PASS: Server reachable - 1 routes registered
+
+  All registered routes:
+    /health
+
+  Phase 8 prerequisites:
+  FAIL: endpoint /records MISSING
+  FAIL: endpoint /records/{record_id} MISSING
+  FAIL: endpoint /records/{record_id}/pending MISSING
+  FAIL: endpoint /records/{record_id}/events MISSING
+  FAIL: endpoint /pipeline/overview MISSING
+  FAIL: endpoint /audit MISSING
+  FAIL: endpoint /records/{record_id}/investigator-answer MISSING
+  FAIL: endpoint /batches MISSING
+  FAIL: endpoint /signin MISSING
+  FAIL: endpoint /me MISSING
+
+=============================================================
+ S11 - Targeted tests: pause + investigator
+=============================================================
+  Running test_reviewer_pause.py ...
+    ...                                                                      [100%]
+  Running test_investigator.py ...
+    ....                                                                     [100%]
+
+=============================================================
+ Verification complete at 2026-11-30T17:05:57.8105803+01:00
+ Paste the whole output back.
+=============================================================
+**********************
+PowerShell transcript end
+End time: 20261130170557
+**********************

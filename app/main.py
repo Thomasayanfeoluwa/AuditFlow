@@ -2,34 +2,73 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse
 from langgraph.types import Command
 from pydantic import BaseModel
+from sqlalchemy import func, select
 
 import app.hitl.decision as decision_mod
+from app.auth import (
+    Role,
+    User,
+    authenticate_user,
+    create_access_token,
+    get_current_user,
+    get_optional_user,
+    list_demo_users,
+    require_role,
+)
 from app.config import settings
-from app.db.models import Record
+from app.db.models import (
+    AgentStep,
+    AuditEvent,
+    Decision,
+    Document,
+    LineItem,
+    Record,
+    Review,
+    RunEvent,
+)
 from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
-from app.hitl.decision import (
-    validate_payload,
-    write_audit,
-)
+from app.hitl.decision import validate_payload, write_audit
 from app.hitl.locking import (
     VersionConflictError,
     check_version,
     find_existing_decision,
 )
 from app.intake.router import router as ingest_router
+from app.storage import get_storage
 
 logger = logging.getLogger("app.main")
 
 app = FastAPI(title=settings.app_name, version=settings.app_version)
+
+_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(ingest_router)
+
+
+# Request schemas
+
+class SignInRequest(BaseModel):
+    email: str
+    password: str
 
 
 class DecisionRequest(BaseModel):
@@ -48,13 +87,538 @@ class InvestigatorAnswerRequest(BaseModel):
     user_id: str | None = None
 
 
+# Internal helpers
+
+def _to_json_dict(val: Any) -> dict[str, Any] | None:
+    if val is None:
+        return None
+    if hasattr(val, "model_dump"):
+        return val.model_dump(mode="json")
+    if isinstance(val, dict):
+        return val
+    return None
+
+
+def _assert_record_access(user: User, doc: Document | None) -> None:
+    """Uploaders may only view documents they uploaded."""
+    if user.role == Role.uploader and (doc is None or doc.uploaded_by != user.email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied to this record",
+        )
+
+
+def _serialize_record_summary(rec: Record, doc: Document | None) -> dict[str, Any]:
+    return {
+        "id": str(rec.id),
+        "document_id": str(rec.document_id),
+        "filename": doc.filename if doc else "unknown",
+        "file_type": doc.file_type if doc else "unknown",
+        "mime_type": doc.mime_type if doc else None,
+        "size_bytes": doc.size_bytes if doc else 0,
+        "uploaded_by": doc.uploaded_by if doc else None,
+        "batch_id": str(doc.batch_id) if doc and doc.batch_id else None,
+        "vendor": rec.vendor,
+        "invoice_number": rec.invoice_number,
+        "invoice_date": rec.invoice_date.isoformat() if rec.invoice_date else None,
+        "currency": rec.currency,
+        "subtotal": str(rec.subtotal) if rec.subtotal is not None else None,
+        "tax": str(rec.tax) if rec.tax is not None else None,
+        "total": str(rec.total) if rec.total is not None else None,
+        "status": rec.status,
+        "flags": rec.flags or [],
+        "version": rec.version,
+        "created_at": rec.created_at.isoformat(),
+        "updated_at": rec.updated_at.isoformat(),
+    }
+
+
+def _load_checkpoint_values(record_id: str) -> dict[str, Any]:
+    try:
+        graph = build_graph_persistent()
+        snap = graph.get_state({"configurable": {"thread_id": record_id}})
+        return dict(snap.values) if snap and snap.values else {}
+    except Exception:
+        return {}
+
+
+# Health & Auth routes
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": settings.app_version}
 
 
+@app.post("/signin")
+def sign_in(body: SignInRequest) -> dict[str, Any]:
+    user = authenticate_user(body.email, body.password)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+    token = create_access_token(user)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": user.model_dump(mode="json"),
+    }
+
+
+@app.get("/me")
+def get_me(user: Annotated[User, Depends(get_current_user)]) -> dict[str, Any]:
+    return user.model_dump(mode="json")
+
+
+@app.get("/users")
+def list_users(
+    _admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> list[dict[str, Any]]:
+    return [u.model_dump(mode="json") for u in list_demo_users()]
+
+
+# Records & Review routes
+
+@app.get("/records")
+def list_records(
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+    status_filter: str | None = None,
+    search: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        stmt = select(Record, Document).join(Document, Record.document_id == Document.id)
+        count_stmt = select(func.count(Record.id)).join(
+            Document, Record.document_id == Document.id
+        )
+
+        if user.role == Role.uploader:
+            stmt = stmt.where(Document.uploaded_by == user.email)
+            count_stmt = count_stmt.where(Document.uploaded_by == user.email)
+
+        if status_filter:
+            stmt = stmt.where(Record.status == status_filter)
+            count_stmt = count_stmt.where(Record.status == status_filter)
+
+        if search:
+            like = f"%{search.strip()}%"
+            cond = (
+                Record.vendor.ilike(like)
+                | Record.invoice_number.ilike(like)
+                | Document.filename.ilike(like)
+            )
+            stmt = stmt.where(cond)
+            count_stmt = count_stmt.where(cond)
+
+        total = db.scalar(count_stmt) or 0
+        rows = db.execute(
+            stmt.order_by(Record.created_at.desc()).offset(offset).limit(limit)
+        ).all()
+
+        items = [_serialize_record_summary(rec, doc) for rec, doc in rows]
+        return {"items": items, "total": total}
+
+
+@app.get("/records/{record_id}")
+def get_record_detail(
+    record_id: str,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+) -> dict[str, Any]:
+    try:
+        record_uuid = uuid.UUID(record_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+    with SessionLocal() as db:
+        rec = db.get(Record, record_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="record not found")
+        doc = db.get(Document, rec.document_id)
+        _assert_record_access(user, doc)
+
+        line_items = db.scalars(
+            select(LineItem)
+            .where(LineItem.record_id == record_uuid)
+            .order_by(LineItem.position.asc())
+        ).all()
+        review = db.scalar(select(Review).where(Review.record_id == record_uuid))
+        decisions = db.scalars(
+            select(Decision)
+            .where(Decision.record_id == record_uuid)
+            .order_by(Decision.created_at.desc())
+        ).all()
+        agent_steps = db.scalars(
+            select(AgentStep)
+            .where(AgentStep.record_id == record_uuid)
+            .order_by(AgentStep.step_number.asc())
+        ).all()
+        audits = db.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.record_id == record_uuid)
+            .order_by(AuditEvent.created_at.desc())
+        ).all()
+
+        cp_vals = _load_checkpoint_values(record_id)
+        r1_vals = _to_json_dict(cp_vals.get("inv"))
+        r2_vals = _to_json_dict(cp_vals.get("inv2"))
+        raw_quotes = cp_vals.get("quotes2") or {}
+        quotes2 = {
+            k: (_to_json_dict(v) or v) for k, v in raw_quotes.items()
+        } if isinstance(raw_quotes, dict) else {}
+
+        summary = _serialize_record_summary(rec, doc)
+        # Hydrate preview fields from checkpoint while awaiting approval
+        if r1_vals:
+            for fld in (
+                "vendor",
+                "invoice_number",
+                "invoice_date",
+                "currency",
+                "subtotal",
+                "tax",
+                "total",
+            ):
+                if summary.get(fld) is None and r1_vals.get(fld) is not None:
+                    summary[fld] = str(r1_vals[fld]) if fld in ("subtotal", "tax", "total") else r1_vals[fld]
+
+        db_lines = [
+            {
+                "position": li.position,
+                "description": li.description,
+                "quantity": str(li.quantity) if li.quantity is not None else None,
+                "unit_price": str(li.unit_price) if li.unit_price is not None else None,
+                "amount": str(li.amount) if li.amount is not None else None,
+            }
+            for li in line_items
+        ]
+        if not db_lines and r1_vals and isinstance(r1_vals.get("line_items"), list):
+            db_lines = r1_vals["line_items"]
+
+        return {
+            **summary,
+            "reader1_model_id": rec.reader1_model_id,
+            "reader2_model_id": rec.reader2_model_id or cp_vals.get("r2_model"),
+            "line_items": db_lines,
+            "reader1_values": r1_vals,
+            "reader2_values": r2_vals or (review.fields if review else None),
+            "reader2_quotes": quotes2,
+            "investigation_summary": cp_vals.get("investigation_summary"),
+            "investigator_actions": cp_vals.get("investigator_actions") or [],
+            "decision_rounds": cp_vals.get("decision_rounds") or 0,
+            "agent_steps": [
+                {
+                    "id": str(s.id),
+                    "step_number": s.step_number,
+                    "tool_name": s.tool_name,
+                    "arguments": s.arguments,
+                    "result_summary": s.result_summary,
+                    "duration_ms": s.duration_ms,
+                    "created_at": s.created_at.isoformat(),
+                }
+                for s in agent_steps
+            ],
+            "decisions": [
+                {
+                    "id": str(d.id),
+                    "action": d.action,
+                    "edits": d.edits,
+                    "instruction": d.instruction,
+                    "reason": d.reason,
+                    "user_id": d.user_id,
+                    "user_role": d.user_role,
+                    "record_version": d.record_version,
+                    "created_at": d.created_at.isoformat(),
+                }
+                for d in decisions
+            ],
+            "audit_events": [
+                {
+                    "id": str(a.id),
+                    "event_type": a.event_type,
+                    "actor": a.actor,
+                    "payload": a.payload,
+                    "created_at": a.created_at.isoformat(),
+                }
+                for a in audits
+            ],
+        }
+
+
+@app.get("/records/{record_id}/document")
+def get_record_document(
+    record_id: str,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+):
+    try:
+        record_uuid = uuid.UUID(record_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+    with SessionLocal() as db:
+        rec = db.get(Record, record_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="record not found")
+        doc = db.get(Document, rec.document_id)
+        _assert_record_access(user, doc)
+        if doc is None:
+            raise HTTPException(status_code=404, detail="document not found")
+        storage_path = doc.storage_path
+        filename = doc.filename
+        mime_type = doc.mime_type or "application/octet-stream"
+
+    local_path = get_storage().path_for(storage_path)
+    if not local_path.exists():
+        raise HTTPException(status_code=404, detail="document file missing from storage")
+
+    return FileResponse(
+        path=local_path,
+        media_type=mime_type,
+        filename=filename,
+    )
+
+
+@app.get("/records/{record_id}/pending")
+def get_record_pending(
+    record_id: str,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+) -> dict[str, Any]:
+    try:
+        record_uuid = uuid.UUID(record_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+    with SessionLocal() as db:
+        rec = db.get(Record, record_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="record not found")
+        doc = db.get(Document, rec.document_id)
+        _assert_record_access(user, doc)
+        current_version = rec.version
+
+    try:
+        graph = build_graph_persistent()
+        snap = graph.get_state({"configurable": {"thread_id": record_id}})
+    except Exception as exc:
+        logger.warning("Failed to read graph state for %s: %s", record_id, exc)
+        return {"is_pending": False, "pending_type": None, "record_version": current_version}
+
+    if not snap or not snap.interrupts:
+        return {"is_pending": False, "pending_type": None, "record_version": current_version}
+
+    val = snap.interrupts[0].value
+    if isinstance(val, dict):
+        val = {**val, "record_version": current_version}
+        return {
+            "is_pending": True,
+            "pending_type": "review",
+            "record_version": current_version,
+            "packet": val,
+        }
+    return {
+        "is_pending": True,
+        "pending_type": "investigator_question",
+        "record_version": current_version,
+        "question": str(val),
+    }
+
+
+def _serialize_run_event(ev: RunEvent) -> dict[str, Any]:
+    duration_ms = None
+    if ev.started_at and ev.finished_at:
+        duration_ms = int((ev.finished_at - ev.started_at).total_seconds() * 1000)
+    return {
+        "id": str(ev.id),
+        "record_id": str(ev.record_id),
+        "step": ev.step,
+        "status": ev.status,
+        "model_id": ev.model_id,
+        "started_at": ev.started_at.isoformat(),
+        "finished_at": ev.finished_at.isoformat() if ev.finished_at else None,
+        "duration_ms": duration_ms,
+    }
+
+
+@app.get("/records/{record_id}/events")
+async def get_record_events(
+    record_id: str,
+    request: Request,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+    stream: bool = False,
+):
+    try:
+        record_uuid = uuid.UUID(record_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+    with SessionLocal() as db:
+        rec = db.get(Record, record_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="record not found")
+        doc = db.get(Document, rec.document_id)
+        _assert_record_access(user, doc)
+
+    accept = request.headers.get("accept", "")
+    wants_sse = stream or ("text/event-stream" in accept)
+
+    if not wants_sse:
+        with SessionLocal() as db:
+            events = db.scalars(
+                select(RunEvent)
+                .where(RunEvent.record_id == record_uuid)
+                .order_by(RunEvent.started_at.asc())
+            ).all()
+            return [_serialize_run_event(ev) for ev in events]
+
+    async def _event_generator():
+        sent_signatures: set[str] = set()
+        heartbeat_ticks = 0
+        terminal = {
+            "auto_approved",
+            "approved",
+            "rejected",
+            "failed",
+            "needs_review",
+            "needs_review_note",
+            "blocked",
+        }
+        while True:
+            if await request.is_disconnected():
+                break
+            with SessionLocal() as db:
+                rec_row = db.get(Record, record_uuid)
+                events = db.scalars(
+                    select(RunEvent)
+                    .where(RunEvent.record_id == record_uuid)
+                    .order_by(RunEvent.started_at.asc())
+                ).all()
+                for ev in events:
+                    sig = f"{ev.id}:{ev.status}"
+                    if sig not in sent_signatures:
+                        sent_signatures.add(sig)
+                        payload = json.dumps(_serialize_run_event(ev))
+                        yield f"data: {payload}\n\n"
+                done = rec_row is not None and rec_row.status in terminal
+            if done:
+                yield "event: done\ndata: {}\n\n"
+                break
+            await asyncio.sleep(0.5)
+            heartbeat_ticks += 1
+            if heartbeat_ticks >= 30:
+                heartbeat_ticks = 0
+                yield ": heartbeat\n\n"
+
+    return StreamingResponse(_event_generator(), media_type="text/event-stream")
+
+
+# Pipeline Overview & Audit Trail routes
+
+@app.get("/pipeline/overview")
+def get_pipeline_overview(
+    _user: Annotated[User, Depends(require_role(Role.reviewer))],
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        status_rows = db.execute(
+            select(Record.status, func.count(Record.id)).group_by(Record.status)
+        ).all()
+        by_status = dict(status_rows)
+        total_records = sum(by_status.values())
+
+        events = db.scalars(select(RunEvent)).all()
+        step_stats: dict[str, dict[str, Any]] = {}
+        for ev in events:
+            entry = step_stats.setdefault(
+                ev.step,
+                {"step": ev.step, "started": 0, "finished": 0, "failed": 0, "durations": []},
+            )
+            if ev.status == "started":
+                entry["started"] += 1
+            elif ev.status == "finished":
+                entry["finished"] += 1
+            elif ev.status == "failed":
+                entry["failed"] += 1
+            if ev.started_at and ev.finished_at:
+                ms = int((ev.finished_at - ev.started_at).total_seconds() * 1000)
+                entry["durations"].append(ms)
+
+        steps_summary = []
+        for entry in step_stats.values():
+            durs = entry.pop("durations")
+            entry["avg_duration_ms"] = int(sum(durs) / len(durs)) if durs else None
+            steps_summary.append(entry)
+
+        return {
+            "total_records": total_records,
+            "by_status": by_status,
+            "steps": steps_summary,
+        }
+
+
+@app.get("/audit")
+def list_audit_events(
+    _admin: Annotated[User, Depends(require_role(Role.admin))],
+    record_id: str | None = None,
+    actor: str | None = None,
+    event_type: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        stmt = select(AuditEvent)
+        count_stmt = select(func.count(AuditEvent.id))
+
+        if record_id:
+            try:
+                rec_uuid = uuid.UUID(record_id)
+                stmt = stmt.where(AuditEvent.record_id == rec_uuid)
+                count_stmt = count_stmt.where(AuditEvent.record_id == rec_uuid)
+            except (ValueError, TypeError) as exc:
+                raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+        if actor:
+            like = f"%{actor.strip()}%"
+            stmt = stmt.where(AuditEvent.actor.ilike(like))
+            count_stmt = count_stmt.where(AuditEvent.actor.ilike(like))
+
+        if event_type:
+            stmt = stmt.where(AuditEvent.event_type == event_type.strip())
+            count_stmt = count_stmt.where(AuditEvent.event_type == event_type.strip())
+
+        total = db.scalar(count_stmt) or 0
+        rows = db.scalars(
+            stmt.order_by(AuditEvent.created_at.desc()).offset(offset).limit(limit)
+        ).all()
+
+        return {
+            "total": total,
+            "items": [
+                {
+                    "id": str(a.id),
+                    "record_id": str(a.record_id) if a.record_id else None,
+                    "event_type": a.event_type,
+                    "actor": a.actor,
+                    "payload": a.payload,
+                    "created_at": a.created_at.isoformat(),
+                }
+                for a in rows
+            ],
+        }
+
+
+# Human Decision & Investigator Resume routes
+
 @app.post("/records/{record_id}/decision")
-def submit_decision(record_id: str, body: DecisionRequest) -> dict[str, Any]:
+def submit_decision(
+    record_id: str,
+    body: DecisionRequest,
+    user: Annotated[User | None, Depends(get_optional_user)] = None,
+) -> dict[str, Any]:
+    if user is not None and user.role == Role.uploader:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires reviewer role or higher",
+        )
+
     try:
         record_uuid = uuid.UUID(record_id)
     except (ValueError, TypeError) as exc:
@@ -64,6 +628,11 @@ def submit_decision(record_id: str, body: DecisionRequest) -> dict[str, Any]:
         payload = validate_payload(body.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if user is not None:
+        payload["user_id"] = user.email
+        payload["user_role"] = user.role.value
+    payload["role"] = payload["user_role"]
 
     graph = build_graph_persistent()
     config = {"configurable": {"thread_id": record_id}}
@@ -128,8 +697,16 @@ def submit_decision(record_id: str, body: DecisionRequest) -> dict[str, Any]:
 
 @app.post("/records/{record_id}/investigator-answer")
 def submit_investigator_answer(
-    record_id: str, body: InvestigatorAnswerRequest
+    record_id: str,
+    body: InvestigatorAnswerRequest,
+    user: Annotated[User | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
+    if user is not None and user.role == Role.uploader:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires reviewer role or higher",
+        )
+
     try:
         uuid.UUID(record_id)
     except (ValueError, TypeError) as exc:

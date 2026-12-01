@@ -1,0 +1,449 @@
+export const API_URL =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ||
+  "http://localhost:8000";
+
+const TOKEN_KEY = "auditflow_session_token";
+const USER_KEY = "auditflow_session_user";
+
+export type Role = "uploader" | "reviewer" | "admin";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+}
+
+export interface SignInResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export interface FlagItem {
+  rule_id: string;
+  field?: string | null;
+  severity: "hard" | "soft";
+  message: string;
+  reader1_value?: string | null;
+  reader2_value?: string | null;
+  quote?: string | null;
+  quote_verified?: boolean | null;
+  extra?: Record<string, unknown>;
+}
+
+export interface LineItem {
+  position?: number;
+  description: string;
+  quantity?: string | number | null;
+  unit_price?: string | number | null;
+  amount?: string | number | null;
+}
+
+export interface RecordSummary {
+  id: string;
+  document_id: string;
+  filename: string;
+  file_type: string;
+  mime_type?: string | null;
+  size_bytes: number;
+  uploaded_by?: string | null;
+  batch_id?: string | null;
+  vendor?: string | null;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  currency?: string | null;
+  subtotal?: string | null;
+  tax?: string | null;
+  total?: string | null;
+  status: string;
+  flags: FlagItem[];
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EvidenceQuote {
+  value?: string | null;
+  quote?: string | null;
+  page?: number | null;
+}
+
+export interface AgentStepItem {
+  id: string;
+  step_number: number;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  result_summary?: string | null;
+  duration_ms?: number | null;
+  created_at: string;
+}
+
+export interface DecisionItem {
+  id: string;
+  action: "approve" | "reject" | "modify";
+  edits?: Record<string, unknown> | null;
+  instruction?: string | null;
+  reason?: string | null;
+  user_id: string;
+  user_role: string;
+  record_version: number;
+  created_at: string;
+}
+
+export interface AuditItem {
+  id: string;
+  record_id?: string | null;
+  event_type: string;
+  actor: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface RecordDetail extends RecordSummary {
+  reader1_model_id?: string | null;
+  reader2_model_id?: string | null;
+  line_items: LineItem[];
+  reader1_values?: Record<string, unknown> | null;
+  reader2_values?: Record<string, unknown> | null;
+  reader2_quotes?: Record<string, EvidenceQuote> | null;
+  investigation_summary?: string | null;
+  investigator_actions: Array<Record<string, unknown>>;
+  decision_rounds: number;
+  agent_steps: AgentStepItem[];
+  decisions: DecisionItem[];
+  audit_events: AuditItem[];
+}
+
+export interface PendingStatus {
+  is_pending: boolean;
+  pending_type: "review" | "investigator_question" | null;
+  record_version: number;
+  packet?: Record<string, unknown>;
+  question?: string;
+}
+
+export interface RunEventItem {
+  id: string;
+  record_id: string;
+  step: string;
+  status: string;
+  model_id?: string | null;
+  started_at: string;
+  finished_at?: string | null;
+  duration_ms?: number | null;
+}
+
+export interface PipelineOverview {
+  total_records: number;
+  by_status: Record<string, number>;
+  steps: Array<{
+    step: string;
+    started: number;
+    finished: number;
+    failed: number;
+    avg_duration_ms: number | null;
+  }>;
+}
+
+export interface BatchSummary {
+  id: string;
+  uploaded_by: string;
+  file_count: number;
+  status: string;
+  created_at: string;
+}
+
+export interface BatchDetail extends BatchSummary {
+  counts: Record<string, number>;
+  items: Array<{
+    record_id: string;
+    filename: string;
+    file_type: string;
+    size_bytes: number;
+    status: string;
+    vendor?: string | null;
+    total?: string | null;
+    currency?: string | null;
+  }>;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function getStoredToken(): string | null {
+  return sessionStorage.getItem(TOKEN_KEY);
+}
+
+export function getStoredUser(): User | null {
+  const raw = sessionStorage.getItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as User;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(token: string, user: User): void {
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export function clearSession(): void {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(init.headers || {});
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (!(init.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_URL}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(
+      "Could not reach the server. It may be waking up—please wait a moment and try again.",
+      0
+    );
+  }
+
+  if (resp.status === 401) {
+    clearSession();
+    throw new ApiError("Your session expired. Please sign in again.", 401);
+  }
+
+  if (!resp.ok) {
+    let detail = `Request failed (${resp.status})`;
+    try {
+      const data = (await resp.json()) as { detail?: string };
+      if (data.detail) detail = data.detail;
+    } catch {
+      // Ignore parse error on non-JSON body
+    }
+    throw new ApiError(detail, resp.status);
+  }
+
+  return (await resp.json()) as T;
+}
+
+export async function signIn(email: string, password: string): Promise<SignInResponse> {
+  const data = await request<SignInResponse>("/signin", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  saveSession(data.access_token, data.user);
+  return data;
+}
+
+export async function fetchMe(): Promise<User> {
+  return request<User>("/me");
+}
+
+export async function fetchUsers(): Promise<User[]> {
+  return request<User[]>("/users");
+}
+
+export async function fetchRecords(params?: {
+  status_filter?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: RecordSummary[]; total: number }> {
+  const qs = new URLSearchParams();
+  if (params?.status_filter) qs.set("status_filter", params.status_filter);
+  if (params?.search) qs.set("search", params.search);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  return request<{ items: RecordSummary[]; total: number }>(`/records${query}`);
+}
+
+export async function fetchRecordDetail(recordId: string): Promise<RecordDetail> {
+  return request<RecordDetail>(`/records/${recordId}`);
+}
+
+export async function fetchRecordDocumentUrl(recordId: string): Promise<{
+  url: string;
+  mimeType: string;
+  textContent?: string;
+}> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const resp = await fetch(`${API_URL}/records/${recordId}/document`, { headers });
+  if (!resp.ok) {
+    throw new ApiError("Could not load original document preview.", resp.status);
+  }
+  const mimeType = resp.headers.get("Content-Type") || "application/octet-stream";
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  let textContent: string | undefined;
+  if (mimeType.startsWith("text/") || mimeType.includes("csv")) {
+    textContent = await blob.text();
+  }
+  return { url, mimeType, textContent };
+}
+
+export async function fetchRecordPending(recordId: string): Promise<PendingStatus> {
+  return request<PendingStatus>(`/records/${recordId}/pending`);
+}
+
+export async function fetchRecordEvents(recordId: string): Promise<RunEventItem[]> {
+  return request<RunEventItem[]>(`/records/${recordId}/events`);
+}
+
+export function subscribeRecordEvents(
+  recordId: string,
+  onEvent: (ev: RunEventItem) => void,
+  onDone: () => void,
+  onError: (err: Error) => void
+): () => void {
+  const controller = new AbortController();
+  const token = getStoredToken();
+
+  (async () => {
+    try {
+      const resp = await fetch(`${API_URL}/records/${recordId}/events?stream=true`, {
+        headers: {
+          Accept: "text/event-stream",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        signal: controller.signal,
+      });
+      if (!resp.ok || !resp.body) {
+        throw new ApiError("Could not connect to live event stream.", resp.status);
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() || "";
+
+        for (const chunk of parts) {
+          if (chunk.startsWith(":")) continue;
+          if (chunk.includes("event: done")) {
+            onDone();
+            return;
+          }
+          const dataLine = chunk
+            .split("\n")
+            .find((l) => l.startsWith("data: "));
+          if (dataLine) {
+            const parsed = JSON.parse(dataLine.slice(6)) as RunEventItem;
+            onEvent(parsed);
+          }
+        }
+      }
+      onDone();
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        onError(err as Error);
+      }
+    }
+  })();
+
+  return () => controller.abort();
+}
+
+export async function fetchPipelineOverview(): Promise<PipelineOverview> {
+  return request<PipelineOverview>("/pipeline/overview");
+}
+
+export async function fetchAuditEvents(params?: {
+  record_id?: string;
+  actor?: string;
+  event_type?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ total: number; items: AuditItem[] }> {
+  const qs = new URLSearchParams();
+  if (params?.record_id) qs.set("record_id", params.record_id);
+  if (params?.actor) qs.set("actor", params.actor);
+  if (params?.event_type) qs.set("event_type", params.event_type);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  return request<{ total: number; items: AuditItem[] }>(`/audit${query}`);
+}
+
+export async function uploadSingleFile(file: File): Promise<{ record_id: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  return request<{ record_id: string }>("/ingest", {
+    method: "POST",
+    body: form,
+  });
+}
+
+export async function uploadBatch(files: File[]): Promise<{
+  batch_id: string;
+  file_count: number;
+  accepted_count: number;
+  rejected_count: number;
+  accepted: Array<{ record_id: string; filename: string }>;
+  rejected: Array<{ filename: string; reason: string }>;
+  status: string;
+}> {
+  const form = new FormData();
+  for (const f of files) {
+    form.append("files", f);
+  }
+  return request("/batches", {
+    method: "POST",
+    body: form,
+  });
+}
+
+export async function fetchBatches(): Promise<BatchSummary[]> {
+  return request<BatchSummary[]>("/batches");
+}
+
+export async function fetchBatchDetail(batchId: string): Promise<BatchDetail> {
+  return request<BatchDetail>(`/batches/${batchId}`);
+}
+
+export async function submitDecision(
+  recordId: string,
+  payload: {
+    action: "approve" | "reject" | "modify";
+    record_version: number;
+    decision_key?: string;
+    reason?: string;
+    edits?: Record<string, unknown>;
+    instruction?: string;
+  }
+): Promise<{ status: string; action: string }> {
+  return request(`/records/${recordId}/decision`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function submitInvestigatorAnswer(
+  recordId: string,
+  answer: string
+): Promise<{ status: string; record_id: string }> {
+  return request(`/records/${recordId}/investigator-answer`, {
+    method: "POST",
+    body: JSON.stringify({ answer }),
+  });
+}
