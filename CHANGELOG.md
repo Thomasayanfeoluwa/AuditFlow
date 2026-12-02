@@ -157,3 +157,11 @@ NOT YET TESTED — blocking Phase 7B "Done when":
 - Three modify rounds then approve, no re-extract
 - Restart mid-modify keeps all state
 - Modify with instruction triggers investigator re-run
+
+
+## Phase 8 — Screens, Login, Audit Trail, and Pipeline View
+- Added RBAC authentication (`app/auth.py`) with seeded roles (`uploader`, `reviewer`, `admin`), `/signin`, `/me`, `/users`.
+- Added Phase 8 endpoints (`/records`, `/records/{id}`, `/document`, `/pending`, `/events`, `/pipeline/overview`, `/audit`, `/batches`) and upload audit logging.
+- Updated `Dockerfile` with `libmagic1` and `tesseract-ocr` for containerized file inspection and OCR.
+- Built the full React + TypeScript + Tailwind frontend (`frontend/`) with SignIn, Inbox (single & batch upload), split-screen Review (`DocumentViewer`, `FieldEditor`, `DecisionBar`, keyboard shortcuts), live Pipeline flow chart (`@xyflow/react`), Chat shell, Dashboard, Downloads, Settings, and Audit Trail.
+- Added `docs/reviewer_guide.md`, frontend component tests (Vitest), and Playwright E2E test (`e2e/workflow.spec.ts`).
