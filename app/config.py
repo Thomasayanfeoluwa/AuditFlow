@@ -45,10 +45,15 @@ class Settings(BaseSettings):
     sheet_webhook_url: str = ""
     sheet_webhook_token: str = ""
 
-    # Web access & Auth (Phase 8)
+    # Web access, Auth & Usage Caps
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     auth_secret: str = "auditflow-dev-secret-change-in-production"
     auth_token_ttl_seconds: int = 86400
+
+    creator_email: str = "creator@auditflow.local"
+    creator_password: str = "CreatorAuditFlow#2026"
+    creator_name: str = "AuditFlow Creator"
+    free_tier_max_uses: int = 3
 
 
 settings = Settings()

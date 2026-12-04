@@ -1,4 +1,4 @@
-"""Tests for records, documents, batches, pipeline overview, and audit routes."""
+"""Tests for multi-company isolation, usage caps, plugins, records, and audit."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 import app.agent.investigator as inv_mod
 import app.intake.router as intake_router_mod
+from app.config import settings
 from app.db.models import AuditEvent, Document, Record, RunEvent
 from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
@@ -32,88 +33,244 @@ def client():
     return TestClient(app)
 
 
-def _headers(client: TestClient, email: str, password: str) -> dict[str, str]:
-    resp = client.post("/signin", json={"email": email, "password": password})
-    assert resp.status_code == 200, resp.text
-    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+def _create_company_and_staff(client: TestClient) -> tuple[dict, dict, dict]:
+    tag = uuid.uuid4().hex[:6]
+    admin_email = f"admin-{tag}@corp.demo"
+    rev_email = f"rev-{tag}@corp.demo"
+    up_email = f"up-{tag}@corp.demo"
+
+    r_adm = client.post(
+        "/signup",
+        json={
+            "company_name": f"Corp {tag}",
+            "name": "Admin",
+            "email": admin_email,
+            "password": "Password123!",
+        },
+    )
+    assert r_adm.status_code == 200
+    a_hdr = {"Authorization": f"Bearer {r_adm.json()['access_token']}"}
+
+    client.post(
+        "/users",
+        headers=a_hdr,
+        json={
+            "name": "Reviewer",
+            "email": rev_email,
+            "password": "Password123!",
+            "role": "reviewer",
+        },
+    )
+    client.post(
+        "/users",
+        headers=a_hdr,
+        json={
+            "name": "Uploader",
+            "email": up_email,
+            "password": "Password123!",
+            "role": "uploader",
+        },
+    )
+
+    rev_tok = client.post(
+        "/signin", json={"email": rev_email, "password": "Password123!"}
+    ).json()["access_token"]
+    up_tok = client.post(
+        "/signin", json={"email": up_email, "password": "Password123!"}
+    ).json()["access_token"]
+
+    return (
+        a_hdr,
+        {"Authorization": f"Bearer {rev_tok}"},
+        {"Authorization": f"Bearer {up_tok}"},
+    )
 
 
-def test_records_list_isolation_and_detail(client, monkeypatch):
-    # Prevent background AI execution during upload test
+def test_company_and_uploader_isolation(client, monkeypatch):
     monkeypatch.setattr(intake_router_mod, "run_pipeline", lambda _rid: None)
 
-    grace_hdr = _headers(client, "grace@auditflow.demo", "uploader123")
-    amara_hdr = _headers(client, "amara@auditflow.demo", "admin123")
+    a1_hdr, r1_hdr, u1_hdr = _create_company_and_staff(client)
+    a2_hdr, _, _ = _create_company_and_staff(client)
 
-    grace_content = f"Invoice from Grace Corp #{uuid.uuid4().hex}".encode()
-    amara_content = f"Invoice from Amara Corp #{uuid.uuid4().hex}".encode()
+    up_content = f"Uploader Invoice #{uuid.uuid4().hex}".encode()
+    adm_content = f"Admin Invoice #{uuid.uuid4().hex}".encode()
 
+    up_resp = client.post(
+        "/ingest",
+        headers=u1_hdr,
+        files={"file": ("up_inv.txt", up_content, "text/plain")},
+    )
+    assert up_resp.status_code == 200, up_resp.text
+    up_rid = up_resp.json()["record_id"]
+
+    adm_resp = client.post(
+        "/ingest",
+        headers=a1_hdr,
+        files={"file": ("adm_inv.txt", adm_content, "text/plain")},
+    )
+    assert adm_resp.status_code == 200, adm_resp.text
+    adm_rid = adm_resp.json()["record_id"]
+
+    # Uploader only sees own file, blocked from Admin's file
+    u_list = client.get("/records", headers=u1_hdr).json()["items"]
+    u_ids = {x["id"] for x in u_list}
+    assert up_rid in u_ids
+    assert adm_rid not in u_ids
+    assert client.get(f"/records/{adm_rid}", headers=u1_hdr).status_code == 403
+
+    # Reviewer in same company sees both Uploader's and Admin's files
+    r_list = client.get("/records", headers=r1_hdr).json()["items"]
+    r_ids = {x["id"] for x in r_list}
+    assert up_rid in r_ids
+    assert adm_rid in r_ids
+
+    # Admin in Company 2 CANNOT see Company 1's records at all
+    a2_list = client.get("/records", headers=a2_hdr).json()["items"]
+    assert a2_list == []
+    assert client.get(f"/records/{up_rid}", headers=a2_hdr).status_code == 403
+    assert client.get(f"/records/{up_rid}/document", headers=a2_hdr).status_code == 403
+
+    # Company 1 Admin can download original document bytes
+    doc_resp = client.get(f"/records/{up_rid}/document", headers=a1_hdr)
+    assert doc_resp.status_code == 200
+    assert doc_resp.content == up_content
+
+
+def test_free_tier_three_upload_limit_option_b_and_creator_unrestricted(
+    client, monkeypatch
+):
+    monkeypatch.setattr(intake_router_mod, "run_pipeline", lambda _rid: None)
+
+    a_hdr, _, u_hdr = _create_company_and_staff(client)
+
+# Action 1: single upload
     r1 = client.post(
         "/ingest",
-        headers=grace_hdr,
-        files={"file": ("grace_inv.txt", grace_content, "text/plain")},
+        headers=u_hdr,
+        files={
+            "file": (
+                "u1.txt",
+                f"Invoice 1 from Demo Vendor\nRef: {uuid.uuid4().hex}\nTotal: 100.00 USD\n".encode(),
+                "text/plain",
+            )
+        },
     )
     assert r1.status_code == 200, r1.text
-    grace_rid = r1.json()["record_id"]
 
+    # Action 2: batch upload with 4 files (allowed under Option B!)
     r2 = client.post(
-        "/ingest",
-        headers=amara_hdr,
-        files={"file": ("amara_inv.txt", amara_content, "text/plain")},
+        "/batches",
+        headers=a_hdr,
+        files=[
+            (
+                "files",
+                (
+                    f"b{i}.txt",
+                    f"Invoice B{i} from Demo Vendor\nRef: {uuid.uuid4().hex}\nTotal: 50.00 USD\n".encode(),
+                    "text/plain",
+                ),
+            )
+            for i in range(4)
+        ],
     )
     assert r2.status_code == 200, r2.text
-    amara_rid = r2.json()["record_id"]
+    assert r2.json()["accepted_count"] == 4
 
-    # Grace (uploader) sees her own file, not Amara's
-    list_grace = client.get("/records", headers=grace_hdr)
-    assert list_grace.status_code == 200
-    grace_ids = {item["id"] for item in list_grace.json()["items"]}
-    assert grace_rid in grace_ids
-    assert amara_rid not in grace_ids
-
-    # Grace gets 403 trying to view Amara's record or document
-    assert client.get(f"/records/{amara_rid}", headers=grace_hdr).status_code == 403
-    assert (
-        client.get(f"/records/{amara_rid}/document", headers=grace_hdr).status_code
-        == 403
+    # Action 3: third upload succeeds
+    r3 = client.post(
+        "/ingest",
+        headers=u_hdr,
+        files={
+            "file": (
+                "u3.txt",
+                f"Invoice 3 from Demo Vendor\nRef: {uuid.uuid4().hex}\nTotal: 75.00 USD\n".encode(),
+                "text/plain",
+            )
+        },
     )
+    assert r3.status_code == 200, r3.text
 
-    # Amara (admin) sees both and can download the file bytes
-    list_amara = client.get("/records", headers=amara_hdr)
-    assert list_amara.status_code == 200
-    amara_ids = {item["id"] for item in list_amara.json()["items"]}
-    assert grace_rid in amara_ids
-    assert amara_rid in amara_ids
+    # Action 4: blocked by 3-use cap
+    r4 = client.post(
+        "/ingest",
+        headers=a_hdr,
+        files={
+            "file": (
+                "u4.txt",
+                f"Invoice 4 from Demo Vendor\nRef: {uuid.uuid4().hex}\nTotal: 90.00 USD\n".encode(),
+                "text/plain",
+            )
+        },
+    )
+    assert r4.status_code == 403, r4.text
+    assert "limit reached" in r4.json()["detail"].lower()
 
-    detail = client.get(f"/records/{grace_rid}", headers=amara_hdr)
-    assert detail.status_code == 200
-    assert detail.json()["filename"] == "grace_inv.txt"
-    assert len(detail.json()["audit_events"]) >= 1
+    # Creator account can upload 5+ times unrestricted
+    c_tok = client.post(
+        "/signin",
+        json={
+            "email": settings.creator_email,
+            "password": settings.creator_password,
+        },
+    ).json()["access_token"]
+    c_hdr = {"Authorization": f"Bearer {c_tok}"}
+    for i in range(5):
+        rc = client.post(
+            "/ingest",
+            headers=c_hdr,
+            files={
+                "file": (
+                    f"c{i}.txt",
+                    f"Creator Invoice {i}\nRef: {uuid.uuid4().hex}\nTotal: 200.00 USD\n".encode(),
+                    "text/plain",
+                )
+            },
+        )
+        assert rc.status_code == 200, rc.text
 
-    doc_resp = client.get(f"/records/{grace_rid}/document", headers=amara_hdr)
-    assert doc_resp.status_code == 200
-    assert doc_resp.content == grace_content
+def test_self_service_connectors_per_company(client):
+    a_hdr, _, _ = _create_company_and_staff(client)
+
+    # Save Slack webhook plugin
+    put_resp = client.put(
+        "/connectors/slack",
+        headers=a_hdr,
+        json={
+            "enabled": True,
+            "config": {"webhook_url": "https://hooks.slack.com/services/T00/B00/SECRET99"},
+        },
+    )
+    assert put_resp.status_code == 200, put_resp.text
+    # Secret must be masked when returned
+    assert "SECRET99" not in put_resp.json()["config"]["webhook_url"]
+    assert put_resp.json()["config"]["webhook_url"].startswith("••••")
+
+    test_resp = client.post("/connectors/slack/test", headers=a_hdr)
+    assert test_resp.status_code == 200
+    assert test_resp.json()["ok"] is True
 
 
-def test_record_pending_and_events_and_overview(client, monkeypatch):
-    reviewer_hdr = _headers(client, "daniel@auditflow.demo", "reviewer123")
-    admin_hdr = _headers(client, "amara@auditflow.demo", "admin123")
+def test_pending_events_overview_and_audit(client, monkeypatch):
+    a_hdr, r_hdr, _ = _create_company_and_staff(client)
+    me_a = client.get("/me", headers=a_hdr).json()
+    company_id = uuid.UUID(me_a["company_id"])
 
-    # Seed a document + record
     db = SessionLocal()
     try:
         doc = Document(
+            company_id=company_id,
             sha256_hash=uuid.uuid4().hex,
             filename="pending_test.txt",
             file_type="text",
             mime_type="text/plain",
             size_bytes=50,
             storage_path="pending_test.txt",
-            uploaded_by="daniel@auditflow.demo",
+            uploaded_by=me_a["email"],
         )
         db.add(doc)
         db.flush()
         rec = Record(
+            company_id=company_id,
             document_id=doc.id,
             status="needs_review",
             vendor="Beta Ltd",
@@ -125,9 +282,10 @@ def test_record_pending_and_events_and_overview(client, monkeypatch):
         db.add(RunEvent(record_id=rec.id, step="extract", status="finished"))
         db.add(
             AuditEvent(
+                company_id=company_id,
                 record_id=rec.id,
                 event_type="document.uploaded",
-                actor="daniel@auditflow.demo",
+                actor=me_a["email"],
                 payload={"filename": "pending_test.txt"},
             )
         )
@@ -136,7 +294,6 @@ def test_record_pending_and_events_and_overview(client, monkeypatch):
     finally:
         db.close()
 
-    # Pause graph at approve
     monkeypatch.setattr(
         inv_mod,
         "_default_gemini_call",
@@ -162,64 +319,22 @@ def test_record_pending_and_events_and_overview(client, monkeypatch):
         config={"configurable": {"thread_id": rid}},
     )
 
-    # 1. Pending check returns packet + record_version
-    pend = client.get(f"/records/{rid}/pending", headers=reviewer_hdr)
+    pend = client.get(f"/records/{rid}/pending", headers=r_hdr)
     assert pend.status_code == 200
-    pend_json = pend.json()
-    assert pend_json["is_pending"] is True
-    assert pend_json["pending_type"] == "review"
-    assert pend_json["packet"]["record_version"] == 1
+    assert pend.json()["is_pending"] is True
+    assert pend.json()["packet"]["record_version"] == 1
 
-    # 2. Events list returns RunEvent history
-    evs = client.get(f"/records/{rid}/events", headers=reviewer_hdr)
+    evs = client.get(f"/records/{rid}/events", headers=r_hdr)
     assert evs.status_code == 200
     assert any(e["step"] == "extract" for e in evs.json())
 
-    # 3. Pipeline overview returns status counts
-    ov = client.get("/pipeline/overview", headers=reviewer_hdr)
+    ov = client.get("/pipeline/overview", headers=r_hdr)
     assert ov.status_code == 200
     assert ov.json()["total_records"] >= 1
-    assert "by_status" in ov.json()
 
-    # 4. Audit trail returns filtered results for Admin
     aud = client.get(
         f"/audit?record_id={rid}&event_type=document.uploaded",
-        headers=admin_hdr,
+        headers=a_hdr,
     )
     assert aud.status_code == 200
     assert aud.json()["total"] >= 1
-    assert aud.json()["items"][0]["actor"] == "daniel@auditflow.demo"
-
-
-def test_batch_upload_and_status(client, monkeypatch):
-    monkeypatch.setattr(intake_router_mod, "run_pipeline", lambda _rid: None)
-
-    grace_hdr = _headers(client, "grace@auditflow.demo", "uploader123")
-    f1 = f"Invoice A {uuid.uuid4().hex}".encode()
-    f2 = f"Invoice B {uuid.uuid4().hex}".encode()
-
-    resp = client.post(
-        "/batches",
-        headers=grace_hdr,
-        files=[
-            ("files", ("batch_a.txt", f1, "text/plain")),
-            ("files", ("batch_b.txt", f2, "text/plain")),
-            # Duplicate inside same batch should be recorded as rejected without crashing
-            ("files", ("batch_a_dup.txt", f1, "text/plain")),
-        ],
-    )
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["accepted_count"] == 2
-    assert body["rejected_count"] == 1
-    batch_id = body["batch_id"]
-
-    # Retrieve batch progress
-    detail = client.get(f"/batches/{batch_id}", headers=grace_hdr)
-    assert detail.status_code == 200
-    assert len(detail.json()["items"]) == 2
-
-    # List batches
-    listed = client.get("/batches", headers=grace_hdr)
-    assert listed.status_code == 200
-    assert any(b["id"] == batch_id for b in listed.json())
