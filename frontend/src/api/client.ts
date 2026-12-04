@@ -7,17 +7,47 @@ const USER_KEY = "auditflow_session_user";
 
 export type Role = "uploader" | "reviewer" | "admin";
 
+export interface UsageInfo {
+  company_name: string;
+  usage_count: number;
+  usage_limit: number | null;
+  remaining: number | null;
+  is_unrestricted: boolean;
+}
+
 export interface User {
   id: string;
   email: string;
   name: string;
   role: Role;
+  company_id?: string | null;
+  is_creator?: boolean;
+  usage?: UsageInfo;
 }
 
-export interface SignInResponse {
+export interface AuthResponse {
   access_token: string;
   token_type: string;
   user: User;
+  usage: UsageInfo;
+}
+
+export interface TeamUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  is_active: boolean;
+  is_creator: boolean;
+  created_at: string;
+}
+
+export interface ConnectorInfo {
+  connector_type: "slack" | "sheets" | "excel" | "word" | "xero";
+  enabled: boolean;
+  configured: boolean;
+  config: Record<string, unknown>;
+  updated_at: string | null;
 }
 
 export interface FlagItem {
@@ -222,7 +252,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (resp.status === 401) {
     clearSession();
-    throw new ApiError("Your session expired. Please sign in again.", 401);
+    throw new ApiError("Invalid credentials or session expired.", 401);
   }
 
   if (!resp.ok) {
@@ -239,21 +269,94 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await resp.json()) as T;
 }
 
-export async function signIn(email: string, password: string): Promise<SignInResponse> {
-  const data = await request<SignInResponse>("/signin", {
+export async function signIn(email: string, password: string): Promise<User> {
+  const data = await request<AuthResponse>("/signin", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
-  saveSession(data.access_token, data.user);
-  return data;
+  const mergedUser: User = { ...data.user, usage: data.usage };
+  saveSession(data.access_token, mergedUser);
+  return mergedUser;
+}
+
+export async function signUp(payload: {
+  company_name: string;
+  name: string;
+  email: string;
+  password: string;
+}): Promise<User> {
+  const data = await request<AuthResponse>("/signup", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  const mergedUser: User = { ...data.user, usage: data.usage };
+  saveSession(data.access_token, mergedUser);
+  return mergedUser;
+}
+
+export async function startSandbox(): Promise<User> {
+  const data = await request<AuthResponse>("/sandbox", {
+    method: "POST",
+  });
+  const mergedUser: User = { ...data.user, usage: data.usage };
+  saveSession(data.access_token, mergedUser);
+  return mergedUser;
 }
 
 export async function fetchMe(): Promise<User> {
-  return request<User>("/me");
+  const user = await request<User>("/me");
+  const token = getStoredToken();
+  if (token) saveSession(token, user);
+  return user;
 }
 
-export async function fetchUsers(): Promise<User[]> {
-  return request<User[]>("/users");
+export async function fetchUsers(): Promise<TeamUser[]> {
+  return request<TeamUser[]>("/users");
+}
+
+export async function createTeamUser(payload: {
+  name: string;
+  email: string;
+  password: string;
+  role: Role;
+}): Promise<TeamUser> {
+  return request<TeamUser>("/users", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateTeamUser(
+  userId: string,
+  payload: { role?: Role; is_active?: boolean }
+): Promise<TeamUser> {
+  return request<TeamUser>(`/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchConnectors(): Promise<ConnectorInfo[]> {
+  return request<ConnectorInfo[]>("/connectors");
+}
+
+export async function updateConnector(
+  connectorType: string,
+  payload: { enabled: boolean; config: Record<string, unknown> }
+): Promise<ConnectorInfo> {
+  return request<ConnectorInfo>(`/connectors/${connectorType}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function testConnector(
+  connectorType: string
+): Promise<{ ok: boolean; message: string }> {
+  return request<{ ok: boolean; message: string }>(
+    `/connectors/${connectorType}/test`,
+    { method: "POST" }
+  );
 }
 
 export async function fetchRecords(params?: {

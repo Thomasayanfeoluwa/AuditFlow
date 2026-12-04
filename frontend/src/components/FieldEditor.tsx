@@ -80,7 +80,7 @@ export function FieldEditor({
 
   return (
     <div className="space-y-4">
-      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+      <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white shadow-sm dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#111113]">
         {FIELD_DEFS.map(({ key, label, placeholder, type }) => {
           const fieldFlags = flags.filter((f) => f.field === key);
           const hasHard = fieldFlags.some((f) => f.severity === "hard");
@@ -101,14 +101,14 @@ export function FieldEditor({
             ? "border-rose-400 focus:border-rose-500 ring-1 ring-rose-300 dark:border-rose-700 dark:ring-rose-800"
             : hasSoft
               ? "border-amber-400 focus:border-amber-500 dark:border-amber-700"
-              : "border-slate-300 focus:border-indigo-500 dark:border-slate-700";
+              : "border-zinc-300 focus:border-indigo-500 dark:border-zinc-700";
 
           return (
             <div key={key} className={`p-4 ${rowBorder}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor={`field-${key}`}
-                  className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
+                  className="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300"
                 >
                   {label}
                   {isEdited && (
@@ -143,7 +143,7 @@ export function FieldEditor({
                 value={values[key]}
                 onChange={(e) => onChange(key, e.target.value)}
                 placeholder={placeholder}
-                className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none disabled:bg-slate-100 dark:bg-slate-950 dark:text-white dark:disabled:bg-slate-800 ${inputBorder}`}
+                className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2 text-sm font-medium text-zinc-900 focus:outline-none disabled:bg-zinc-100 dark:bg-[#09090b] dark:text-white dark:disabled:bg-zinc-800 ${inputBorder}`}
               />
 
               {/* Plain-English flag messages for this field */}
@@ -162,22 +162,22 @@ export function FieldEditor({
 
               {/* Reader 1 vs Reader 2 comparison + evidence quote */}
               {(reader1Values || reader2Values || quoteObj?.quote) && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
                   <span>
-                    <strong className="font-medium text-slate-700 dark:text-slate-300">
+                    <strong className="font-medium text-zinc-700 dark:text-zinc-300">
                       Reader 1:
                     </strong>{" "}
                     {formatVal(r1)}
                   </span>
                   <span>
-                    <strong className="font-medium text-slate-700 dark:text-slate-300">
+                    <strong className="font-medium text-zinc-700 dark:text-zinc-300">
                       Reader 2:
                     </strong>{" "}
                     {formatVal(r2)}
                   </span>
                   {quoteObj?.quote && (
-                    <span className="inline-flex items-center gap-1 italic text-slate-600 dark:text-slate-300">
-                      <Quote className="h-3 w-3 shrink-0 text-slate-400" />
+                    <span className="inline-flex items-center gap-1 italic text-zinc-600 dark:text-zinc-300">
+                      <Quote className="h-3 w-3 shrink-0 text-zinc-400" />
                       &ldquo;{quoteObj.quote}&rdquo;
                       {quoteObj.page ? ` (p.${quoteObj.page})` : ""}
                     </span>
@@ -191,9 +191,9 @@ export function FieldEditor({
 
       {/* Line Items Table + Automatic Sum Check */}
       {lineItems.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+          <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
               Line Items ({lineItems.length})
             </h3>
             {lineSumMatches ? (
@@ -210,7 +210,7 @@ export function FieldEditor({
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+              <thead className="bg-zinc-50 text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400">
                 <tr>
                   <th className="px-4 py-2 font-medium">Description</th>
                   <th className="px-4 py-2 text-right font-medium">Qty</th>
@@ -218,9 +218,9 @@ export function FieldEditor({
                   <th className="px-4 py-2 text-right font-medium">Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {lineItems.map((li, i) => (
-                  <tr key={i} className="text-slate-700 dark:text-slate-300">
+                  <tr key={i} className="text-zinc-700 dark:text-zinc-300">
                     <td className="px-4 py-2">{li.description}</td>
                     <td className="px-4 py-2 text-right">{formatVal(li.quantity)}</td>
                     <td className="px-4 py-2 text-right">{formatVal(li.unit_price)}</td>

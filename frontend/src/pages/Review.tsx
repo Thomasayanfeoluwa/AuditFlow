@@ -238,10 +238,10 @@ export function Review({ user }: ReviewProps) {
   if (queueQuery.isLoading) {
     return (
       <div className="space-y-4">
-        <div className="h-10 w-64 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+        <div className="h-10 w-64 animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="h-[520px] animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-[520px] animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+          <div className="h-[520px] animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-[520px] animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" />
         </div>
       </div>
     );
@@ -249,12 +249,12 @@ export function Review({ user }: ReviewProps) {
 
   if (!activeId) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
         <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-        <h2 className="mt-3 text-lg font-semibold text-slate-900 dark:text-white">
+        <h2 className="mt-3 text-lg font-semibold text-zinc-900 dark:text-white">
           No invoices waiting in the review queue
         </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
           Upload a document in the Inbox to start reviewing.
         </p>
         <Link
@@ -279,12 +279,12 @@ export function Review({ user }: ReviewProps) {
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">
             {detail?.filename || "Review Invoice"}
           </h1>
           {detail && <StatusBadge status={detail.status} />}
           {detail && (
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
               Version {detail.version}
               {detail.decision_rounds > 0
                 ? ` • Modify round ${detail.decision_rounds}`
@@ -302,17 +302,17 @@ export function Review({ user }: ReviewProps) {
             <span>Ask about this document</span>
           </Link>
 
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-[#111113]">
             <button
               type="button"
               disabled={!prevId}
               onClick={() => prevId && navigate(`/review/${prevId}`)}
               title="Previous invoice (Shortcut: K)"
-              className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="px-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <span className="px-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
               {currentIdx >= 0 ? `${currentIdx + 1} / ${queueItems.length}` : "—"}
             </span>
             <button
@@ -320,7 +320,7 @@ export function Review({ user }: ReviewProps) {
               disabled={!nextId}
               onClick={() => nextId && navigate(`/review/${nextId}`)}
               title="Next invoice (Shortcut: J)"
-              className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -368,7 +368,7 @@ export function Review({ user }: ReviewProps) {
                   value={answerText}
                   onChange={(e) => setAnswerText(e.target.value)}
                   placeholder="Type your answer..."
-                  className="min-w-[240px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-amber-700 dark:bg-slate-900 dark:text-white"
+                  className="min-w-[240px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:outline-none dark:border-amber-700 dark:bg-[#111113] dark:text-white"
                 />
                 <button
                   type="submit"
@@ -385,7 +385,7 @@ export function Review({ user }: ReviewProps) {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div className="flex border-b border-zinc-200 dark:border-zinc-800">
         {(
           [
             { key: "details", label: "Details & Form", Icon: CheckCircle2 },
@@ -400,7 +400,7 @@ export function Review({ user }: ReviewProps) {
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === key
                 ? "border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400"
-                : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                : "border-transparent text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
             }`}
           >
             <Icon className="h-4 w-4" />
@@ -411,7 +411,7 @@ export function Review({ user }: ReviewProps) {
 
       {/* Main Content */}
       {detailQuery.isLoading || !detail ? (
-        <div className="h-96 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-96 animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" />
       ) : activeTab === "details" ? (
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left: Document Viewer */}
@@ -427,8 +427,8 @@ export function Review({ user }: ReviewProps) {
           <div className="space-y-4 lg:col-span-6">
             {/* General / Unmapped Flags Summary */}
             {detail.flags.length > 0 && (
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+              <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
                   Safety Checks ({detail.flags.length} flag
                   {detail.flags.length === 1 ? "" : "s"})
                 </h2>
@@ -467,7 +467,7 @@ export function Review({ user }: ReviewProps) {
                   <span>Investigator Findings</span>
                 </div>
                 {detail.investigation_summary && (
-                  <p className="mt-2 text-sm text-slate-800 dark:text-slate-200">
+                  <p className="mt-2 text-sm text-zinc-800 dark:text-zinc-200">
                     {detail.investigation_summary}
                   </p>
                 )}
@@ -476,9 +476,9 @@ export function Review({ user }: ReviewProps) {
                     {detail.agent_steps.map((step) => (
                       <div
                         key={step.id}
-                        className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300"
+                        className="rounded-lg bg-white px-3 py-2 text-xs text-zinc-600 dark:bg-[#111113] dark:text-zinc-300"
                       >
-                        <span className="font-semibold text-slate-800 dark:text-white">
+                        <span className="font-semibold text-zinc-800 dark:text-white">
                           Step {step.step_number}: {step.tool_name}
                         </span>{" "}
                         {step.result_summary ? `— ${step.result_summary}` : ""}
@@ -517,16 +517,16 @@ export function Review({ user }: ReviewProps) {
                 onExportNavigate={() => navigate("/downloads")}
               />
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
                 This record is currently <strong className="uppercase">{detail.status.replace(/_/g, " ")}</strong> and is not paused for a review decision.
               </div>
             )}
           </div>
         </div>
       ) : activeTab === "pipeline" ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
               Recorded Steps for This Document
             </h2>
             <Link
@@ -537,23 +537,23 @@ export function Review({ user }: ReviewProps) {
             </Link>
           </div>
           {eventsQuery.isLoading ? (
-            <div className="h-32 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+            <div className="h-32 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />
           ) : (eventsQuery.data || []).length === 0 ? (
-            <p className="text-sm text-slate-500">No step events logged yet.</p>
+            <p className="text-sm text-zinc-500">No step events logged yet.</p>
           ) : (
             <div className="space-y-2">
               {(eventsQuery.data || []).map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm dark:border-slate-800"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 px-4 py-2.5 text-sm dark:border-zinc-800"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="font-semibold capitalize text-slate-900 dark:text-white">
+                    <span className="font-semibold capitalize text-zinc-900 dark:text-white">
                       {ev.step.replace(/_/g, " ")}
                     </span>
                     <StatusBadge status={ev.status} />
                   </div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-zinc-500">
                     {ev.model_id ? `Model: ${ev.model_id} • ` : ""}
                     {ev.duration_ms !== null && ev.duration_ms !== undefined
                       ? `${ev.duration_ms} ms`
@@ -565,28 +565,28 @@ export function Review({ user }: ReviewProps) {
           )}
         </div>
       ) : (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+          <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
             Decisions &amp; Audit History
           </h2>
           {detail.decisions.length === 0 && detail.audit_events.length === 0 ? (
-            <p className="text-sm text-slate-500">No history recorded yet.</p>
+            <p className="text-sm text-zinc-500">No history recorded yet.</p>
           ) : (
             <div className="space-y-2">
               {detail.audit_events.map((a) => (
                 <div
                   key={a.id}
-                  className="rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800"
+                  className="rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-800"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900 dark:text-white">
+                    <span className="font-semibold text-zinc-900 dark:text-white">
                       {a.event_type}
                     </span>
-                    <span className="text-slate-500">
+                    <span className="text-zinc-500">
                       {a.actor} • {new Date(a.created_at).toLocaleString()}
                     </span>
                   </div>
-                  <pre className="mt-1.5 overflow-x-auto text-[11px] text-slate-600 dark:text-slate-400">
+                  <pre className="mt-1.5 overflow-x-auto text-[11px] text-zinc-600 dark:text-zinc-400">
                     {JSON.stringify(a.payload, null, 2)}
                   </pre>
                 </div>

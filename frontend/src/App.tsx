@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import {
   clearSession,
@@ -44,6 +44,16 @@ export function App() {
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [checking, setChecking] = useState<boolean>(() => Boolean(getStoredToken()));
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const fresh = await fetchMe();
+      setUser(fresh);
+    } catch {
+      clearSession();
+      setUser(null);
+    }
+  }, []);
+
   useEffect(() => {
     const token = getStoredToken();
     if (!token) {
@@ -64,7 +74,7 @@ export function App() {
 
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-sm text-zinc-600 dark:bg-[#09090b] dark:text-zinc-400">
         Waking up session...
       </div>
     );
@@ -81,7 +91,10 @@ export function App() {
           element={<AppShell user={user} onSignOut={() => setUser(null)} />}
         >
           <Route index element={<Navigate to="/inbox" replace />} />
-          <Route path="/inbox" element={<Inbox user={user} />} />
+          <Route
+            path="/inbox"
+            element={<Inbox user={user} onRefreshUser={refreshUser} />}
+          />
           <Route path="/chat" element={<Chat user={user} />} />
 
           <Route
@@ -136,7 +149,7 @@ export function App() {
             path="/settings"
             element={
               <RequireRole user={user} minRole="admin">
-                <Settings />
+                <Settings user={user} />
               </RequireRole>
             }
           />
