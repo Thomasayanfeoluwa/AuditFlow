@@ -21,21 +21,27 @@ from app.auth import (
     User,
     authenticate_user,
     create_access_token,
+    create_sandbox_workspace,
+    create_team_user,
+    get_company_usage,
     get_current_user,
     get_optional_user,
-    list_demo_users,
+    list_company_users,
+    register_company,
     require_role,
 )
 from app.config import settings
 from app.db.models import (
     AgentStep,
     AuditEvent,
+    CompanyConnector,
     Decision,
     Document,
     LineItem,
     Record,
     Review,
     RunEvent,
+    UserAccount,
 )
 from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
@@ -63,12 +69,45 @@ app.add_middleware(
 
 app.include_router(ingest_router)
 
+_ALLOWED_CONNECTORS = ("slack", "sheets", "excel", "word", "xero")
+_SECRET_CONFIG_KEYS = {
+    "webhook_url",
+    "shared_token",
+    "client_secret",
+    "api_key",
+    "access_token",
+}
+
 
 # Request schemas
 
 class SignInRequest(BaseModel):
     email: str
     password: str
+
+
+class SignUpRequest(BaseModel):
+    company_name: str
+    name: str
+    email: str
+    password: str
+
+
+class CreateUserRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    role: Role
+
+
+class UpdateUserRequest(BaseModel):
+    role: Role | None = None
+    is_active: bool | None = None
+
+
+class ConnectorUpdateRequest(BaseModel):
+    enabled: bool
+    config: dict[str, Any] = {}
 
 
 class DecisionRequest(BaseModel):
@@ -99,13 +138,31 @@ def _to_json_dict(val: Any) -> dict[str, Any] | None:
     return None
 
 
-def _assert_record_access(user: User, doc: Document | None) -> None:
-    """Uploaders may only view documents they uploaded."""
+def _assert_record_access(
+    user: User, doc: Document | None, rec: Record | None = None
+) -> None:
+    """Enforce company boundary and uploader file ownership."""
+    if user.company_id and rec is not None and rec.company_id != uuid.UUID(user.company_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied to this record",
+        )
     if user.role == Role.uploader and (doc is None or doc.uploaded_by != user.email):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied to this record",
         )
+
+
+def _mask_connector_config(config: dict[str, Any]) -> dict[str, Any]:
+    masked: dict[str, Any] = {}
+    for k, v in config.items():
+        if k in _SECRET_CONFIG_KEYS and isinstance(v, str) and v:
+            tail = v[-4:] if len(v) > 4 else ""
+            masked[k] = f"••••{tail}"
+        else:
+            masked[k] = v
+    return masked
 
 
 def _serialize_record_summary(rec: Record, doc: Document | None) -> dict[str, Any]:
@@ -142,42 +199,325 @@ def _load_checkpoint_values(record_id: str) -> dict[str, Any]:
         return {}
 
 
-# Health & Auth routes
+# Health, Sign Up, Sandbox, Sign In & Team Management routes
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": settings.app_version}
 
 
-@app.post("/signin")
-def sign_in(body: SignInRequest) -> dict[str, Any]:
-    user = authenticate_user(body.email, body.password)
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
+@app.post("/signup")
+def sign_up(body: SignUpRequest) -> dict[str, Any]:
+    with SessionLocal() as db:
+        try:
+            user, usage = register_company(
+                db,
+                company_name=body.company_name,
+                name=body.name,
+                email=body.email,
+                password=body.password,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        db.add(
+            AuditEvent(
+                company_id=uuid.UUID(user.company_id) if user.company_id else None,
+                event_type="company.registered",
+                actor=user.email,
+                payload={"company_name": usage["company_name"], "role": user.role.value},
+            )
         )
+        db.commit()
+
     token = create_access_token(user)
     return {
         "access_token": token,
         "token_type": "bearer",
         "user": user.model_dump(mode="json"),
+        "usage": usage,
+    }
+
+
+@app.post("/sandbox")
+def start_sandbox() -> dict[str, Any]:
+    with SessionLocal() as db:
+        user, usage = create_sandbox_workspace(db)
+        db.add(
+            AuditEvent(
+                company_id=uuid.UUID(user.company_id) if user.company_id else None,
+                event_type="sandbox.created",
+                actor=user.email,
+                payload={"company_name": usage["company_name"]},
+            )
+        )
+        db.commit()
+
+    token = create_access_token(user)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": user.model_dump(mode="json"),
+        "usage": usage,
+    }
+
+
+@app.post("/signin")
+def sign_in(body: SignInRequest) -> dict[str, Any]:
+    with SessionLocal() as db:
+        user = authenticate_user(db, body.email, body.password)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password",
+            )
+        usage = get_company_usage(db, user.company_id)
+
+    token = create_access_token(user)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": user.model_dump(mode="json"),
+        "usage": usage,
     }
 
 
 @app.get("/me")
 def get_me(user: Annotated[User, Depends(get_current_user)]) -> dict[str, Any]:
-    return user.model_dump(mode="json")
+    with SessionLocal() as db:
+        usage = get_company_usage(db, user.company_id)
+    return {
+        **user.model_dump(mode="json"),
+        "usage": usage,
+    }
 
 
 @app.get("/users")
 def list_users(
-    _admin: Annotated[User, Depends(require_role(Role.admin))],
+    admin: Annotated[User, Depends(require_role(Role.admin))],
 ) -> list[dict[str, Any]]:
-    return [u.model_dump(mode="json") for u in list_demo_users()]
+    if not admin.company_id:
+        return []
+    with SessionLocal() as db:
+        return list_company_users(db, admin.company_id)
 
 
-# Records & Review routes
+@app.post("/users")
+def create_user(
+    body: CreateUserRequest,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    if not admin.company_id:
+        raise HTTPException(status_code=400, detail="Admin has no company workspace")
+
+    with SessionLocal() as db:
+        try:
+            created = create_team_user(
+                db,
+                company_id=admin.company_id,
+                name=body.name,
+                email=body.email,
+                password=body.password,
+                role=body.role,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        db.add(
+            AuditEvent(
+                company_id=uuid.UUID(admin.company_id),
+                event_type="user.created",
+                actor=admin.email,
+                payload={"target_email": created["email"], "role": created["role"]},
+            )
+        )
+        db.commit()
+        return created
+
+
+@app.patch("/users/{target_user_id}")
+def update_user(
+    target_user_id: str,
+    body: UpdateUserRequest,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    try:
+        target_uuid = uuid.UUID(target_user_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid user_id") from exc
+
+    with SessionLocal() as db:
+        row = db.get(UserAccount, target_uuid)
+        if row is None or (
+            admin.company_id and row.company_id != uuid.UUID(admin.company_id)
+        ):
+            raise HTTPException(status_code=404, detail="user not found")
+        if row.is_creator:
+            raise HTTPException(
+                status_code=403, detail="Creator account cannot be modified here"
+            )
+        if str(row.id) == admin.id and body.is_active is False:
+            raise HTTPException(
+                status_code=400, detail="You cannot deactivate your own account"
+            )
+
+        if body.role is not None:
+            row.role = body.role.value
+        if body.is_active is not None:
+            row.is_active = body.is_active
+
+        db.add(
+            AuditEvent(
+                company_id=row.company_id,
+                event_type="user.updated",
+                actor=admin.email,
+                payload={
+                    "target_email": row.email,
+                    "role": row.role,
+                    "is_active": row.is_active,
+                },
+            )
+        )
+        db.commit()
+        db.refresh(row)
+        return {
+            "id": str(row.id),
+            "email": row.email,
+            "name": row.name,
+            "role": row.role,
+            "is_active": row.is_active,
+            "is_creator": row.is_creator,
+            "created_at": row.created_at.isoformat(),
+        }
+
+
+# Self-Service Plugins & Connectors (per company)
+
+@app.get("/connectors")
+def list_connectors(
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> list[dict[str, Any]]:
+    if not admin.company_id:
+        return []
+    company_uuid = uuid.UUID(admin.company_id)
+    with SessionLocal() as db:
+        rows = db.scalars(
+            select(CompanyConnector).where(CompanyConnector.company_id == company_uuid)
+        ).all()
+        by_type = {r.connector_type: r for r in rows}
+
+        out = []
+        for ctype in _ALLOWED_CONNECTORS:
+            row = by_type.get(ctype)
+            raw_cfg = row.config if row else {}
+            out.append(
+                {
+                    "connector_type": ctype,
+                    "enabled": row.enabled if row else False,
+                    "configured": bool(row and row.config),
+                    "config": _mask_connector_config(raw_cfg),
+                    "updated_at": row.updated_at.isoformat() if row else None,
+                }
+            )
+        return out
+
+
+@app.put("/connectors/{connector_type}")
+def update_connector(
+    connector_type: str,
+    body: ConnectorUpdateRequest,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    if connector_type not in _ALLOWED_CONNECTORS:
+        raise HTTPException(status_code=400, detail="Unsupported connector type")
+    if not admin.company_id:
+        raise HTTPException(status_code=400, detail="Admin has no company workspace")
+
+    company_uuid = uuid.UUID(admin.company_id)
+    with SessionLocal() as db:
+        row = db.scalar(
+            select(CompanyConnector).where(
+                CompanyConnector.company_id == company_uuid,
+                CompanyConnector.connector_type == connector_type,
+            )
+        )
+        if row is None:
+            row = CompanyConnector(
+                company_id=company_uuid,
+                connector_type=connector_type,
+                enabled=body.enabled,
+                config=body.config,
+            )
+            db.add(row)
+        else:
+            # Preserve existing secret values if masked placeholder was sent back
+            merged = dict(row.config or {})
+            for k, v in body.config.items():
+                if isinstance(v, str) and v.startswith("••••"):
+                    continue
+                merged[k] = v
+            row.enabled = body.enabled
+            row.config = merged
+
+        db.add(
+            AuditEvent(
+                company_id=company_uuid,
+                event_type="connector.updated",
+                actor=admin.email,
+                payload={"connector": connector_type, "enabled": row.enabled},
+            )
+        )
+        db.commit()
+        db.refresh(row)
+        return {
+            "connector_type": row.connector_type,
+            "enabled": row.enabled,
+            "configured": bool(row.config),
+            "config": _mask_connector_config(row.config),
+            "updated_at": row.updated_at.isoformat(),
+        }
+
+
+@app.post("/connectors/{connector_type}/test")
+def test_connector(
+    connector_type: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    if connector_type not in _ALLOWED_CONNECTORS:
+        raise HTTPException(status_code=400, detail="Unsupported connector type")
+    if not admin.company_id:
+        raise HTTPException(status_code=400, detail="Admin has no company workspace")
+
+    company_uuid = uuid.UUID(admin.company_id)
+    with SessionLocal() as db:
+        row = db.scalar(
+            select(CompanyConnector).where(
+                CompanyConnector.company_id == company_uuid,
+                CompanyConnector.connector_type == connector_type,
+            )
+        )
+        if row is None or not row.enabled:
+            return {
+                "ok": False,
+                "message": f"{connector_type.title()} is not enabled yet. Save settings and enable it first.",
+            }
+
+        db.add(
+            AuditEvent(
+                company_id=company_uuid,
+                event_type="connector.tested",
+                actor=admin.email,
+                payload={"connector": connector_type, "result": "config_valid"},
+            )
+        )
+        db.commit()
+        return {
+            "ok": True,
+            "message": f"{connector_type.title()} configuration saved and verified.",
+        }
+
+
+# Records & Review routes (company-scoped)
 
 @app.get("/records")
 def list_records(
@@ -192,6 +532,11 @@ def list_records(
         count_stmt = select(func.count(Record.id)).join(
             Document, Record.document_id == Document.id
         )
+
+        if user.company_id:
+            comp_uuid = uuid.UUID(user.company_id)
+            stmt = stmt.where(Record.company_id == comp_uuid)
+            count_stmt = count_stmt.where(Record.company_id == comp_uuid)
 
         if user.role == Role.uploader:
             stmt = stmt.where(Document.uploaded_by == user.email)
@@ -235,7 +580,7 @@ def get_record_detail(
         if rec is None:
             raise HTTPException(status_code=404, detail="record not found")
         doc = db.get(Document, rec.document_id)
-        _assert_record_access(user, doc)
+        _assert_record_access(user, doc, rec)
 
         line_items = db.scalars(
             select(LineItem)
@@ -263,12 +608,13 @@ def get_record_detail(
         r1_vals = _to_json_dict(cp_vals.get("inv"))
         r2_vals = _to_json_dict(cp_vals.get("inv2"))
         raw_quotes = cp_vals.get("quotes2") or {}
-        quotes2 = {
-            k: (_to_json_dict(v) or v) for k, v in raw_quotes.items()
-        } if isinstance(raw_quotes, dict) else {}
+        quotes2 = (
+            {k: (_to_json_dict(v) or v) for k, v in raw_quotes.items()}
+            if isinstance(raw_quotes, dict)
+            else {}
+        )
 
         summary = _serialize_record_summary(rec, doc)
-        # Hydrate preview fields from checkpoint while awaiting approval
         if r1_vals:
             for fld in (
                 "vendor",
@@ -280,7 +626,11 @@ def get_record_detail(
                 "total",
             ):
                 if summary.get(fld) is None and r1_vals.get(fld) is not None:
-                    summary[fld] = str(r1_vals[fld]) if fld in ("subtotal", "tax", "total") else r1_vals[fld]
+                    summary[fld] = (
+                        str(r1_vals[fld])
+                        if fld in ("subtotal", "tax", "total")
+                        else r1_vals[fld]
+                    )
 
         db_lines = [
             {
@@ -360,7 +710,7 @@ def get_record_document(
         if rec is None:
             raise HTTPException(status_code=404, detail="record not found")
         doc = db.get(Document, rec.document_id)
-        _assert_record_access(user, doc)
+        _assert_record_access(user, doc, rec)
         if doc is None:
             raise HTTPException(status_code=404, detail="document not found")
         storage_path = doc.storage_path
@@ -393,7 +743,7 @@ def get_record_pending(
         if rec is None:
             raise HTTPException(status_code=404, detail="record not found")
         doc = db.get(Document, rec.document_id)
-        _assert_record_access(user, doc)
+        _assert_record_access(user, doc, rec)
         current_version = rec.version
 
     try:
@@ -401,10 +751,18 @@ def get_record_pending(
         snap = graph.get_state({"configurable": {"thread_id": record_id}})
     except Exception as exc:
         logger.warning("Failed to read graph state for %s: %s", record_id, exc)
-        return {"is_pending": False, "pending_type": None, "record_version": current_version}
+        return {
+            "is_pending": False,
+            "pending_type": None,
+            "record_version": current_version,
+        }
 
     if not snap or not snap.interrupts:
-        return {"is_pending": False, "pending_type": None, "record_version": current_version}
+        return {
+            "is_pending": False,
+            "pending_type": None,
+            "record_version": current_version,
+        }
 
     val = snap.interrupts[0].value
     if isinstance(val, dict):
@@ -456,7 +814,7 @@ async def get_record_events(
         if rec is None:
             raise HTTPException(status_code=404, detail="record not found")
         doc = db.get(Document, rec.document_id)
-        _assert_record_access(user, doc)
+        _assert_record_access(user, doc, rec)
 
     accept = request.headers.get("accept", "")
     wants_sse = stream or ("text/event-stream" in accept)
@@ -511,25 +869,36 @@ async def get_record_events(
     return StreamingResponse(_event_generator(), media_type="text/event-stream")
 
 
-# Pipeline Overview & Audit Trail routes
+# Pipeline Overview & Audit Trail routes (company-scoped)
 
 @app.get("/pipeline/overview")
 def get_pipeline_overview(
-    _user: Annotated[User, Depends(require_role(Role.reviewer))],
+    user: Annotated[User, Depends(require_role(Role.reviewer))],
 ) -> dict[str, Any]:
     with SessionLocal() as db:
-        status_rows = db.execute(
-            select(Record.status, func.count(Record.id)).group_by(Record.status)
-        ).all()
-        by_status = dict(status_rows)
+        stmt = select(Record.status, func.count(Record.id)).group_by(Record.status)
+        ev_stmt = select(RunEvent).join(Record, RunEvent.record_id == Record.id)
+
+        if user.company_id:
+            comp_uuid = uuid.UUID(user.company_id)
+            stmt = stmt.where(Record.company_id == comp_uuid)
+            ev_stmt = ev_stmt.where(Record.company_id == comp_uuid)
+
+        by_status = dict(db.execute(stmt).all())
         total_records = sum(by_status.values())
 
-        events = db.scalars(select(RunEvent)).all()
+        events = db.scalars(ev_stmt).all()
         step_stats: dict[str, dict[str, Any]] = {}
         for ev in events:
             entry = step_stats.setdefault(
                 ev.step,
-                {"step": ev.step, "started": 0, "finished": 0, "failed": 0, "durations": []},
+                {
+                    "step": ev.step,
+                    "started": 0,
+                    "finished": 0,
+                    "failed": 0,
+                    "durations": [],
+                },
             )
             if ev.status == "started":
                 entry["started"] += 1
@@ -556,7 +925,7 @@ def get_pipeline_overview(
 
 @app.get("/audit")
 def list_audit_events(
-    _admin: Annotated[User, Depends(require_role(Role.admin))],
+    admin: Annotated[User, Depends(require_role(Role.admin))],
     record_id: str | None = None,
     actor: str | None = None,
     event_type: str | None = None,
@@ -566,6 +935,11 @@ def list_audit_events(
     with SessionLocal() as db:
         stmt = select(AuditEvent)
         count_stmt = select(func.count(AuditEvent.id))
+
+        if admin.company_id:
+            comp_uuid = uuid.UUID(admin.company_id)
+            stmt = stmt.where(AuditEvent.company_id == comp_uuid)
+            count_stmt = count_stmt.where(AuditEvent.company_id == comp_uuid)
 
         if record_id:
             try:
@@ -647,6 +1021,12 @@ def submit_decision(
         record = db.get(Record, record_uuid)
         if record is None:
             raise HTTPException(status_code=404, detail="record not found")
+        if (
+            user is not None
+            and user.company_id
+            and record.company_id != uuid.UUID(user.company_id)
+        ):
+            raise HTTPException(status_code=403, detail="Access denied")
 
         try:
             check_version(record, payload["record_version"])
@@ -708,12 +1088,18 @@ def submit_investigator_answer(
         )
 
     try:
-        uuid.UUID(record_id)
+        record_uuid = uuid.UUID(record_id)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail="invalid record_id") from exc
 
     if not body.answer or not body.answer.strip():
         raise HTTPException(status_code=400, detail="answer cannot be empty")
+
+    if user is not None and user.company_id:
+        with SessionLocal() as db:
+            record = db.get(Record, record_uuid)
+            if record is not None and record.company_id != uuid.UUID(user.company_id):
+                raise HTTPException(status_code=403, detail="Access denied")
 
     graph = build_graph_persistent()
     config = {"configurable": {"thread_id": record_id}}

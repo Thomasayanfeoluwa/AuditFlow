@@ -75,6 +75,7 @@ def write_audit(
     db: Session, record: Record, action: str, actor: str, extra: dict[str, Any]
 ) -> None:
     db.add(AuditEvent(
+        company_id=record.company_id,
         record_id=record.id,
         event_type=f"decision.{action}",
         actor=actor,

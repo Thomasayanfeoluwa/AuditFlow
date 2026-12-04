@@ -10,7 +10,13 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Up
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import Role, User, get_optional_user, require_role
+from app.auth import (
+    Role,
+    User,
+    check_and_increment_usage,
+    get_optional_user,
+    require_role,
+)
 from app.db.models import AuditEvent, Batch, Document, Record
 from app.db.session import SessionLocal, get_db
 from app.graph.runner import run_pipeline
@@ -26,6 +32,7 @@ def _save_single_upload(
     filename: str,
     content: bytes,
     uploaded_by: str,
+    company_id: uuid.UUID | None = None,
     batch_id: uuid.UUID | None = None,
 ) -> tuple[Document, Record]:
     """Validate, store, and create Document + Record + AuditEvent rows."""
@@ -55,6 +62,7 @@ def _save_single_upload(
     storage_path = storage.save(filename or "upload", content)
 
     doc = Document(
+        company_id=company_id,
         sha256_hash=result.sha256,
         filename=filename or "upload",
         file_type=result.file_type,
@@ -67,11 +75,17 @@ def _save_single_upload(
     db.add(doc)
     db.flush()
 
-    record = Record(document_id=doc.id, status="pending", flags=[])
+    record = Record(
+        company_id=company_id,
+        document_id=doc.id,
+        status="pending",
+        flags=[],
+    )
     db.add(record)
     db.flush()
 
     audit = AuditEvent(
+        company_id=company_id,
         record_id=record.id,
         event_type="document.uploaded",
         actor=uploaded_by,
@@ -93,6 +107,12 @@ async def ingest(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User | None, Depends(get_optional_user)] = None,
 ) -> dict[str, str]:
+    company_uuid = (
+        uuid.UUID(user.company_id) if user and user.company_id else None
+    )
+    if user and user.company_id:
+        check_and_increment_usage(db, user.company_id)
+
     content = await file.read()
     uploader = user.email if user else "system"
     _, record = _save_single_upload(
@@ -100,6 +120,7 @@ async def ingest(
         filename=file.filename or "upload",
         content=content,
         uploaded_by=uploader,
+        company_id=company_uuid,
     )
     db.commit()
     db.refresh(record)
@@ -119,7 +140,12 @@ async def create_batch(
     if not files:
         raise HTTPException(status_code=400, detail="At least one file is required")
 
+    company_uuid = uuid.UUID(user.company_id) if user.company_id else None
+    if user.company_id:
+        check_and_increment_usage(db, user.company_id)
+
     batch = Batch(
+        company_id=company_uuid,
         uploaded_by=user.email,
         file_count=len(files),
         status="processing",
@@ -139,6 +165,7 @@ async def create_batch(
                 filename=fname,
                 content=content,
                 uploaded_by=user.email,
+                company_id=company_uuid,
                 batch_id=batch.id,
             )
             accepted_records.append(
@@ -173,6 +200,8 @@ def list_batches(
 ) -> list[dict[str, Any]]:
     with SessionLocal() as db:
         stmt = select(Batch).order_by(Batch.created_at.desc()).limit(limit)
+        if user.company_id:
+            stmt = stmt.where(Batch.company_id == uuid.UUID(user.company_id))
         if user.role == Role.uploader:
             stmt = stmt.where(Batch.uploaded_by == user.email)
         batches = db.scalars(stmt).all()
@@ -202,6 +231,8 @@ def get_batch(
         batch = db.get(Batch, batch_uuid)
         if batch is None:
             raise HTTPException(status_code=404, detail="batch not found")
+        if user.company_id and batch.company_id != uuid.UUID(user.company_id):
+            raise HTTPException(status_code=403, detail="Access denied")
         if user.role == Role.uploader and batch.uploaded_by != user.email:
             raise HTTPException(status_code=403, detail="Access denied")
 
