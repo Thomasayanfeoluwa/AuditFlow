@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   CheckSquare,
+  Crown,
   Download,
   FileSearch,
   GitBranch,
@@ -54,7 +55,8 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dark, setDark] = useState<boolean>(() => {
-    return localStorage.getItem("auditflow_theme") === "dark";
+    const saved = localStorage.getItem("auditflow_theme");
+    return saved ? saved === "dark" : true;
   });
 
   useEffect(() => {
@@ -99,19 +101,25 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
     onSignOut();
   };
 
+  const usage = user.usage;
+  const used = usage?.usage_count ?? 0;
+  const limit = usage?.usage_limit ?? 3;
+  const isUnrestricted = Boolean(usage?.is_unrestricted || user.is_creator);
+  const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white px-3 py-4 dark:bg-slate-900">
+    <div className="flex h-full flex-col justify-between bg-white px-3 py-4 dark:bg-[#111113]">
       <div>
-        <div className="mb-6 flex items-center gap-2.5 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
+        <div className="mb-5 flex items-center gap-2.5 px-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-950">
             <FileSearch className="h-5 w-5" />
           </div>
-          <div>
-            <div className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-white">
               AuditFlow
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              Document Verification
+            <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+              {usage?.company_name || "Workspace"}
             </div>
           </div>
         </div>
@@ -123,10 +131,10 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
               to={to}
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                   isActive
-                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                    : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-zinc-900 text-white dark:bg-zinc-800 dark:text-white"
+                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
                 }`
               }
             >
@@ -137,22 +145,55 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
         </nav>
       </div>
 
-      <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
-        <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
-          <div className="text-xs font-semibold text-slate-900 dark:text-white">
+      <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        {/* Workspace Usage Meter */}
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-[#09090b]">
+          {isUnrestricted ? (
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              <Crown className="h-3.5 w-3.5 shrink-0" />
+              <span>Creator • Unrestricted</span>
+            </div>
+          ) : (
+            <div>
+              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                <span>Free tier usage</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                  {used} / {limit}
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    used >= limit
+                      ? "bg-rose-500"
+                      : used === limit - 1
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* User Card */}
+        <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-[#09090b]">
+          <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
             {user.name}
           </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
             {user.email}
           </div>
-          <span className="mt-2 inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
+          <span className="mt-2 inline-block rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
             {user.role}
           </span>
         </div>
+
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-rose-50 hover:text-rose-700 dark:text-zinc-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
         >
           <LogOut className="h-4 w-4" />
           <span>Sign out</span>
@@ -162,9 +203,9 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="flex min-h-screen bg-zinc-50 dark:bg-[#09090b]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 dark:border-slate-800 md:block">
+      <aside className="hidden w-64 shrink-0 border-r border-zinc-200/90 dark:border-zinc-800 md:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -172,14 +213,14 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/50"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-64 border-r border-slate-200 dark:border-slate-800">
+          <div className="relative z-10 w-64 border-r border-zinc-200 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="absolute right-3 top-4 rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="absolute right-3 top-4 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               aria-label="Close navigation"
             >
               <X className="h-5 w-5" />
@@ -191,32 +232,32 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-zinc-200/90 bg-white/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-[#09090b]/90 sm:px-6">
           <div className="flex flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden"
+              className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900 md:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-5 w-5" />
             </button>
 
             <form onSubmit={handleSearchSubmit} className="relative w-full max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -tranzinc-y-1/2 text-zinc-400" />
               <input
                 ref={searchInputRef}
                 type="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search vendor, invoice #, or filename... (press /)"
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-indigo-400"
+                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-1.5 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-[#111113] dark:text-white dark:focus:border-zinc-500"
               />
             </form>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300 sm:inline-flex">
+          <div className="flex items-center gap-2.5">
+            <span className="hidden rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300 sm:inline-flex">
               Demo data only
             </span>
 
@@ -224,9 +265,12 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
               type="button"
               onClick={() => setDark((d) => !d)}
               aria-label="Toggle color theme"
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-900"
             >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">
+                {dark ? "Light" : "Obsidian"}
+              </span>
             </button>
           </div>
         </header>

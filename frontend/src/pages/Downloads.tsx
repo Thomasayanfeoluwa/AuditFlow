@@ -87,10 +87,10 @@ export function Downloads() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
           Downloads &amp; Evidence Packs
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           Export verified records, spreadsheets, and audit-ready evidence packs.
           All text cells are formula-injection safe.
         </p>
@@ -108,13 +108,13 @@ export function Downloads() {
           type="button"
           onClick={handleExportCsv}
           disabled={records.length === 0}
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900"
+          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#111113]"
         >
           <FileSpreadsheet className="h-6 w-6 text-emerald-600" />
-          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
             Export CSV
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-xs text-zinc-500">
             Formula-safe spreadsheet rows ({records.length})
           </div>
         </button>
@@ -123,13 +123,13 @@ export function Downloads() {
           type="button"
           onClick={handleExportJson}
           disabled={records.length === 0}
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900"
+          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#111113]"
         >
           <Download className="h-6 w-6 text-indigo-600" />
-          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
             Export JSON
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-xs text-zinc-500">
             Structured data with metadata ({records.length})
           </div>
         </button>
@@ -141,13 +141,13 @@ export function Downloads() {
               "Multi-sheet Excel workbook (.xlsx) generator connects with the Downloads backend phase."
             )
           }
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900"
+          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 dark:border-zinc-800 dark:bg-[#111113]"
         >
           <FileSpreadsheet className="h-6 w-6 text-sky-600" />
-          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
             Records Excel (.xlsx)
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-xs text-zinc-500">
             Sheets: Records, Flags, Decisions, Summary
           </div>
         </button>
@@ -159,41 +159,41 @@ export function Downloads() {
               "Full KPI & Charts PDF report generator connects with the Downloads backend phase."
             )
           }
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900"
+          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 dark:border-zinc-800 dark:bg-[#111113]"
         >
           <FileText className="h-6 w-6 text-rose-600" />
-          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
             Executive Report PDF
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-xs text-zinc-500">
             KPI summary, charts, and attention items
           </div>
         </button>
       </div>
 
       {/* Per-Record Evidence Packs */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+          <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
             Per-Record Evidence Packs
           </h2>
         </div>
         {records.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-zinc-500">
             No records available to export yet.
           </div>
         ) : (
-          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {records.map((rec) => (
               <div
                 key={rec.id}
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
               >
                 <div>
-                  <div className="text-sm font-medium text-slate-900 dark:text-white">
+                  <div className="text-sm font-medium text-zinc-900 dark:text-white">
                     {rec.filename}
                   </div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-zinc-500">
                     {rec.vendor || "Unknown vendor"} •{" "}
                     {rec.total ? `${rec.currency || ""} ${rec.total}` : "—"}
                   </div>
@@ -207,7 +207,7 @@ export function Downloads() {
                         `PDF Evidence Pack for ${rec.filename} will be generated via the ReportLab export endpoint.`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>Evidence PDF</span>

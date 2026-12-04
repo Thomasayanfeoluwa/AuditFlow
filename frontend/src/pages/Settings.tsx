@@ -1,191 +1,669 @@
-import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Cpu, Plug, Shield, Users } from "lucide-react";
-import { fetchUsers } from "../api/client";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Cpu,
+  Loader2,
+  Plug,
+  Shield,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import {
+  ConnectorInfo,
+  createTeamUser,
+  fetchConnectors,
+  fetchUsers,
+  Role,
+  testConnector,
+  updateConnector,
+  updateTeamUser,
+  User,
+} from "../api/client";
 
-const CONNECTORS = [
-  {
-    name: "Slack",
-    desc: "Sends review alerts and delivery notifications",
-    mode: "Configured via Webhook",
-  },
-  {
-    name: "Google Sheets",
-    desc: "Appends approved invoice rows via Apps Script",
-    mode: "Shared token protected",
-  },
-  {
-    name: "Excel",
-    desc: "Appends rows safely to local/shared workbook",
-    mode: "Formula injection protected",
-  },
-  {
-    name: "Word Report",
-    desc: "Generates summary .docx export reports",
-    mode: "Ready on demand",
-  },
-  {
-    name: "Xero (Demo Company)",
-    desc: "Creates DRAFT bills (ACCPAY) and checks totals",
-    mode: "Auto-push OFF by default",
-  },
-];
+interface SettingsProps {
+  user: User;
+}
 
-export function Settings() {
+type SettingsTab = "team" | "plugins" | "system";
+
+const CONNECTOR_META: Record<
+  ConnectorInfo["connector_type"],
+  {
+    title: string;
+    desc: string;
+    fields: Array<{ key: string; label: string; placeholder: string; secret?: boolean }>;
+  }
+> = {
+  slack: {
+    title: "Slack Notifications",
+    desc: "Sends alerts when an invoice needs review, is saved, or fails delivery.",
+    fields: [
+      {
+        key: "webhook_url",
+        label: "Incoming Webhook URL",
+        placeholder: "https://hooks.slack.com/services/...",
+        secret: true,
+      },
+    ],
+  },
+  sheets: {
+    title: "Google Sheets",
+    desc: "Appends one clean row per approved invoice via Apps Script.",
+    fields: [
+      {
+        key: "webhook_url",
+        label: "Apps Script Web App URL",
+        placeholder: "https://script.google.com/macros/s/.../exec",
+        secret: true,
+      },
+      {
+        key: "shared_token",
+        label: "Shared Verification Token",
+        placeholder: "Secret token checked inside Apps Script",
+        secret: true,
+      },
+    ],
+  },
+  excel: {
+    title: "Excel Workbook",
+    desc: "Appends formula-safe rows keyed by record ID.",
+    fields: [
+      {
+        key: "workbook_path",
+        label: "Workbook File Path",
+        placeholder: "output/invoices.xlsx",
+      },
+    ],
+  },
+  word: {
+    title: "Word Export Reports",
+    desc: "Generates summary .docx reports with KPI tables and reviewed items.",
+    fields: [
+      {
+        key: "template_path",
+        label: "Custom Template Path (Optional)",
+        placeholder: "templates/monthly_report.docx",
+      },
+    ],
+  },
+  xero: {
+    title: "Xero Accounting (Demo Company)",
+    desc: "Creates DRAFT bills (ACCPAY) and checks totals. Auto-push is OFF by default.",
+    fields: [
+      {
+        key: "client_id",
+        label: "Xero OAuth Client ID",
+        placeholder: "Your Xero app client ID",
+      },
+      {
+        key: "client_secret",
+        label: "Xero OAuth Client Secret",
+        placeholder: "Your Xero app client secret",
+        secret: true,
+      },
+      {
+        key: "account_code",
+        label: "Default Expense Account Code",
+        placeholder: "e.g. 400",
+      },
+      {
+        key: "tax_type",
+        label: "Default Tax Type",
+        placeholder: "e.g. INPUT2",
+      },
+    ],
+  },
+};
+
+export function Settings({ user }: SettingsProps) {
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<SettingsTab>("team");
+
+  // Team creation state
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState<Role>("uploader");
+  const [teamBusy, setTeamBusy] = useState(false);
+  const [teamFeedback, setTeamFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  // Connector editing state
+  const [editingConnector, setEditingConnector] = useState<string | null>(null);
+  const [connEnabled, setConnEnabled] = useState(false);
+  const [connConfig, setConnConfig] = useState<Record<string, string>>({});
+  const [connFeedback, setConnFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [connBusy, setConnBusy] = useState(false);
+
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
     queryFn: fetchUsers,
   });
 
+  const connectorsQuery = useQuery({
+    queryKey: ["company-connectors"],
+    queryFn: fetchConnectors,
+  });
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTeamBusy(true);
+    setTeamFeedback(null);
+    try {
+      const created = await createTeamUser({
+        name: newName.trim(),
+        email: newEmail.trim(),
+        password: newPassword,
+        role: newRole,
+      });
+      setNewName("");
+      setNewEmail("");
+      setNewPassword("");
+      setNewRole("uploader");
+      await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      setTeamFeedback({
+        type: "success",
+        text: `Created ${created.role} account for ${created.email}.`,
+      });
+    } catch (err) {
+      setTeamFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not create user.",
+      });
+    } finally {
+      setTeamBusy(false);
+    }
+  };
+
+  const handleToggleUser = async (
+    targetId: string,
+    payload: { role?: Role; is_active?: boolean }
+  ) => {
+    setTeamFeedback(null);
+    try {
+      await updateTeamUser(targetId, payload);
+      await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+    } catch (err) {
+      setTeamFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not update user.",
+      });
+    }
+  };
+
+  const openConnectorEditor = (c: ConnectorInfo) => {
+    setEditingConnector(c.connector_type);
+    setConnEnabled(c.enabled);
+    const initial: Record<string, string> = {};
+    for (const [k, v] of Object.entries(c.config || {})) {
+      initial[k] = typeof v === "string" ? v : String(v ?? "");
+    }
+    setConnConfig(initial);
+    setConnFeedback(null);
+  };
+
+  const handleSaveConnector = async (ctype: string) => {
+    setConnBusy(true);
+    setConnFeedback(null);
+    try {
+      await updateConnector(ctype, { enabled: connEnabled, config: connConfig });
+      await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
+      setEditingConnector(null);
+      setConnFeedback({
+        type: "success",
+        text: `${ctype.toUpperCase()} settings saved.`,
+      });
+    } catch (err) {
+      setConnFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to save connector.",
+      });
+    } finally {
+      setConnBusy(false);
+    }
+  };
+
+  const handleTestConnector = async (ctype: string) => {
+    setConnBusy(true);
+    setConnFeedback(null);
+    try {
+      const res = await testConnector(ctype);
+      setConnFeedback({
+        type: res.ok ? "success" : "error",
+        text: res.message,
+      });
+    } catch (err) {
+      setConnFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Test failed.",
+      });
+    } finally {
+      setConnBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-          Settings &amp; Administration
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
+          Workspace Settings
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Manage users, connected accounting tools, AI model choices, and safety
-          limits.
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          Create team accounts, link your company plugins, and view system controls.
         </p>
       </div>
 
-      {/* Users & Roles */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            Users &amp; Roles
-          </h2>
-        </div>
-
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-800 dark:text-slate-400">
-              <tr>
-                <th className="py-2 font-medium">Name</th>
-                <th className="py-2 font-medium">Email</th>
-                <th className="py-2 font-medium">Role</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {(usersQuery.data || []).map((u) => (
-                <tr key={u.id}>
-                  <td className="py-2.5 font-medium text-slate-900 dark:text-white">
-                    {u.name}
-                  </td>
-                  <td className="py-2.5 text-slate-600 dark:text-slate-300">
-                    {u.email}
-                  </td>
-                  <td className="py-2.5">
-                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold uppercase text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                      {u.role}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-800">
+        {(
+          [
+            { key: "team", label: "Team & Roles", Icon: Users },
+            { key: "plugins", label: "Plugins & Connectors", Icon: Plug },
+            { key: "system", label: "AI Models & Limits", Icon: Shield },
+          ] as const
+        ).map(({ key, label, Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+              tab === key
+                ? "border-zinc-900 text-zinc-900 dark:border-white dark:text-white"
+                : "border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Connectors */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2">
-            <Plug className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Delivery Connectors
-            </h2>
-          </div>
-          <div className="mt-4 space-y-3">
-            {CONNECTORS.map((c) => (
+      {/* TAB 1: TEAM & ROLES */}
+      {tab === "team" && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Create Staff Member Form */}
+          <form
+            onSubmit={handleCreateUser}
+            className="space-y-4 rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113] lg:col-span-5"
+          >
+            <div className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+                Add Team Member
+              </h2>
+            </div>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Assign Admin, Reviewer, or Uploader roles inside your workspace.
+            </p>
+
+            {teamFeedback && (
               <div
-                key={c.name}
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-3 dark:border-slate-800"
+                className={`flex items-start gap-2 rounded-lg border p-3 text-xs font-medium ${
+                  teamFeedback.type === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                    : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                }`}
               >
-                <div>
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {c.name}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {c.desc}
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                  {c.mode}
-                </span>
+                {teamFeedback.type === "success" ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                )}
+                <span>{teamFeedback.text}</span>
               </div>
-            ))}
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                Full Name
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Daniel Mensah"
+                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                Work Email
+              </label>
+              <input
+                type="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="staff@company.com"
+                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                Password (min 8 chars)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                Assigned Role
+              </label>
+              <select
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value as Role)}
+                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+              >
+                <option value="uploader">Uploader — Upload &amp; track own files</option>
+                <option value="reviewer">Reviewer — Review all uploads &amp; approve</option>
+                <option value="admin">Admin — Full control, audit &amp; plugins</option>
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              disabled={teamBusy}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              {teamBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>Create Account</span>
+            </button>
+          </form>
+
+          {/* Team Roster Table */}
+          <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113] lg:col-span-7">
+            <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+                Workspace Members
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-400">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Member</th>
+                    <th className="px-4 py-3 font-medium">Role</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 text-right font-medium">Manage</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  {(usersQuery.data || []).map((u) => (
+                    <tr key={u.id}>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-zinc-900 dark:text-white">
+                          {u.name}
+                        </div>
+                        <div className="text-xs text-zinc-500">{u.email}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        {u.is_creator || u.id === user.id ? (
+                          <span className="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold uppercase text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                            {u.role}
+                          </span>
+                        ) : (
+                          <select
+                            aria-label={`Role for ${u.email}`}
+                            value={u.role}
+                            onChange={(e) =>
+                              handleToggleUser(u.id, { role: e.target.value as Role })
+                            }
+                            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-[#09090b] dark:text-zinc-200"
+                          >
+                            <option value="uploader">Uploader</option>
+                            <option value="reviewer">Reviewer</option>
+                            <option value="admin">Admin</option>
+                          </select>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                            u.is_active
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
+                          }`}
+                        >
+                          {u.is_active ? "Active" : "Disabled"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {!u.is_creator && u.id !== user.id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleToggleUser(u.id, { is_active: !u.is_active })
+                            }
+                            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                          >
+                            {u.is_active ? "Disable" : "Enable"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
+      )}
 
-        {/* Models & Safety Limits */}
-        <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      {/* TAB 2: SELF-SERVICE PLUGINS & CONNECTORS */}
+      {tab === "plugins" && (
+        <div className="space-y-4">
+          {connFeedback && (
+            <div
+              className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${
+                connFeedback.type === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+              }`}
+            >
+              {connFeedback.type === "success" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+              )}
+              <span>{connFeedback.text}</span>
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {(connectorsQuery.data || []).map((c) => {
+              const meta = CONNECTOR_META[c.connector_type];
+              const isEditing = editingConnector === c.connector_type;
+
+              return (
+                <div
+                  key={c.connector_type}
+                  className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
+                        {meta.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                        {meta.desc}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        c.enabled
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                      }`}
+                    >
+                      {c.enabled ? "Connected" : "Not linked"}
+                    </span>
+                  </div>
+
+                  {!isEditing ? (
+                    <div className="mt-4 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openConnectorEditor(c)}
+                        className="rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                      >
+                        {c.configured ? "Edit Plugin" : "Connect Plugin"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={connBusy}
+                        onClick={() => handleTestConnector(c.connector_type)}
+                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      >
+                        Test
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-4 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                      <label className="flex items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                        <input
+                          type="checkbox"
+                          checked={connEnabled}
+                          onChange={(e) => setConnEnabled(e.target.checked)}
+                          className="rounded border-zinc-300"
+                        />
+                        <span>Enable this plugin for approved invoices</span>
+                      </label>
+
+                      {meta.fields.map((f) => (
+                        <div key={f.key}>
+                          <label className="block text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                            {f.label}
+                          </label>
+                          <input
+                            type={f.secret ? "password" : "text"}
+                            value={connConfig[f.key] || ""}
+                            onChange={(e) =>
+                              setConnConfig((prev) => ({
+                                ...prev,
+                                [f.key]: e.target.value,
+                              }))
+                            }
+                            placeholder={f.placeholder}
+                            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+                          />
+                        </div>
+                      ))}
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={connBusy}
+                          onClick={() => handleSaveConnector(c.connector_type)}
+                          className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingConnector(null)}
+                          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: AI MODELS & LIMITS */}
+      {tab === "system" && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
             <div className="flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              <Cpu className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
                 AI Model Configuration
               </h2>
             </div>
-            <dl className="mt-4 space-y-2 text-xs">
+            <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <dt className="text-slate-500">Reader 1 (Extractor)</dt>
-                <dd className="font-mono font-semibold text-slate-900 dark:text-white">
-                  gemini-3.5-flash-lite (Vision + Structured)
+                <dt className="text-zinc-500">Reader 1 (Extractor)</dt>
+                <dd className="font-mono font-semibold text-zinc-900 dark:text-white">
+                  gemini-3.5-flash-lite (Vision)
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-500">Reader 2 (Independent Check)</dt>
-                <dd className="font-mono font-semibold text-slate-900 dark:text-white">
-                  gpt-oss-120b (Groq / Fallbacks)
+                <dt className="text-zinc-500">Reader 2 (Independent Check)</dt>
+                <dd className="font-mono font-semibold text-zinc-900 dark:text-white">
+                  openai/gpt-oss-120b (Groq + fallbacks)
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-500">Investigator Agent</dt>
-                <dd className="font-mono font-semibold text-slate-900 dark:text-white">
+                <dt className="text-zinc-500">Investigator Agent</dt>
+                <dd className="font-mono font-semibold text-zinc-900 dark:text-white">
                   Read-only tools enabled
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
             <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Safety &amp; Cost Limits
+              <Shield className="h-5 w-5 text-amber-500" />
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+                Safety &amp; Usage Limits
               </h2>
             </div>
-            <dl className="mt-4 space-y-2 text-xs">
+            <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <dt className="text-slate-500">Max Upload Size</dt>
-                <dd className="font-semibold text-slate-900 dark:text-white">
-                  25 MB per file (max 100 PDF pages)
+                <dt className="text-zinc-500">Max File Size &amp; Pages</dt>
+                <dd className="font-semibold text-zinc-900 dark:text-white">
+                  25 MB per file (up to 100 PDF pages)
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-500">Max Investigator Tool Calls</dt>
-                <dd className="font-semibold text-slate-900 dark:text-white">
+                <dt className="text-zinc-500">Workspace Tier</dt>
+                <dd className="font-semibold text-zinc-900 dark:text-white">
+                  {user.usage?.is_unrestricted
+                    ? "Creator (Unrestricted)"
+                    : `Free Tier (${user.usage?.usage_count ?? 0} / ${user.usage?.usage_limit ?? 3} upload actions)`}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-zinc-500">Max Investigator Tool Calls</dt>
+                <dd className="font-semibold text-zinc-900 dark:text-white">
                   5 calls / 30s timeout
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-500">Max Modify Rounds</dt>
-                <dd className="font-semibold text-slate-900 dark:text-white">
-                  5 rounds before Admin review
-                </dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Document Retention</dt>
-                <dd className="font-semibold text-slate-900 dark:text-white">
-                  30 days (synthetic demo data)
+                <dt className="text-zinc-500">Max Modify Rounds</dt>
+                <dd className="font-semibold text-zinc-900 dark:text-white">
+                  5 rounds before Admin escalation
                 </dd>
               </div>
             </dl>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -28,8 +28,8 @@ export function ChatThread({
 }: ChatThreadProps) {
   if (messages.length === 0) {
     return (
-      <div className="flex h-64 flex-col items-center justify-center text-center text-sm text-slate-500 dark:text-slate-400">
-        <p className="font-medium text-slate-700 dark:text-slate-300">
+      <div className="flex h-64 flex-col items-center justify-center text-center text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="font-medium text-zinc-700 dark:text-zinc-300">
           Ask a question about your invoices or system data
         </p>
         <p className="mt-1 max-w-md text-xs">
@@ -53,11 +53,11 @@ export function ChatThread({
               className={`max-w-2xl rounded-2xl px-4 py-3 text-sm ${
                 isUser
                   ? "bg-indigo-600 text-white"
-                  : "border border-slate-200 bg-white text-slate-800 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                  : "border border-zinc-200 bg-white text-zinc-800 shadow-sm dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-200"
               }`}
             >
               {msg.toolStatus && (
-                <div className="mb-1.5 text-xs italic text-slate-500 dark:text-slate-400">
+                <div className="mb-1.5 text-xs italic text-zinc-500 dark:text-zinc-400">
                   {msg.toolStatus}
                 </div>
               )}
@@ -93,15 +93,15 @@ export function ChatThread({
               )}
 
               {!isUser && (
-                <div className="mt-2 flex items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+                <div className="mt-2 flex items-center gap-2 border-t border-zinc-100 pt-2 dark:border-zinc-800">
                   <button
                     type="button"
                     aria-label="Helpful answer"
                     onClick={() => onFeedback(msg.id, "up")}
-                    className={`rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                    className={`rounded p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
                       msg.feedback === "up"
                         ? "text-emerald-600"
-                        : "text-slate-400"
+                        : "text-zinc-400"
                     }`}
                   >
                     <ThumbsUp className="h-3.5 w-3.5" />
@@ -110,10 +110,10 @@ export function ChatThread({
                     type="button"
                     aria-label="Unhelpful answer"
                     onClick={() => onFeedback(msg.id, "down")}
-                    className={`rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                    className={`rounded p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
                       msg.feedback === "down"
                         ? "text-rose-600"
-                        : "text-slate-400"
+                        : "text-zinc-400"
                     }`}
                   >
                     <ThumbsDown className="h-3.5 w-3.5" />

@@ -113,25 +113,25 @@ const STATUS_MAP: Record<string, StatusConfig> = {
   pending: {
     label: "Waiting",
     classes:
-      "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+      "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700",
     Icon: Clock,
   },
   waiting: {
     label: "Waiting",
     classes:
-      "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+      "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700",
     Icon: Clock,
   },
   skipped: {
     label: "Skipped",
     classes:
-      "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
+      "bg-zinc-100 text-zinc-600 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700",
     Icon: SkipForward,
   },
   rejected: {
     label: "Rejected",
     classes:
-      "bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+      "bg-zinc-200 text-zinc-800 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700",
     Icon: Ban,
   },
 };
@@ -141,7 +141,7 @@ export function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_MAP[key] || {
     label: status.replace(/_/g, " "),
     classes:
-      "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+      "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700",
     Icon: Clock,
   };
   const { Icon } = cfg;

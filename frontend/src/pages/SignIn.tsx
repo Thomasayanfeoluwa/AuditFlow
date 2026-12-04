@@ -1,68 +1,80 @@
-import { useState } from "react";
-import { AlertCircle, FileSearch, Loader2, LogIn } from "lucide-react";
-import { signIn, User } from "../api/client";
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Building2,
+  FileSearch,
+  Loader2,
+  LogIn,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+} from "lucide-react";
+import { signIn, signUp, startSandbox, User } from "../api/client";
 
 interface SignInProps {
   onSignedIn: (user: User) => void;
 }
 
-const DEMO_ACCOUNTS = [
-  {
-    name: "Amara Okafor",
-    role: "Admin",
-    email: "amara@auditflow.demo",
-    pass: "admin123",
-    desc: "Full access, duplicate override, audit log & settings",
-  },
-  {
-    name: "Daniel Mensah",
-    role: "Reviewer",
-    email: "daniel@auditflow.demo",
-    pass: "reviewer123",
-    desc: "Review flagged invoices, modify, approve or reject",
-  },
-  {
-    name: "Grace Bello",
-    role: "Uploader",
-    email: "grace@auditflow.demo",
-    pass: "uploader123",
-    desc: "Upload single or batch files and track own uploads",
-  },
-];
+type AuthTab = "signin" | "signup";
 
 export function SignIn({ onSignedIn }: SignInProps) {
+  const [tab, setTab] = useState<AuthTab>("signin");
+  const [companyName, setCompanyName] = useState("");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dark, setDark] = useState<boolean>(() => {
+    const saved = localStorage.getItem("auditflow_theme");
+    return saved ? saved === "dark" : true;
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (dark) {
+      root.classList.add("dark");
+      localStorage.setItem("auditflow_theme", "dark");
+    } else {
+      root.classList.remove("dark");
+      localStorage.setItem("auditflow_theme", "light");
+    }
+  }, [dark]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const res = await signIn(email.trim(), password);
-      onSignedIn(res.user);
+      const user =
+        tab === "signin"
+          ? await signIn(email.trim(), password)
+          : await signUp({
+              company_name: companyName.trim(),
+              name: name.trim(),
+              email: email.trim(),
+              password,
+            });
+      onSignedIn(user);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Sign in failed. Please try again."
+        err instanceof Error ? err.message : "Authentication failed. Please try again."
       );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDemoFill = async (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
+  const handleSandbox = async () => {
     setError(null);
     setLoading(true);
     try {
-      const res = await signIn(demoEmail, demoPass);
-      onSignedIn(res.user);
+      const user = await startSandbox();
+      onSignedIn(user);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not reach server."
+        err instanceof Error ? err.message : "Could not launch sandbox workspace."
       );
     } finally {
       setLoading(false);
@@ -70,112 +82,211 @@ export function SignIn({ onSignedIn }: SignInProps) {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 dark:bg-slate-950">
+    <div className="relative flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-12 dark:bg-[#09090b]">
+      {/* Theme Toggle */}
+      <button
+        type="button"
+        onClick={() => setDark((d) => !d)}
+        aria-label="Toggle theme"
+        className="absolute right-6 top-6 inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-900"
+      >
+        {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+        <span>{dark ? "Executive Light" : "Obsidian Black"}</span>
+      </button>
+
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-950">
             <FileSearch className="h-6 w-6" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Sign in to AuditFlow
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
+            AuditFlow
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Automated document reading with double-checked safety rules
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            Intelligent invoice verification &amp; dual-reader controls
           </p>
-          <span className="mt-3 inline-block rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-            Showcase environment — Demo data only
-          </span>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-        >
-          {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="signin-email"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
+        {/* Auth Card */}
+        <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+          {/* Mode Tabs */}
+          <div className="grid grid-cols-2 border-b border-zinc-200 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => {
+                setTab("signin");
+                setError(null);
+              }}
+              className={`py-3 text-sm font-semibold transition-colors ${
+                tab === "signin"
+                  ? "border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white"
+                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }`}
             >
-              Email
-            </label>
-            <input
-              id="signin-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@auditflow.demo"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-            />
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("signup");
+                setError(null);
+              }}
+              className={`py-3 text-sm font-semibold transition-colors ${
+                tab === "signup"
+                  ? "border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white"
+                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }`}
+            >
+              Create workspace
+            </button>
           </div>
 
-          <div>
-            <label
-              htmlFor="signin-password"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
-            >
-              Password
-            </label>
-            <input
-              id="signin-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
-          >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <LogIn className="h-4 w-4" />
+          <form onSubmit={handleSubmit} className="space-y-4 p-6">
+            {error && (
+              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
             )}
-            <span>{loading ? "Signing in..." : "Sign in"}</span>
-          </button>
-        </form>
 
-        {/* Quick-sign-in cards for local showcase roles */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Quick Demo Sign-In
-          </div>
-          <div className="space-y-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                disabled={loading}
-                onClick={() => handleDemoFill(acc.email, acc.pass)}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-800 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/30"
-              >
+            {tab === "signup" && (
+              <>
                 <div>
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {acc.name}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {acc.desc}
+                  <label
+                    htmlFor="signup-company"
+                    className="block text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
+                  >
+                    Company / Workspace Name
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -tranzinc-y-1/2 text-zinc-400" />
+                    <input
+                      id="signup-company"
+                      type="text"
+                      required
+                      minLength={2}
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Acme Logistics Ltd"
+                      className="w-full rounded-lg border border-zinc-300 bg-white py-2 pl-9 pr-3 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white dark:focus:border-zinc-400"
+                    />
                   </div>
                 </div>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  {acc.role}
-                </span>
-              </button>
-            ))}
+
+                <div>
+                  <label
+                    htmlFor="signup-name"
+                    className="block text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
+                  >
+                    Your Full Name (Workspace Admin)
+                  </label>
+                  <input
+                    id="signup-name"
+                    type="text"
+                    required
+                    minLength={2}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Alex Taylor"
+                    className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white dark:focus:border-zinc-400"
+                  />
+                </div>
+              </>
+            )}
+
+            <div>
+              <label
+                htmlFor="auth-email"
+                className="block text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
+              >
+                Work Email
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@company.com"
+                className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white dark:focus:border-zinc-400"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="auth-password"
+                className="block text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
+              >
+                Password
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minLength={tab === "signup" ? 8 : 1}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={
+                  tab === "signup" ? "Minimum 8 characters" : "••••••••"
+                }
+                className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white dark:focus:border-zinc-400"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <LogIn className="h-4 w-4" />
+              )}
+              <span>
+                {loading
+                  ? "Authenticating..."
+                  : tab === "signin"
+                    ? "Sign in"
+                    : "Create Admin Workspace (3 Free Uses)"}
+              </span>
+            </button>
+
+            {tab === "signup" && (
+              <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+                Includes an isolated workspace with up to 3 free upload actions.
+                You can create Reviewer &amp; Uploader staff accounts inside Settings.
+              </p>
+            )}
+          </form>
+        </div>
+
+        {/* Isolated Sandbox Trial */}
+        <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-white">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Evaluating AuditFlow?</span>
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Start an isolated 3-use sandbox workspace with synthetic data only.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleSandbox}
+              className="shrink-0 rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              Launch Sandbox
+            </button>
           </div>
+        </div>
+
+        <div className="flex items-center justify-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-500">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>Isolated workspaces • Synthetic demo data only</span>
         </div>
       </div>
     </div>
