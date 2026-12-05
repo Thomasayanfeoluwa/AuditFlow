@@ -55,5 +55,15 @@ class Settings(BaseSettings):
     creator_name: str = "AuditFlow Creator"
     free_tier_max_uses: int = 3
 
+    # Embeddings & Search
+    embedding_provider: str = "gemini"  # gemini | nvidia | local
+    embedding_model: str = "gemini-embedding-2"
+    nvidia_embedding_model: str = "nvidia/nemotron-3.5-embed-1b"
+    local_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dimensions: int = 1536
+    hybrid_search: bool = True
+    reranker_model: str = ""
+    retrieval_min_score: float = 0.35
+
 
 settings = Settings()

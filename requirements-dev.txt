@@ -2,3 +2,5 @@ pytest==8.3.4
 httpx==0.28.1
 ruff==0.8.4
 pytest-mock==3.14.0
+ipykernel==7.1.0
+jupyter==1.1.1
