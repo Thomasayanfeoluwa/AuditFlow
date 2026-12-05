@@ -50,12 +50,17 @@ def test_questions_json_schema_counts_and_ground_truth():
                 for p in parsed.metadata["pages"]
             }
 
-        page_text = parsed_cache[q.expected_file].get(q.expected_page, "")
-        assert q.expected_substring.lower() in page_text.lower(), (
+        page_text = " ".join(
+            parsed_cache[q.expected_file]
+            .get(q.expected_page, "")
+            .lower()
+            .split()
+        )
+        expected_sub = " ".join(q.expected_substring.lower().split())
+        assert expected_sub in page_text, (
             f"{q.id}: substring {q.expected_substring!r} not found on "
             f"{q.expected_file} p.{q.expected_page}"
         )
-
 
 def test_evaluate_candidate_metrics_and_threshold_calibration():
     import uuid

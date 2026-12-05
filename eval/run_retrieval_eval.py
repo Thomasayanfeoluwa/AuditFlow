@@ -167,6 +167,10 @@ def _keyword_rank_corpus(
     ]
 
 
+def _normalize_ws(text: str) -> str:
+    return " ".join((text or "").lower().split())
+
+
 def _is_chunk_hit(chunk: RetrievedChunk, case: QuestionCase) -> bool:
     if case.expected_file is None:
         return False
@@ -174,12 +178,11 @@ def _is_chunk_hit(chunk: RetrievedChunk, case: QuestionCase) -> bool:
         return False
     if case.expected_page is not None and chunk.page_number != case.expected_page:
         return False
-    if case.expected_page is not None and chunk.page_number != case.expected_page:
-        return False
 
     return not (
         case.expected_substring
-        and case.expected_substring.lower() not in chunk.chunk_text.lower()
+        and _normalize_ws(case.expected_substring)
+        not in _normalize_ws(chunk.chunk_text)
     )
 
 
