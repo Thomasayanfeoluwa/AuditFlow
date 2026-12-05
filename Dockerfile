@@ -11,7 +11,7 @@ FROM base AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
-RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
+RUN pip wheel --no-cache-dir --default-timeout=180 --retries 5 --wheel-dir /wheels -r requirements.txt
 
 FROM base AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
