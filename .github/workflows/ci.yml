@@ -27,6 +27,10 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/audit_flow
+      # Non-production values required by auth tests and settings validation.
+      CREATOR_EMAIL: ci-creator@example.test
+      CREATOR_PASSWORD: ci-only-test-password
+      AUTH_SECRET: auditflow-ci-only-secret-not-for-production-2026
 
     steps:
       - uses: actions/checkout@v4

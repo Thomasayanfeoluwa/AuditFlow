@@ -23,5 +23,4 @@ langgraph==1.2.24
 langgraph-checkpoint-postgres==3.2.1
 psycopg[binary]==3.2.3
 python-multipart==0.0.34
-fastembed==0.9.1
 matplotlib==3.10.8

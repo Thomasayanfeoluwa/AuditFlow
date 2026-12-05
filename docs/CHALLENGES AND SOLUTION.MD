@@ -8,3 +8,10 @@ Solution: Re-architected POST /records/{id}/decision into three atomic phases: (
 3. Proving Real Durability Across Process Restarts
 Challenge: In-memory checkpointing (MemorySaver) passed unit tests but could not prove a paused invoice or mid-investigation human question (ask_reviewer) would survive an actual container restart. Also, the review packet needed record_version for optimistic concurrency control and a dedicated resume route for investigator questions.
 Solution: Migrated all pause/resume integration tests to PostgreSQL-backed PostgresSaver checkpoints, exposed record_version inside the interrupt() payload, added POST /records/{id}/investigator-answer, and added a forced tool exception test (RuntimeError) verifying safe fallback to human review with original flags intact.
+
+
+
+
+
+
+

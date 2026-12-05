@@ -763,6 +763,30 @@ Any vendor name starting with `=`, `+`, `-`, or `@` can run as a formula when op
 
 ---
 
+## Later-stage work
+
+These are not prerequisites for the current phase. Phase 17 starts only after the Phase 16 Pilot; app packaging is post-v1.0.
+
+### Before the Phase 16 Pilot (deferred Phase 9 follow-up)
+
+Run the retrieval scale stress test before the pilot: expand the synthetic distractor set to 100–150+ pages and recheck `RETRIEVAL_MIN_SCORE=0.73` and whether hybrid search helps. This is not a Phase 9B prerequisite.
+
+### Phase 17 optional extensions (only after the Phase 16 Pilot)
+
+- Email intake via Amazon SES.
+- Read-only MCP Server or Enterprise ERP Client integration.
+- Isolation Forest anomaly detection and purchase-order/line-item matching.
+- Multi-language support and an Amazon SQS upload queue.
+
+### Installable desktop and mobile apps (after v1.0)
+
+- **PWA — $0:** Installable from the browser on Windows, Mac, Android, and iPhone.
+- **Tauri — $0:** Native desktop installers for Windows and Mac.
+- **Capacitor Android — $0 for an APK / $25 Google Play Store fee.**
+- **Capacitor iOS — $99/year Apple Developer Program.**
+
+---
+
 ## Common mistakes to avoid
 
 | Mistake | Why it hurts | What to do instead |
@@ -848,3 +872,13 @@ Let's start. Tell me which phase you are on, or say "start from the beginning" a
 > - **Confirm-before-action in chat** → an AI that acts without asking is dangerous.
 > - **pgvector inside PostgreSQL** → one database instead of two; simpler to run on AWS.
 > - **Modal** → keeps the demo alive if AWS credits run out, completely independent.
+
+
+
+
+
+
+
+
+
+
