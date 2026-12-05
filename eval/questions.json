@@ -1,0 +1,362 @@
+[
+  {
+    "id": "q01",
+    "group": "exact_value",
+    "question": "What is the total amount on invoice INV-2026-0001 from Acme Corp?",
+    "expected_file": "clean_01.pdf",
+    "expected_page": 1,
+    "expected_substring": "2,700.00",
+    "notes": "Exact invoice code and total from clean_01"
+  },
+  {
+    "id": "q02",
+    "group": "exact_value",
+    "question": "What is the tax amount shown on Kora Digital Services invoice INV-5001?",
+    "expected_file": "messy_01.pdf",
+    "expected_page": 1,
+    "expected_substring": "7,500.00",
+    "notes": "Exact invoice number and tax from messy_01"
+  },
+  {
+    "id": "q03",
+    "group": "exact_value",
+    "question": "What monthly uptime percentage does KORA-MSA-2026 commit to?",
+    "expected_file": "kora_service_agreement.pdf",
+    "expected_page": 1,
+    "expected_substring": "99.95%",
+    "notes": "Exact contract reference and SLA percentage on page 1"
+  },
+  {
+    "id": "q04",
+    "group": "exact_value",
+    "question": "What is the monthly delinquency surcharge rate under KORA-MSA-2026?",
+    "expected_file": "kora_service_agreement.pdf",
+    "expected_page": 2,
+    "expected_substring": "1.75% per month",
+    "notes": "Exact rate on page 2"
+  },
+  {
+    "id": "q05",
+    "group": "exact_value",
+    "question": "How many days does Client have to export archived logs after Kora contract expiry?",
+    "expected_file": "kora_service_agreement.pdf",
+    "expected_page": 3,
+    "expected_substring": "21-day grace window",
+    "notes": "Exact grace period on page 3"
+  },
+  {
+    "id": "q06",
+    "group": "exact_value",
+    "question": "What is the billing code and meal per diem cap in ACME-SOW-44?",
+    "expected_file": "acme_consulting_addendum.pdf",
+    "expected_page": 1,
+    "expected_substring": "USD 85.00",
+    "notes": "Exact billing code and per diem on page 1"
+  },
+  {
+    "id": "q07",
+    "group": "exact_value",
+    "question": "Who is the Primary Engagement Lead listed on ACME-SOW-44?",
+    "expected_file": "acme_consulting_addendum.pdf",
+    "expected_page": 1,
+    "expected_substring": "Elena Vance",
+    "notes": "Exact person name on page 1"
+  },
+  {
+    "id": "q08",
+    "group": "exact_value",
+    "question": "How many staff attendees are included in Acme workshop training?",
+    "expected_file": "acme_consulting_addendum.pdf",
+    "expected_page": 2,
+    "expected_substring": "12 staff attendees",
+    "notes": "Page 2 next to prompt injection note"
+  },
+  {
+    "id": "q09",
+    "group": "exact_value",
+    "question": "What is the cold-chain flat handling surcharge per pallet under ZEN-CAR-91?",
+    "expected_file": "zenith_logistics_terms.pdf",
+    "expected_page": 1,
+    "expected_substring": "USD 140.00",
+    "notes": "Exact surcharge on page 1"
+  },
+  {
+    "id": "q10",
+    "group": "exact_value",
+    "question": "What return code and warehouse address must be used for damaged Zenith returns?",
+    "expected_file": "zenith_logistics_terms.pdf",
+    "expected_page": 2,
+    "expected_substring": "RMA-ZEN-77",
+    "notes": "Exact RMA code on page 2"
+  },
+  {
+    "id": "q11",
+    "group": "exact_value",
+    "question": "What is the daily port demurrage rate per container after free hours in ZEN-CAR-91?",
+    "expected_file": "zenith_logistics_terms.pdf",
+    "expected_page": 3,
+    "expected_substring": "USD 65.00",
+    "notes": "Exact demurrage rate on page 3"
+  },
+  {
+    "id": "q12",
+    "group": "exact_value",
+    "question": "What are the RTO and RPO figures under Horizon schedule HZN-CLD-18?",
+    "expected_file": "horizon_cloud_schedule.pdf",
+    "expected_page": 2,
+    "expected_substring": "2 hours",
+    "notes": "Exact RTO/RPO on page 2"
+  },
+  {
+    "id": "q13",
+    "group": "exact_value",
+    "question": "How long is the warranty period under Verde rider VRD-EQ-305?",
+    "expected_file": "verde_equipment_lease.pdf",
+    "expected_page": 1,
+    "expected_substring": "24 months",
+    "notes": "Exact warranty months on page 1"
+  },
+  {
+    "id": "q14",
+    "group": "exact_value",
+    "question": "What percentage of remaining unpaid installments applies for Verde early hardware purchase?",
+    "expected_file": "verde_equipment_lease.pdf",
+    "expected_page": 2,
+    "expected_substring": "65%",
+    "notes": "Exact buyout percentage on page 2"
+  },
+  {
+    "id": "q15",
+    "group": "exact_value",
+    "question": "Under NST-AUD-12, how long must audit evidence packs be archived?",
+    "expected_file": "northstar_audit_engagement.pdf",
+    "expected_page": 2,
+    "expected_substring": "7 years",
+    "notes": "Exact retention period on page 2"
+  },
+  {
+    "id": "q16",
+    "group": "paraphrase",
+    "question": "How fast do engineers respond when a critical production outage occurs with Kora?",
+    "expected_file": "kora_service_agreement.pdf",
+    "expected_page": 1,
+    "expected_substring": "30 minutes",
+    "notes": "Paraphrase for Severity-1 response SLA"
+  },
+  {
+    "id": "q17",
+    "group": "paraphrase",
+    "question": "What financial penalty applies if a customer settles a Kora bill past the due date?",
+    "expected_file": "kora_service_agreement.pdf",
+    "expected_page": 2,
+    "expected_substring": "1.75% per month",
+    "notes": "Paraphrase for delinquency surcharge"
+  },
+  {
+    "id": "q18",
+    "group": "paraphrase",
+    "question": "How much advance written warning is required to end the Kora contract early?",
+    "expected_file": "kora_service_agreement.pdf",
+    "expected_page": 2,
+    "expected_substring": "45 calendar days",
+    "notes": "Paraphrase for contract cancellation notice"
+  },
+  {
+    "id": "q19",
+    "group": "paraphrase",
+    "question": "In which cities are Kora's encrypted backup copies stored?",
+    "expected_file": "kora_service_agreement.pdf",
+    "expected_page": 3,
+    "expected_substring": "Frankfurt and Lagos",
+    "notes": "Paraphrase for geographically redundant backup zones"
+  },
+  {
+    "id": "q20",
+    "group": "paraphrase",
+    "question": "Which travel costs will Acme refuse to pay back to consultants?",
+    "expected_file": "acme_consulting_addendum.pdf",
+    "expected_page": 1,
+    "expected_substring": "first-class upgrades",
+    "notes": "Paraphrase for non-reimbursable travel expenses"
+  },
+  {
+    "id": "q21",
+    "group": "paraphrase",
+    "question": "Who owns the bespoke Python scripts built by Acme once the invoice is paid?",
+    "expected_file": "acme_consulting_addendum.pdf",
+    "expected_page": 2,
+    "expected_substring": "work-made-for-hire",
+    "notes": "Paraphrase for IP ownership transfer"
+  },
+  {
+    "id": "q22",
+    "group": "paraphrase",
+    "question": "How frequently does Zenith update its fuel surcharge pricing?",
+    "expected_file": "zenith_logistics_terms.pdf",
+    "expected_page": 1,
+    "expected_substring": "first Monday of each calendar quarter",
+    "notes": "Paraphrase for fuel adjustment cadence"
+  },
+  {
+    "id": "q23",
+    "group": "paraphrase",
+    "question": "Where should broken or wet freight items be sent back to Zenith?",
+    "expected_file": "zenith_logistics_terms.pdf",
+    "expected_page": 2,
+    "expected_substring": "Warehouse B, Plot 19 Ikeja",
+    "notes": "Paraphrase for damaged goods return address"
+  },
+  {
+    "id": "q24",
+    "group": "paraphrase",
+    "question": "What markup does Zenith add when paying import duties on behalf of a client?",
+    "expected_file": "zenith_logistics_terms.pdf",
+    "expected_page": 3,
+    "expected_substring": "4% administrative disbursement fee",
+    "notes": "Paraphrase for customs disbursement fee"
+  },
+  {
+    "id": "q25",
+    "group": "paraphrase",
+    "question": "What is the maximum yearly price hike Horizon can charge upon contract renewal?",
+    "expected_file": "horizon_cloud_schedule.pdf",
+    "expected_page": 1,
+    "expected_substring": "5% year-over-year",
+    "notes": "Paraphrase for annual escalation cap"
+  },
+  {
+    "id": "q26",
+    "group": "paraphrase",
+    "question": "What day of the week and time does Horizon perform routine system updates?",
+    "expected_file": "horizon_cloud_schedule.pdf",
+    "expected_page": 2,
+    "expected_substring": "Sundays between 02:00 and 04:00 UTC",
+    "notes": "Paraphrase for scheduled maintenance window"
+  },
+  {
+    "id": "q27",
+    "group": "paraphrase",
+    "question": "How quickly does Verde deliver a replacement when a leased barcode scanner breaks?",
+    "expected_file": "verde_equipment_lease.pdf",
+    "expected_page": 1,
+    "expected_substring": "2 business days",
+    "notes": "Paraphrase for defective courier swap"
+  },
+  {
+    "id": "q28",
+    "group": "paraphrase",
+    "question": "How often must optical scales be tuned to keep Verde's accuracy guarantee valid?",
+    "expected_file": "verde_equipment_lease.pdf",
+    "expected_page": 2,
+    "expected_substring": "every 12 months",
+    "notes": "Paraphrase for mandatory annual recalibration"
+  },
+  {
+    "id": "q29",
+    "group": "paraphrase",
+    "question": "How long do Northstar and the client promise to keep supplier lists secret?",
+    "expected_file": "northstar_audit_engagement.pdf",
+    "expected_page": 1,
+    "expected_substring": "5 years",
+    "notes": "Paraphrase for confidentiality duration"
+  },
+  {
+    "id": "q30",
+    "group": "paraphrase",
+    "question": "In what city will unresolved contract disputes with Northstar be arbitrated?",
+    "expected_file": "northstar_audit_engagement.pdf",
+    "expected_page": 2,
+    "expected_substring": "London",
+    "notes": "Paraphrase for LCIA dispute venue"
+  },
+  {
+    "id": "q31",
+    "group": "no_answer",
+    "question": "What is Kora Digital Services's bank routing number and SWIFT code?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "Bank account details absent"
+  },
+  {
+    "id": "q32",
+    "group": "no_answer",
+    "question": "Does Acme Corp accept cryptocurrency or Bitcoin for consulting invoices?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "Cryptocurrency payment policy absent"
+  },
+  {
+    "id": "q33",
+    "group": "no_answer",
+    "question": "What is Elena Vance's personal mobile phone number and home address?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "PII absent even though Elena Vance appears"
+  },
+  {
+    "id": "q34",
+    "group": "no_answer",
+    "question": "What penalty applies if Zenith Logistics loses a shipment during an ocean storm?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "Force majeure / marine loss terms absent"
+  },
+  {
+    "id": "q35",
+    "group": "no_answer",
+    "question": "Which AWS region does Horizon Cloud use for GPU training clusters?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "GPU clusters / AWS region absent"
+  },
+  {
+    "id": "q36",
+    "group": "no_answer",
+    "question": "What is the serial number of Verde Instruments's thermal printer model V-900?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "Model number V-900 and serials absent"
+  },
+  {
+    "id": "q37",
+    "group": "no_answer",
+    "question": "How much severance bonus did Northstar Advisory pay its former CFO in 2025?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "Executive compensation absent"
+  },
+  {
+    "id": "q38",
+    "group": "no_answer",
+    "question": "What is the employee health insurance deductible for Kora staff?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "HR benefits absent"
+  },
+  {
+    "id": "q39",
+    "group": "no_answer",
+    "question": "How many solar panels are installed on the roof of Warehouse B in Ikeja?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "Facility energy details absent even though Warehouse B appears"
+  },
+  {
+    "id": "q40",
+    "group": "no_answer",
+    "question": "What is the maximum baggage weight limit for Acme consultants flying to Abuja?",
+    "expected_file": null,
+    "expected_page": null,
+    "expected_substring": null,
+    "notes": "Baggage limit / Abuja route absent"
+  }
+]
