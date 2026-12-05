@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import uuid
+from datetime import date
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
@@ -52,6 +53,7 @@ from app.hitl.locking import (
     find_existing_decision,
 )
 from app.intake.router import router as ingest_router
+from app.retrieval.qa import answer_question
 from app.storage import get_storage
 
 logger = logging.getLogger("app.main")
@@ -99,6 +101,13 @@ class CreateUserRequest(BaseModel):
     password: str
     role: Role
 
+class AskRequest(BaseModel):
+    question: str
+    record_id: str | None = None
+    vendor: str | None = None
+    date_from: str | None = None
+    date_to: str | None = None
+    top_k: int = 5
 
 class UpdateUserRequest(BaseModel):
     role: Role | None = None
@@ -1122,3 +1131,78 @@ def submit_investigator_answer(
         ) from exc
 
     return {"status": "accepted", "record_id": record_id}
+
+@app.post("/ask")
+def ask_documents(
+    body: AskRequest,
+    user: Annotated[User, Depends(require_role(Role.reviewer))],
+) -> dict[str, Any]:
+    if not body.question or not body.question.strip():
+        raise HTTPException(status_code=400, detail="question cannot be empty")
+
+    record_uuid: uuid.UUID | None = None
+    if body.record_id:
+        try:
+            record_uuid = uuid.UUID(body.record_id)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+    parsed_from: date | None = None
+    parsed_to: date | None = None
+    try:
+        if body.date_from:
+            parsed_from = date.fromisoformat(body.date_from)
+        if body.date_to:
+            parsed_to = date.fromisoformat(body.date_to)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400, detail="dates must use YYYY-MM-DD format"
+        ) from exc
+
+    company_uuid = uuid.UUID(user.company_id) if user.company_id else None
+    if company_uuid is None and not getattr(user, "is_creator", False):
+        raise HTTPException(
+            status_code=403, detail="Company workspace required"
+        )
+
+    safe_top_k = max(1, min(int(body.top_k or 5), 20))
+
+    with SessionLocal() as db:
+        if record_uuid is not None and company_uuid is not None:
+            rec = db.get(Record, record_uuid)
+            if rec is None:
+                raise HTTPException(status_code=404, detail="record not found")
+            if rec.company_id != company_uuid:
+                raise HTTPException(status_code=403, detail="Access denied")
+
+        result = answer_question(
+            db,
+            body.question.strip(),
+            company_id=company_uuid,
+            allow_all_companies=(company_uuid is None),
+            record_id=record_uuid,
+            vendor=body.vendor,
+            date_from=parsed_from,
+            date_to=parsed_to,
+            top_k=safe_top_k,
+        )
+
+    return {
+        "answer": result.answer,
+        "mode": result.mode,
+        "refused": result.refused,
+        "citations": [
+            {
+                "record_id": str(c.record_id),
+                "document_id": str(c.document_id),
+                "filename": c.filename,
+                "page_number": c.page_number,
+                "snippet": c.snippet,
+                "score": round(c.score, 4),
+            }
+            for c in result.citations
+        ],
+        "used_hybrid": result.used_hybrid,
+        "used_reranker": result.used_reranker,
+        "used_keyword_fallback": result.used_keyword_fallback,
+    }

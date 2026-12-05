@@ -24,8 +24,8 @@ Each tool takes the arguments shown and returns a small JSON result.
    the answer from the tools above.
 
 5. search_document(query: string)
-   Vector search into the document text. Currently not wired — returns a
-   not_available status. Use only if you must; expect no result.
+   Searches the indexed pages of this document (vector + keyword).
+   Use when looking for specific clauses, dates, or terms inside the document.
 
 6. check_xero_for_bill(invoice_number: string)
    Reads Xero for an existing bill. Currently not connected — returns a

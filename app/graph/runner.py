@@ -9,6 +9,7 @@ from app.db.models import Document, Record
 from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
 from app.parsers.router import parse
+from app.retrieval.store import index_parsed_document
 from app.storage import get_storage
 
 logger = logging.getLogger("app.graph.runner")
@@ -44,6 +45,17 @@ def run_pipeline(record_id: str) -> None:
         storage = get_storage()
         local_path = storage.path_for(doc.storage_path)
         parsed = parse(local_path, doc.file_type)
+
+        try:
+            index_parsed_document(
+                db,
+                record_id=record.id,
+                document_id=doc.id,
+                parsed=parsed,
+            )
+        except Exception as exc:
+            logger.warning("chunk indexing skipped for %s: %s", record_id, exc)
+            db.rollback()
 
         img_bytes: bytes | None = None
         text = parsed.text

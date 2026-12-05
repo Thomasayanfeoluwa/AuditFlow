@@ -134,11 +134,50 @@ def ask_reviewer(
 def search_document(
     db: Session, record_id: uuid.UUID, query: str
 ) -> dict[str, Any]:
+    from sqlalchemy import func
+
+    from app.db.models import Chunk
+    from app.retrieval.hybrid import search_hybrid
+
+    chunk_count = (
+        db.scalar(
+            select(func.count(Chunk.id)).where(Chunk.record_id == record_id)
+        )
+        or 0
+    )
+    if chunk_count == 0:
+        return {
+            "status": "not_available",
+            "reason": "no_chunks_indexed",
+            "note": "No embedded chunks found for this document yet.",
+            "query": query,
+        }
+
+    rec = db.get(Record, record_id)
+    if rec is None:
+        return {"status": "error", "error": "record not found"}
+
+    res = search_hybrid(
+        db,
+        query,
+        company_id=rec.company_id,
+        allow_all_companies=(rec.company_id is None),
+        record_id=record_id,
+        top_k=5,
+    )
     return {
-        "status": "not_available",
-        "reason": "no_embeddings_yet",
-        "note": "Document vector search will be wired when the embeddings step lands.",
+        "status": "ok",
         "query": query,
+        "match_count": len(res.chunks),
+        "used_keyword_fallback": res.used_keyword_fallback,
+        "matches": [
+            {
+                "page_number": c.page_number,
+                "score": round(c.score, 4),
+                "text": c.chunk_text[:400],
+            }
+            for c in res.chunks
+        ],
     }
 
 
