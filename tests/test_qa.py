@@ -202,7 +202,7 @@ def test_retrieval_qa_refuses_when_llm_returns_not_found(monkeypatch):
         page_number=1,
         position=0,
         chunk_text="Consulting hours billed at standard rate.",
-        score=0.70,
+        score=0.85,
         embedding_model="gemini-embedding-2",
     )
     monkeypatch.setattr(

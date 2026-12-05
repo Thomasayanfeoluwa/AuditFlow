@@ -1030,7 +1030,7 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 5. Build the **pipeline view** (section 9B) from `run_events`, in per-document and overview modes.
 6. **Done when:** a non-technical person completes upload, review, **modify** and approval using only the reviewer guide, the pipeline view animates through every step of a document, and the audit trail shows their actions.
 
-### [ ] Phase 9. Questions and answers
+### [x] Phase 9. Questions and answers
 *In plain words: ask "What is the total on INV-1000?" and get an answer with its source.*
 1. Split text into chunks, embed them, store them in pgvector (one table for all documents, with record id and page in each row).
 2. Answer only from retrieved chunks, cite `[document p.N]`, refuse when nothing relevant is found.
@@ -1440,14 +1440,16 @@ Report the development set (20) and the locked set (10) as separate rows.
 
 **Embedding comparison (section 8C)**
 
+*Measured on 40 synthetic questions (`15 exact_value`, `15 paraphrase`, `10 no_answer`) across 44 page-chunks (`eval/results/retrieval_eval_latest.json`). Note: NVIDIA NIM's earlier `llama-nemotron-embed-1b-v2` / reranker v2 endpoints were retired in 2026, so live `nvidia/nemotron-3.5-embed-1b` and `nvidia/nemotron-3.5-rerank-1b` were benchmarked.*
+
 | Model | hit@1 | hit@3 | MRR | Refusal accuracy | Latency | Cost per 1,000 chunks | Licence |
 |---|---|---|---|---|---|---|---|
-| all-MiniLM-L6-v2 (baseline) | | | | | | | |
-| Gemini gemini-embedding-2 (1536) | | | | | | | |
-| Gemini gemini-embedding-001 (1536) | | | | | | | |
-| NVIDIA llama-nemotron-embed-1b-v2 (1024) | | | | | | | |
-| Best model + hybrid search | | | | | | | |
-| Best model + hybrid search + reranker | | | | | | | |
+| all-MiniLM-L6-v2 (baseline, 384) | 0.933 | 0.967 | 0.958 | 0.800 (thresh 0.53, 10.0% false ref) | 11.7 ms | $0.00000 | Apache-2.0 |
+| **Gemini gemini-embedding-2 (1536) — WINNER** | **1.000** | **1.000** | **1.000** | **0.900 (thresh 0.73, 3.3% false ref)** | **787.1 ms** | **$0.01102** | Proprietary API |
+| Gemini gemini-embedding-001 (1536) | 1.000 | 1.000 | 1.000 | 1.000 (thresh 0.70, 16.7% false ref) | 785.7 ms | $0.01102 | Proprietary API |
+| NVIDIA nemotron-3.5-embed-1b (1024) | 1.000 | 1.000 | 1.000 | 0.900 (thresh 0.43, 26.7% false ref) | 696.3 ms | $0.00000 | NVIDIA NIM |
+| Best model + hybrid search | 1.000 | 1.000 | 1.000 | 0.900 (thresh 0.73, 3.3% false ref) | 787.1 ms | $0.01102 | Proprietary API |
+| Best model + hybrid + nemotron-3.5-rerank-1b | 1.000 | 1.000 | 1.000 | 0.900 (thresh 0.73, 3.3% false ref) | 1450.5 ms | $0.01102 | Proprietary + NVIDIA |
 
 ## 21. When something goes wrong (first answers; expand in `docs/runbook.md`)
 

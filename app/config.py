@@ -61,9 +61,9 @@ class Settings(BaseSettings):
     nvidia_embedding_model: str = "nvidia/nemotron-3.5-embed-1b"
     local_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_dimensions: int = 1536
-    hybrid_search: bool = True
-    reranker_model: str = ""
-    retrieval_min_score: float = 0.35
+    hybrid_search: bool = False  # 1.000 hit@1 achieved by gemini-embedding-2 alone; keyword fallback stays automatic
+    reranker_model: str = ""  # dropped: +663 ms latency with 0.000 hit@1 gain
+    retrieval_min_score: float = 0.73  # calibrated on 40-question retrieval exam
 
 
 settings = Settings()

@@ -86,3 +86,15 @@
   * Selectable **Obsidian Black** (`#09090b` / `#111113`) and **Executive Crisp Light** (`#f8fafc` / `#ffffff`) themes.
   * Built all 9 pages (`SignIn`, `Inbox`, `Review`, `Pipeline`, `Chat` shell, `Dashboard`, `Downloads`, `Settings`, `Audit`) with unified Icon + Word status badges, live usage meter, `DocumentViewer`, `FieldEditor`, `DecisionBar` (`A`/`R`/`M`/`J`/`K`/`/` shortcuts), interactive `@xyflow/react` pipeline flowchart, Admin Team & Plugins tabs, and `docs/reviewer_guide.md`.
 - **Verified:** 88 backend tests (`pytest -q`), `ruff check .` clean, 5 frontend component tests (`vitest`), `tsc --noEmit` + Vite production build, and Playwright E2E (`e2e/workflow.spec.ts`) passing against live Docker stack.
+
+### Phase 9 — Embeddings, Q&A Router, and Retrieval Benchmark (DONE)
+- **Multi-provider embedder (`app/retrieval/embed.py`):** Unified interface for Gemini (`gemini-embedding-2`, `gemini-embedding-001` with `task_type`), NVIDIA NIM (`nvidia/nemotron-3.5-embed-1b` with `input_type`), and local offline `sentence-transformers/all-MiniLM-L6-v2` via `fastembed==0.9.1`, with L2 normalization and explicit `EmbeddingError` handling.
+- **Page-aware chunking & pgvector store (`app/retrieval/store.py`):** Slices documents per page with overlap, enforces `VECTOR(1536)` and `embedding_model` isolation, and enforces multi-tenant `company_id` filtering on every vector query.
+- **Hybrid search & resilience (`app/retrieval/hybrid.py`):** PostgreSQL `tsvector` keyword search, Reciprocal Rank Fusion (RRF), optional NVIDIA NIM reranker (`nvidia/nemotron-3.5-rerank-1b`), and automatic keyword-only fallback on `EmbeddingError`.
+- **Q&A & Intent Router (`app/retrieval/qa.py`, `app/prompts/v1/qa.md`):** Routes exact invoice lookups and currency-separated spend aggregates directly to PostgreSQL; routes text/clause questions through retrieval with calibrated `RETRIEVAL_MIN_SCORE=0.73` refusal gating, anti-injection prompt rules, and verified `[filename p.N]` citations.
+- **Pipeline, Tool & API Wiring:** Wired background indexing in `app/graph/runner.py` (non-blocking on outage), live `search_document` in `app/agent/tools.py`, and role-gated `POST /ask` (Reviewer+) in `app/main.py`.
+- **40-Question Retrieval Benchmark & Notebook (`eval/questions.json`, `eval/run_retrieval_eval.py`, `eval/retrieval_comparison.ipynb`):**
+  * Winner locked: `gemini-embedding-2` (1536d) with `hit@1=1.000`, `hit@3=1.000`, `MRR=1.000`, `refusal_accuracy=0.900`, `false_refusal_rate=0.033` at threshold `0.73`, latency `787.1 ms`.
+  * Dropped `reranker_model` (`+663 ms` latency, `0.000` `hit@1` gain) and set `hybrid_search=false` by default (zero gain above `1.000`, keyword fallback remains active on outage).
+  * Documented in `README.md` Section 20 and `docs/model_card.md`.
+- **Verified:** 113 backend tests passing (`pytest -q`), `ruff check .` clean.
