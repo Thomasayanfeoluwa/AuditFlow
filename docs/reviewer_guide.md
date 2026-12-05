@@ -114,3 +114,19 @@ Click **Pipeline** in the left menu to see the visual flow chart:
 | `J` | Next invoice in queue |
 | `K` | Previous invoice in queue |
 | `/` | Jump to Search bar |
+
+## 9. Screenshots
+
+These screenshots were captured from the local UI (`localhost:5173`) in a fresh sandbox workspace. The Inbox, Dashboard, and Pipeline show their empty states because no invoice was uploaded for this documentation capture.
+
+### Inbox & Upload
+
+![AuditFlow Inbox and Upload screen](reviewer-guide-screenshots/inbox.png)
+
+### Dashboard
+
+![AuditFlow Dashboard and Analytics screen](reviewer-guide-screenshots/dashboard.png)
+
+### Pipeline
+
+![AuditFlow Pipeline overview screen](reviewer-guide-screenshots/pipeline.png)

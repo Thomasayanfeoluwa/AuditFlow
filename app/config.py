@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables or a local .env file."""
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,11 +48,11 @@ class Settings(BaseSettings):
 
     # Web access, Auth & Usage Caps
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
-    auth_secret: str = "auditflow-dev-secret-change-in-production"
+    auth_secret: str = Field(min_length=32)
     auth_token_ttl_seconds: int = 86400
 
-    creator_email: str = "creator@auditflow.local"
-    creator_password: str = "CreatorAuditFlow#2026"
+    creator_email: str = Field(min_length=1)
+    creator_password: str = Field(min_length=1)
     creator_name: str = "AuditFlow Creator"
     free_tier_max_uses: int = 3
 

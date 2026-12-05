@@ -1038,7 +1038,6 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 4. **Choose the embedding model by test** (section 8C). Compare Gemini `gemini-embedding-2` at 1536 dimensions (the default), `gemini-embedding-001` at 1536, the NVIDIA embedding model and the local `all-MiniLM-L6-v2` baseline. Then test hybrid search and a reranker. Expand `eval/questions.json` to 40 questions in three groups: exact-value, paraphrase, no-answer.
 5. Send exact questions (totals, dates, counts) to database tools, not to retrieval.
 6. **Done when:** the exam prints hit@1, hit@3, MRR, refusal accuracy, latency and cost for every candidate, the refusal test passes, and the winning model is recorded in settings and in `docs/model_card.md`. Keep embeddings, hybrid search or the reranker only if they win.
-
 ### [ ] Phase 9B. The chat assistant
 *In plain words: a conversation window that answers from your documents and data, and acts only when you confirm.*
 1. Build the tools from section 8B in `app/chat/tools.py`. Read tools return exact data from the database or cited passages. Action tools only create a `pending_action`.
@@ -1167,6 +1166,8 @@ Here MLOps means the discipline around third-party models: you do not train the 
 *In plain words: prove it helps a real person.*
 See section 15.
 
+**Before starting the Phase 16 Pilot:** Complete the deferred retrieval scale stress test: expand the synthetic distractor set to 100–150+ pages and recheck `RETRIEVAL_MIN_SCORE=0.73` and whether hybrid search helps. This is not a Phase 9B prerequisite.
+
 ### [ ] Phase 17. Optional extensions (after the pilot, not before)
 | Idea | Why |
 |---|---|
@@ -1177,6 +1178,13 @@ See section 15.
 | Purchase-order matching | Compare invoice, order and delivery note |
 | More than one language | Local suppliers |
 | Queue (Amazon SQS) | If uploads become heavy |
+
+### Post-v1.0 packaging (after the project is complete)
+
+- **PWA — $0:** Installable from the browser on Windows, Mac, Android, and iPhone.
+- **Tauri — $0:** Native desktop installers for Windows and Mac.
+- **Capacitor Android — $0 for an APK / $25 Google Play Store fee:** Native Android app distribution.
+- **Capacitor iOS — $99/year Apple Developer Program:** Native iPhone app distribution.
 
 ## 15. Pilot plan (proves real-world value)
 

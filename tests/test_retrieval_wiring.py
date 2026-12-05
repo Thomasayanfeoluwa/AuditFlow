@@ -29,7 +29,10 @@ def test_search_document_tool_live_and_empty(monkeypatch):
     monkeypatch.setattr(
         "app.retrieval.store.embed_documents",
         lambda texts, **kw: EmbeddingBatch(
-            vectors=[_basis_vec(0) for _ in texts],
+            vectors=[
+                _basis_vec(0 if "late fee" in t.lower() else 1)
+                for t in texts
+            ],
             model="gemini-embedding-2",
             provider="gemini",
             dimensions=1536,
