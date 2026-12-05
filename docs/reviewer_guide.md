@@ -6,6 +6,8 @@
 
 ## 1. Signing In
 
+If you are visiting to evaluate AuditFlow, click Launch Sandbox on the sign-in page to start an isolated workspace instantly with 3 free trial uploads. New companies can click Create workspace to register their business as an Admin.
+
 Open the web app and sign in with your email and password. Your role decides what you can see and do:
 
 * **Uploader:** Upload single files or batches and check the status of your own uploads.
@@ -32,10 +34,13 @@ Every status shows both a **color** and a **word with an icon**:
 
 ## 3. Uploading Invoices (Inbox)
 
+Free workspaces can perform up to 3 upload actions total. Your remaining uses are shown in the sidebar meter (0 / 3). The platform Creator has unlimited unrestricted uploads.
+
 1. Click **Inbox** in the left menu.
 2. Drag and drop one invoice—or drop **several files at once** for a batch upload (PDF, PNG/JPG photo, DOCX, XLSX, CSV, or TXT).
 3. Watch the status chip change from **Running** to either **Approved automatically** or **Needs your review**.
 4. Click any file marked **Needs your review** to open it.
+
 
 ---
 

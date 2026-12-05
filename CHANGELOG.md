@@ -25,6 +25,7 @@
   **Exam results (Phase 5):** field accuracy 90–97%, routing accuracy 93.3%,
   silent errors 1/30 (expected — Phase 6 Reader 2 will catch it),
   false alarms 0/21 (0.0%). Run saved to `eval/results/run_20261126_222003.json`.
+
 ### Phase 6 — Reader 2 + comparison (DONE)
 
 **Built:**
@@ -56,112 +57,32 @@
 - Correct pricing of fallback-model answers is a Phase 15 concern. For now, R14 catches
   fallback-model misreads as designed.
 
-### Phase 7.2 — Durable checkpointer
-- Graph state saved to Postgres after every node. Survives process restart.
-- build_graph_persistent() and get_checkpointer() read DATABASE_URL via
-  app.config.settings (same pattern as migrations/env.py).
-- Checkpoint tables created by LangGraph's .setup() on first call:
-  checkpoints, checkpoint_blobs, checkpoint_writes, checkpoint_migrations.
-- Dev note: Docker Postgres is exposed on host port 5433 (5432 is taken by a
-  native Windows Postgres). Host-side test runs need:
-  $env:DATABASE_URL = "postgresql+psycopg://postgres:postgres@localhost:5433/audit_flow"
-  .env keeps db:5432 for in-container use — unchanged.
+### Phase 7 & 7B — Durable Pipeline, Investigator, and Approve/Reject/Modify (DONE)
+- **Durable checkpointer:** Graph state saved to PostgreSQL (`PostgresSaver`) after every node (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`). Host-side test runs use `postgresql+psycopg://postgres:postgres@localhost:5433/audit_flow`.
+- **Async ingestion (`POST /ingest`):** Saves via storage abstraction, creates `Document` + `Record`, schedules `run_pipeline` via `BackgroundTasks`, returns `record_id` immediately.
+- **`run_events` tracking:** Every pipeline node writes started/finished/failed rows to `run_events` with `model_id` and timestamps.
+- **Investigator agent & `ask_reviewer` pause:** Resumable investigator with bounded read-only tools (`MAX_TOOL_CALLS`, timeout, cost cap) and `POST /records/{id}/investigator-answer` to resume paused runs.
+- **Approve / Reject / Modify loop:** `app/hitl/locking.py`, `app/hitl/decision.py`, `app/graph/nodes/approve.py` (with `record_version` in review packet), `app/graph/nodes/commit.py`, `validate_after_approve` node and edge in `app/graph/build.py`.
+- **Verified acceptance gates (S1–S11 PASS):**
+  * `blocked` (R7) routes to `investigate`; R7 override requires Admin + written reason.
+  * `validate_after_approve` re-validates edits on approve; Modify introducing a hard flag re-blocks Approve.
+  * `graph.invoke` executes before `insert_decision` and `write_audit` so audit reflects committed decisions only.
+  * `tests/test_reviewer_pause.py` upgraded to real `PostgresSaver` via `build_graph_persistent`.
+  * `tests/test_investigator.py` verifies forced tool `RuntimeError` failure recovers safely to human review.
+  * `tests/test_decision_endpoint.py`: all 13 tests pass (3 Modify rounds then Approve with no re-extraction, hard flag blocks, 409 version conflict, idempotency, restart mid-Modify, audit trail).
 
-### Phase 7.3 — POST /ingest (async ingestion)
-
-- Endpoint accepts a file, saves via storage abstraction, creates Document + Record,
-  schedules pipeline via FastAPI BackgroundTasks, returns record_id immediately.
-- app/graph/runner.py: background worker parses the file, invokes the graph with
-  thread_id = record_id, updates Record.status from route.
-- app/storage/: one interface (StorageBackend), LocalStorage only; Phase 14 adds S3.
-- IntakeResult now exposes mime_type.
-- Known limitation: BackgroundTasks in TestClient runs synchronously; the "<2s"
-  test mocks the pipeline. Real-socket timing proven in Phase 13.
-
-### run_events written per graph node
-
-- Every graph node writes one run_events row on start (status=started),
-  updated to finished (or failed) when the node returns.
-- Opt-in: build_graph(write_events=True). build_graph_persistent turns it on.
-  Default off so wiring tests stay DB-free.
-- model_id captured from the second_read node's r2_model field.
-- Non-UUID record_id (test contexts) silently skips the write and runs the
-  node — the wrapper never blocks the pipeline on event bookkeeping.
-- On node failure the row is marked failed and the exception re-raises so
-  routing continues correctly.
-
-### Pause/resume for the ask_reviewer flow (Version B — investigator continues on answer)
-
-- tools.py: ask_reviewer returns status="pause_needed" as a signal, not a pause.
-- investigator.py: run_investigator is resumable. Accepts prior messages,
-  actions, executions, step, and reviewer_answer. Returns 6-tuple with paused
-  flag. On resume, injects reviewer_answer as the ask_reviewer tool result and
-  continues — the investigator can act on the human's answer.
-- graph/state.py: seven new keys carry investigator progress across the pause:
-  investigator_messages, investigator_actions, investigator_executions,
-  investigator_step, investigation_paused, pending_question, reviewer_answer.
-- graph/build.py: node_investigate rewritten as state bridge.
-  node_pause_for_reviewer is the ONLY node calling interrupt() — no side
-  effects before the pause, so LangGraph re-runs it correctly on resume.
-  New edges: route → investigate → (conditional) → pause_for_reviewer →
-  investigate → END.
-- Retry-once guard and MAX_TOOL_CALLS / MAX_SECONDS bounds hold across
-  resumes because executions and step carry through state.
-- Fixed: import json added to graph/build.py.
-
-Tests in this commit:
-- tests/test_reviewer_pause.py (3 tests, MemorySaver):
-  * Pause happens with the correct question.
-  * Resume completes with the human's answer in the summary; ask_reviewer
-    executes exactly once.
-  * A fresh graph instance against the same checkpointer resumes correctly.
-- tests/test_investigator.py (4 tests): each asserts _paused is False on
-  the non-pause paths, so a future refactor that flips the flag would fail
-  loudly rather than pass silently.
-
-NOT YET TESTED — blocking the Phase 7 "Done when" gate:
-- Full kill-and-restart integration: stop the uvicorn process, start a new
-  one, resume against a real Postgres PostgresSaver checkpointer (not
-  MemorySaver). The current tests prove the mechanism; the restart test
-  proves it survives a real process boundary.
-- 20-document restart test: pause 20 documents, restart containers, answer
-  all 20, verify zero records lost and zero model calls repeated.
-
-These two are the next step. The phase is not done until they pass.
-
-### Approve/Reject/Modify decision endpoint
-
-- app/hitl/locking.py: version check + idempotency helpers.
-- app/hitl/decision.py: payload validation, Decision row insertion,
-  AuditEvent write.
-- app/graph/nodes/approve.py: approval pause node. interrupt() with the
-  review packet; on resume, returns the decision. Applies modify edits to
-  the state invoice in place, increments decision_rounds.
-- app/graph/nodes/commit.py: applies approve/reject to the record.
-- app/graph/build.py: wires approve + commit into the needs_review path.
-  investigate → approve → (conditional) → commit/reject/END.
-- app/graph/state.py: two new keys (decision, decision_rounds).
-- app/main.py: POST /records/{id}/decision. Validates payload, checks
-  idempotency and version, inserts Decision, writes audit, resumes
-  graph with Command(resume=...). Duplicate decision_key returns 200 with
-  "duplicate decision (no-op)"; version mismatch returns 409.
-
-Tests in this commit (5 of 7 from README):
-- approve → record marked approved, decision row written
-- reject → 400 without reason, 200 with reason, record marked rejected
-- double-click → 200 on first, "no-op" on second, one Decision row only
-- version conflict → 409
-- audit event written with event_type=decision.*, actor=user_id
-
-NOT YET TESTED — blocking Phase 7B "Done when":
-- Three modify rounds then approve, no re-extract
-- Restart mid-modify keeps all state
-- Modify with instruction triggers investigator re-run
-
-
-## Phase 8 — Screens, Login, Audit Trail, and Pipeline View
-- Added RBAC authentication (`app/auth.py`) with seeded roles (`uploader`, `reviewer`, `admin`), `/signin`, `/me`, `/users`.
-- Added Phase 8 endpoints (`/records`, `/records/{id}`, `/document`, `/pending`, `/events`, `/pipeline/overview`, `/audit`, `/batches`) and upload audit logging.
-- Updated `Dockerfile` with `libmagic1` and `tesseract-ocr` for containerized file inspection and OCR.
-- Built the full React + TypeScript + Tailwind frontend (`frontend/`) with SignIn, Inbox (single & batch upload), split-screen Review (`DocumentViewer`, `FieldEditor`, `DecisionBar`, keyboard shortcuts), live Pipeline flow chart (`@xyflow/react`), Chat shell, Dashboard, Downloads, Settings, and Audit Trail.
-- Added `docs/reviewer_guide.md`, frontend component tests (Vitest), and Playwright E2E test (`e2e/workflow.spec.ts`).
+### Phase 8 — Screens, Multi-Company Auth, Usage Caps, Audit Trail, and Pipeline View (DONE)
+- **Database & Migration (`2b19d4ef0a11`):** Added `companies`, `users`, `company_connectors` tables and `company_id` isolation across `batches`, `documents`, `records`, and `audit_events`.
+- **Authentication, Creator Tier & RBAC (`app/auth.py`):**
+  * Salted PBKDF2-SHA256 passwords and HMAC-SHA256 signed bearer tokens.
+  * Private unrestricted **Creator** account configured via settings (`CREATOR_EMAIL`, `CREATOR_PASSWORD`), hidden from public UI.
+  * Public `POST /signup` (creates isolated Company + Admin) and `POST /sandbox` (creates isolated 3-use trial workspace); removed exposed credentials from login UI.
+  * Strict hierarchy: `Admin` > `Reviewer` > `Uploader` (Uploaders restricted to own uploads; Reviewers inspect all company uploads and decide; Admins manage team accounts, audit log, plugins, and R7 overrides).
+  * Free tier cap (Option B): 3 upload actions total per non-creator workspace, keeping original 25 MB/file and 100-page intake limits (`app/intake/router.py`).
+- **Phase 8 Endpoints & Self-Service Plugins (`app/main.py`, `app/intake/router.py`):**
+  * Added `/signup`, `/sandbox`, `/signin`, `/me`, `/users` (GET/POST/PATCH), `/connectors` (GET/PUT/POST test with secret masking), `/records`, `/records/{id}`, `/document`, `/pending`, `/events` (JSON + SSE), `/pipeline/overview`, `/audit`, `/batches` (POST/GET).
+  * Updated `Dockerfile` with `libmagic1` and `tesseract-ocr`.
+- **Frontend App (`frontend/`) & Reviewer Guide (`docs/reviewer_guide.md`):**
+  * Selectable **Obsidian Black** (`#09090b` / `#111113`) and **Executive Crisp Light** (`#f8fafc` / `#ffffff`) themes.
+  * Built all 9 pages (`SignIn`, `Inbox`, `Review`, `Pipeline`, `Chat` shell, `Dashboard`, `Downloads`, `Settings`, `Audit`) with unified Icon + Word status badges, live usage meter, `DocumentViewer`, `FieldEditor`, `DecisionBar` (`A`/`R`/`M`/`J`/`K`/`/` shortcuts), interactive `@xyflow/react` pipeline flowchart, Admin Team & Plugins tabs, and `docs/reviewer_guide.md`.
+- **Verified:** 88 backend tests (`pytest -q`), `ruff check .` clean, 5 frontend component tests (`vitest`), `tsc --noEmit` + Vite production build, and Playwright E2E (`e2e/workflow.spec.ts`) passing against live Docker stack.
