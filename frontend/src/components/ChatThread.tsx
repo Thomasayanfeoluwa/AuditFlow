@@ -9,6 +9,7 @@ export interface ChatMessageItem {
   toolStatus?: string;
   proposedAction?: ProposedAction;
   feedback?: "up" | "down";
+  isStreaming?: boolean;
 }
 
 interface ChatThreadProps {
@@ -17,6 +18,8 @@ interface ChatThreadProps {
   onCancelAction: (actionId: string) => void;
   onFeedback: (messageId: string, vote: "up" | "down") => void;
   onCitationClick?: (recordId: string) => void;
+  busyActionId?: string | null;
+  actionErrors?: Record<string, string>;
 }
 
 export function ChatThread({
@@ -25,6 +28,8 @@ export function ChatThread({
   onCancelAction,
   onFeedback,
   onCitationClick,
+  busyActionId = null,
+  actionErrors = {},
 }: ChatThreadProps) {
   if (messages.length === 0) {
     return (
@@ -57,13 +62,16 @@ export function ChatThread({
               }`}
             >
               {msg.toolStatus && (
-                <div className="mb-1.5 text-xs italic text-zinc-500 dark:text-zinc-400">
+                <div className="mb-1.5 text-xs italic text-indigo-600 dark:text-indigo-400">
                   {msg.toolStatus}
                 </div>
               )}
 
               <div className="whitespace-pre-wrap leading-relaxed">
                 {msg.content}
+                {msg.isStreaming && (
+                  <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-indigo-500 align-middle" />
+                )}
               </div>
 
               {msg.citations && msg.citations.length > 0 && (
@@ -89,10 +97,12 @@ export function ChatThread({
                   action={msg.proposedAction}
                   onConfirm={onConfirmAction}
                   onCancel={onCancelAction}
+                  busy={busyActionId === msg.proposedAction.id}
+                  error={actionErrors[msg.proposedAction.id] ?? null}
                 />
               )}
 
-              {!isUser && (
+              {!isUser && !msg.isStreaming && (
                 <div className="mt-2 flex items-center gap-2 border-t border-zinc-100 pt-2 dark:border-zinc-800">
                   <button
                     type="button"

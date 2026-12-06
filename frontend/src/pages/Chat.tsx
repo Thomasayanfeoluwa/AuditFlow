@@ -1,7 +1,26 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { FileText, MessageSquarePlus, Send, Sparkles } from "lucide-react";
-import { User } from "../api/client";
+import {
+  FileText,
+  History,
+  MessageSquarePlus,
+  Paperclip,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import {
+  ApiError,
+  ChatThreadSummary,
+  User,
+  cancelChatAction,
+  confirmChatAction,
+  createChatThread,
+  fetchChatThread,
+  fetchChatThreads,
+  streamChatMessage,
+  submitChatFeedback,
+} from "../api/client";
 import { ChatMessageItem, ChatThread } from "../components/ChatThread";
 
 interface ChatProps {
@@ -11,7 +30,7 @@ interface ChatProps {
 const SUGGESTED_PROMPTS = [
   "Why was this document flagged?",
   "What did we pay Acme in total?",
-  "Propose approving the invoice for review",
+  "List records that currently need review",
 ];
 
 export function Chat({ user }: ChatProps) {
@@ -19,177 +38,483 @@ export function Chat({ user }: ChatProps) {
   const navigate = useNavigate();
   const contextRecordId = searchParams.get("recordId");
 
-  const [input, setInput] = useState("");
+  const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [input, setInput] = useState("");
+  const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [confirmedNotice, setConfirmedNotice] = useState<string | null>(null);
 
-  const handleSend = (textToSend?: string) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const abortRef = useRef<(() => void) | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const loadThreadList = async () => {
+    try {
+      const list = await fetchChatThreads();
+      setThreads(list);
+    } catch {
+      // Non-blocking on initial render
+    }
+  };
+
+  useEffect(() => {
+    void loadThreadList();
+    return () => {
+      abortRef.current?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleSelectThread = async (threadId: string) => {
+    abortRef.current?.();
+    setErrorBanner(null);
+    setConfirmedNotice(null);
+    try {
+      const detail = await fetchChatThread(threadId);
+      setActiveThreadId(detail.id);
+      setMessages(
+        detail.messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          citations: m.citations?.map((c) => ({
+            label: c.label,
+            recordId: c.recordId,
+          })),
+          proposedAction: m.proposed_action ?? undefined,
+          feedback: m.feedback ?? undefined,
+        }))
+      );
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : "Could not load conversation."
+      );
+    }
+  };
+
+  const handleNewThread = () => {
+    abortRef.current?.();
+    setActiveThreadId(null);
+    setMessages([]);
+    setAttachedFile(null);
+    setErrorBanner(null);
+    setConfirmedNotice(null);
+    setIsSending(false);
+  };
+
+  const handleSend = async (textToSend?: string) => {
     const content = (textToSend ?? input).trim();
-    if (!content) return;
+    if ((!content && !attachedFile) || isSending) return;
 
-    const userMsg: ChatMessageItem = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content,
-    };
+    setErrorBanner(null);
+    setConfirmedNotice(null);
+    setIsSending(true);
 
-    const wantsAction =
-    /\b(?:approv(?:e|es|ed|ing)|reject(?:s|ed|ing)?)\b/i.test(content);
+    let tid = activeThreadId;
+    try {
+      if (!tid) {
+        const created = await createChatThread({
+          record_id: contextRecordId,
+        });
+        tid = created.id;
+        setActiveThreadId(tid);
+      }
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : "Could not start chat thread."
+      );
+      setIsSending(false);
+      return;
+    }
 
-    const assistantMsg: ChatMessageItem = {
-      id: crypto.randomUUID(),
-      role: "assistant",
-      toolStatus: contextRecordId
-        ? `Inspecting record ${contextRecordId.slice(0, 8)}...`
-        : "Checking your documents and records...",
-      content: wantsAction
-        ? `I have prepared a confirmation card for your request (${user.role} permissions apply). Nothing will run until you click Confirm.`
-        : "Chat Assistant UI shell is active. Document search, database Q&A tools, and live streaming connect in the next phase.",
-      citations: contextRecordId
-        ? [{ label: `record ${contextRecordId.slice(0, 8)} p.1`, recordId: contextRecordId }]
-        : undefined,
-      proposedAction: wantsAction
-        ? {
-            id: crypto.randomUUID(),
-            title: "Proposed Action: Review Decision",
-            description:
-              "Actions proposed in chat always wait for your explicit confirmation before changing any record.",
-            targetRecord: contextRecordId || "Selected invoice",
-            status: "pending",
-          }
-        : undefined,
-    };
+    const fileToSend = attachedFile;
+    const displayText =
+      content || `Attached file: ${fileToSend?.name ?? "document"}`;
+    const userMsgId = crypto.randomUUID();
+    const assistantTempId = crypto.randomUUID();
 
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+    setMessages((prev) => [
+      ...prev,
+      { id: userMsgId, role: "user", content: displayText },
+      {
+        id: assistantTempId,
+        role: "assistant",
+        content: "",
+        toolStatus: "Thinking...",
+        isStreaming: true,
+      },
+    ]);
+
     if (!textToSend) setInput("");
-  };
+    setAttachedFile(null);
 
-  const handleConfirmAction = (actionId: string) => {
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.proposedAction?.id === actionId
-          ? {
-              ...m,
-              proposedAction: { ...m.proposedAction, status: "confirmed" },
-            }
-          : m
-      )
+    abortRef.current = streamChatMessage(
+      tid,
+      { message: displayText, file: fileToSend },
+      {
+        onStatus: (statusText) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantTempId ? { ...m, toolStatus: statusText } : m
+            )
+          );
+        },
+        onCitation: (cit) => {
+          setMessages((prev) =>
+            prev.map((m) => {
+              if (m.id !== assistantTempId) return m;
+              const existing = m.citations || [];
+              if (existing.some((c) => c.label === cit.label)) return m;
+              return {
+                ...m,
+                citations: [
+                  ...existing,
+                  { label: cit.label, recordId: cit.recordId },
+                ],
+              };
+            })
+          );
+        },
+        onAction: (action) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantTempId ? { ...m, proposedAction: action } : m
+            )
+          );
+        },
+        onDelta: (chunk) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantTempId
+                ? { ...m, toolStatus: undefined, content: m.content + chunk }
+                : m
+            )
+          );
+        },
+        onDone: (done) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantTempId
+                ? {
+                    ...m,
+                    id: done.assistant_message_id || assistantTempId,
+                    content: done.content || m.content,
+                    toolStatus: undefined,
+                    isStreaming: false,
+                    citations:
+                      done.citations?.length > 0
+                        ? done.citations.map((c) => ({
+                            label: c.label,
+                            recordId: c.recordId,
+                          }))
+                        : m.citations,
+                    proposedAction:
+                      done.proposed_actions?.[0] ?? m.proposedAction,
+                  }
+                : m
+            )
+          );
+          setIsSending(false);
+          void loadThreadList();
+        },
+        onError: (err) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantTempId
+                ? {
+                    ...m,
+                    toolStatus: undefined,
+                    isStreaming: false,
+                    content:
+                      m.content ||
+                      `Unable to complete request: ${err.message}`,
+                  }
+                : m
+            )
+          );
+          setErrorBanner(err.message);
+          setIsSending(false);
+        },
+      }
     );
   };
 
-  const handleCancelAction = (actionId: string) => {
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.proposedAction?.id === actionId
-          ? {
-              ...m,
-              proposedAction: { ...m.proposedAction, status: "cancelled" },
-            }
-          : m
-      )
-    );
+  const handleConfirmAction = async (actionId: string) => {
+    setBusyActionId(actionId);
+    setActionErrors((prev) => {
+      const next = { ...prev };
+      delete next[actionId];
+      return next;
+    });
+    try {
+      const res = await confirmChatAction(actionId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.proposedAction?.id === actionId
+            ? { ...m, proposedAction: res.action }
+            : m
+        )
+      );
+      if (res.record_id && res.record_status) {
+        setConfirmedNotice(
+          `Confirmed! Record ${res.record_id.slice(0, 8)} is now "${res.record_status}".`
+        );
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not confirm action.";
+      setActionErrors((prev) => ({ ...prev, [actionId]: msg }));
+      if (err instanceof ApiError && err.status === 410) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.proposedAction?.id === actionId && m.proposedAction
+              ? {
+                  ...m,
+                  proposedAction: { ...m.proposedAction, status: "expired" },
+                }
+              : m
+          )
+        );
+      }
+    } finally {
+      setBusyActionId(null);
+    }
   };
 
-  const handleFeedback = (messageId: string, vote: "up" | "down") => {
+  const handleCancelAction = async (actionId: string) => {
+    setBusyActionId(actionId);
+    try {
+      const res = await cancelChatAction(actionId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.proposedAction?.id === actionId
+            ? { ...m, proposedAction: res.action }
+            : m
+        )
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not cancel action.";
+      setActionErrors((prev) => ({ ...prev, [actionId]: msg }));
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleFeedback = async (messageId: string, vote: "up" | "down") => {
     setMessages((prev) =>
       prev.map((m) => (m.id === messageId ? { ...m, feedback: vote } : m))
     );
+    try {
+      await submitChatFeedback(messageId, vote);
+    } catch {
+      // Non-fatal if user clicked feedback on an unsaved/error message
+    }
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-4xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
-        <div className="flex items-center gap-2.5">
-          <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-          <div>
-            <h1 className="text-base font-bold text-zinc-900 dark:text-white">
-              AuditFlow Assistant
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Answers cite sources. Actions require confirmation.
+    <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-6xl gap-4">
+      {/* Thread Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-[#111113] md:flex">
+        <button
+          type="button"
+          onClick={handleNewThread}
+          className="mb-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+        >
+          <MessageSquarePlus className="h-3.5 w-3.5" />
+          <span>New conversation</span>
+        </button>
+
+        <div className="mb-2 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+          <History className="h-3 w-3" />
+          <span>Recent threads</span>
+        </div>
+
+        <div className="flex-1 space-y-1 overflow-y-auto">
+          {threads.length === 0 ? (
+            <p className="px-2 py-4 text-xs text-zinc-400">
+              No saved conversations yet.
             </p>
+          ) : (
+            threads.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => void handleSelectThread(t.id)}
+                className={`w-full truncate rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                  activeThreadId === t.id
+                    ? "bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
+                    : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                }`}
+              >
+                {t.title}
+              </button>
+            ))
+          )}
+        </div>
+      </aside>
+
+      {/* Main Chat Panel */}
+      <div className="flex flex-1 flex-col rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            <div>
+              <h1 className="text-base font-bold text-zinc-900 dark:text-white">
+                AuditFlow Assistant
+              </h1>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Role: {user.role}. Answers cite sources. Actions require confirmation.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {contextRecordId && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">
+                <FileText className="h-3.5 w-3.5" />
+                <Link
+                  to={`/review/${contextRecordId}`}
+                  className="hover:underline"
+                >
+                  Context: {contextRecordId.slice(0, 8)}...
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSearchParams({})}
+                  className="ml-1 text-indigo-500 hover:text-indigo-800"
+                  aria-label="Clear record context"
+                >
+                  ×
+                </button>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={handleNewThread}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 md:hidden"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" />
+              <span>New</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {contextRecordId && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">
-              <FileText className="h-3.5 w-3.5" />
-              <Link to={`/review/${contextRecordId}`} className="hover:underline">
-                Context: {contextRecordId.slice(0, 8)}...
-              </Link>
-              <button
-                type="button"
-                onClick={() => setSearchParams({})}
-                className="ml-1 text-indigo-500 hover:text-indigo-800"
-                aria-label="Clear record context"
-              >
-                ×
-              </button>
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setMessages([])}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            <MessageSquarePlus className="h-3.5 w-3.5" />
-            <span>New thread</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto bg-zinc-50/60 p-5 dark:bg-[#09090b]/50">
-        <ChatThread
-          messages={messages}
-          onConfirmAction={handleConfirmAction}
-          onCancelAction={handleCancelAction}
-          onFeedback={handleFeedback}
-          onCitationClick={(rid) => navigate(`/review/${rid}`)}
-        />
-      </div>
-
-      {/* Suggested Prompts & Input */}
-      <div className="border-t border-zinc-200 p-4 dark:border-zinc-800">
-        {messages.length === 0 && (
-          <div className="mb-3 flex flex-wrap gap-2">
-            {SUGGESTED_PROMPTS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => handleSend(p)}
-                className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-              >
-                {p}
-              </button>
-            ))}
+        {(errorBanner || confirmedNotice) && (
+          <div className="border-b border-zinc-200 px-5 py-2 text-xs dark:border-zinc-800">
+            {errorBanner && (
+              <div className="text-rose-600 dark:text-rose-400">
+                {errorBanner}
+              </div>
+            )}
+            {confirmedNotice && (
+              <div className="text-emerald-600 dark:text-emerald-400">
+                {confirmedNotice}
+              </div>
+            )}
           </div>
         )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSend();
-          }}
-          className="flex gap-2"
-        >
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your invoices, vendors, flags, or request an action..."
-            className="flex-1 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-[#09090b] dark:text-white"
+        {/* Messages Area */}
+        <div className="flex-1 overflow-y-auto bg-zinc-50/60 p-5 dark:bg-[#09090b]/50">
+          <ChatThread
+            messages={messages}
+            onConfirmAction={handleConfirmAction}
+            onCancelAction={handleCancelAction}
+            onFeedback={handleFeedback}
+            onCitationClick={(rid) => navigate(`/review/${rid}`)}
+            busyActionId={busyActionId}
+            actionErrors={actionErrors}
           />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Suggested Prompts & Input */}
+        <div className="border-t border-zinc-200 p-4 dark:border-zinc-800">
+          {messages.length === 0 && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {SUGGESTED_PROMPTS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => void handleSend(p)}
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {attachedFile && (
+            <div className="mb-2 inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300">
+              <FileText className="h-3.5 w-3.5" />
+              <span>{attachedFile.name}</span>
+              <button
+                type="button"
+                onClick={() => setAttachedFile(null)}
+                aria-label="Remove attached file"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSend();
+            }}
+            className="flex gap-2"
           >
-            <Send className="h-4 w-4" />
-            <span>Send</span>
-          </button>
-        </form>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv,.txt"
+              onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                setAttachedFile(f);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isSending}
+              aria-label="Attach invoice file"
+              className="inline-flex items-center justify-center rounded-xl border border-zinc-300 px-3 py-2.5 text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Paperclip className="h-4 w-4" />
+            </button>
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              disabled={isSending}
+              placeholder="Ask about your invoices, vendors, flags, or request an action..."
+              className="flex-1 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none disabled:opacity-60 dark:border-zinc-700 dark:bg-[#09090b] dark:text-white"
+            />
+            <button
+              type="submit"
+              disabled={isSending || (!input.trim() && !attachedFile)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" />
+              <span>{isSending ? "Streaming..." : "Send"}</span>
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

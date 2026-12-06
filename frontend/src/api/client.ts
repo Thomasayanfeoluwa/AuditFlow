@@ -550,3 +550,221 @@ export async function submitInvestigatorAnswer(
     body: JSON.stringify({ answer }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Chat Assistant API
+// ---------------------------------------------------------------------------
+
+export interface ChatCitation {
+  label: string;
+  recordId?: string;
+  documentId?: string;
+  filename?: string;
+  page_number?: number;
+}
+
+export interface ChatProposedAction {
+  id: string;
+  action_type?: string;
+  title: string;
+  description: string;
+  targetRecord?: string;
+  arguments?: Record<string, unknown>;
+  status: "pending" | "confirmed" | "cancelled" | "expired";
+  expires_at?: string;
+  confirmed_at?: string | null;
+}
+
+export interface ChatMessageDto {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations?: ChatCitation[];
+  tool_calls?: Array<Record<string, unknown>>;
+  proposed_action?: ChatProposedAction | null;
+  feedback?: "up" | "down" | null;
+  created_at?: string;
+}
+
+export interface ChatThreadSummary {
+  id: string;
+  title: string;
+  record_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChatThreadDetail extends ChatThreadSummary {
+  messages: ChatMessageDto[];
+  pending_actions: ChatProposedAction[];
+}
+
+export interface ChatDonePayload {
+  thread_id: string;
+  user_message_id: string;
+  assistant_message_id: string;
+  content: string;
+  citations: ChatCitation[];
+  proposed_actions: ChatProposedAction[];
+  tool_calls: Array<Record<string, unknown>>;
+}
+
+export async function createChatThread(payload?: {
+  title?: string;
+  record_id?: string | null;
+}): Promise<ChatThreadSummary> {
+  return request<ChatThreadSummary>("/chat/threads", {
+    method: "POST",
+    body: JSON.stringify(payload || {}),
+  });
+}
+
+export async function fetchChatThreads(): Promise<ChatThreadSummary[]> {
+  return request<ChatThreadSummary[]>("/chat/threads");
+}
+
+export async function fetchChatThread(
+  threadId: string
+): Promise<ChatThreadDetail> {
+  return request<ChatThreadDetail>(`/chat/threads/${threadId}`);
+}
+
+export function streamChatMessage(
+  threadId: string,
+  payload: { message: string; file?: File | null },
+  callbacks: {
+    onStatus?: (message: string) => void;
+    onCitation?: (citation: ChatCitation) => void;
+    onAction?: (action: ChatProposedAction) => void;
+    onDelta?: (text: string) => void;
+    onDone?: (done: ChatDonePayload) => void;
+    onError?: (err: Error) => void;
+  }
+): () => void {
+  const controller = new AbortController();
+  const token = getStoredToken();
+
+  (async () => {
+    try {
+      const headers = new Headers();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      headers.set("Accept", "text/event-stream");
+
+      let body: BodyInit;
+      if (payload.file) {
+        const form = new FormData();
+        form.append("message", payload.message);
+        form.append("stream", "true");
+        form.append("file", payload.file);
+        body = form;
+      } else {
+        headers.set("Content-Type", "application/json");
+        body = JSON.stringify({ message: payload.message, stream: true });
+      }
+
+      const resp = await fetch(`${API_URL}/chat/threads/${threadId}/messages`, {
+        method: "POST",
+        headers,
+        body,
+        signal: controller.signal,
+      });
+
+      if (resp.status === 401) {
+        clearSession();
+        throw new ApiError("Session expired. Please sign in again.", 401);
+      }
+
+      if (!resp.ok || !resp.body) {
+        let detail = `Chat request failed (${resp.status})`;
+        try {
+          const errData = (await resp.json()) as { detail?: string };
+          if (errData.detail) detail = errData.detail;
+        } catch {
+          // ignore non-JSON error
+        }
+        throw new ApiError(detail, resp.status);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+
+        for (const frame of frames) {
+          if (!frame.trim() || frame.startsWith(":")) continue;
+
+          let eventType = "message";
+          const dataLines: string[] = [];
+          for (const line of frame.split("\n")) {
+            if (line.startsWith("event: ")) {
+              eventType = line.slice(7).trim();
+            } else if (line.startsWith("data: ")) {
+              dataLines.push(line.slice(6));
+            }
+          }
+          if (dataLines.length === 0) continue;
+
+          const parsed = JSON.parse(dataLines.join("\n")) as Record<
+            string,
+            unknown
+          >;
+
+          if (eventType === "status" || eventType === "tool_start") {
+            callbacks.onStatus?.(String(parsed.message || "Working..."));
+          } else if (eventType === "citation" && parsed.citation) {
+            callbacks.onCitation?.(parsed.citation as ChatCitation);
+          } else if (eventType === "action" && parsed.action) {
+            callbacks.onAction?.(parsed.action as ChatProposedAction);
+          } else if (eventType === "delta" && typeof parsed.text === "string") {
+            callbacks.onDelta?.(parsed.text);
+          } else if (eventType === "done") {
+            callbacks.onDone?.(parsed as unknown as ChatDonePayload);
+          } else if (eventType === "error") {
+            throw new ApiError(
+              String(parsed.detail || "Chat error"),
+              Number(parsed.status_code || 500)
+            );
+          }
+        }
+      }
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        callbacks.onError?.(err as Error);
+      }
+    }
+  })();
+
+  return () => controller.abort();
+}
+
+export async function confirmChatAction(actionId: string): Promise<{
+  status: string;
+  action: ChatProposedAction;
+  record_id?: string;
+  record_status?: string;
+}> {
+  return request(`/chat/actions/${actionId}/confirm`, { method: "POST" });
+}
+
+export async function cancelChatAction(actionId: string): Promise<{
+  status: string;
+  action: ChatProposedAction;
+}> {
+  return request(`/chat/actions/${actionId}/cancel`, { method: "POST" });
+}
+
+export async function submitChatFeedback(
+  messageId: string,
+  vote: "up" | "down"
+): Promise<{ message_id: string; feedback: string; langfuse_sent: boolean }> {
+  return request(`/chat/messages/${messageId}/feedback`, {
+    method: "POST",
+    body: JSON.stringify({ vote }),
+  });
+}

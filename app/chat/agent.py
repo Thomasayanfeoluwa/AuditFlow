@@ -104,28 +104,31 @@ def _build_system_instruction(user: User, record_id: str | None) -> str:
 def _to_genai_schema(schema: dict[str, Any]) -> types.Schema:
     t_str = str(schema.get("type", "string")).lower()
     schema_type = _GENAI_TYPE_MAP.get(t_str, types.Type.STRING)
-    props_raw = schema.get("properties") or {}
-    props = {k: _to_genai_schema(v) for k, v in props_raw.items()} or None
-    req = schema.get("required") or None
-    return types.Schema(
-        type=schema_type,
-        description=schema.get("description"),
-        properties=props,
-        required=req,
-    )
+    kwargs: dict[str, Any] = {"type": schema_type}
+    if schema.get("description"):
+        kwargs["description"] = schema["description"]
+    props_raw = schema.get("properties")
+    if isinstance(props_raw, dict) and props_raw:
+        kwargs["properties"] = {k: _to_genai_schema(v) for k, v in props_raw.items()}
+    req = schema.get("required")
+    if isinstance(req, list) and req:
+        kwargs["required"] = req
+    return types.Schema(**kwargs)
 
 
 def _gemini_tools() -> list[types.Tool]:
-    decls = [
-        types.FunctionDeclaration(
-            name=t["name"],
-            description=t["description"],
-            parameters=_to_genai_schema(t["parameters"]),
+    decls = []
+    for t in CHAT_TOOL_DECLARATIONS:
+        params = t.get("parameters") or {}
+        has_props = bool(params.get("properties"))
+        decls.append(
+            types.FunctionDeclaration(
+                name=t["name"],
+                description=t["description"],
+                parameters=_to_genai_schema(params) if has_props else None,
+            )
         )
-        for t in CHAT_TOOL_DECLARATIONS
-    ]
     return [types.Tool(function_declarations=decls)]
-
 
 def _openai_tools() -> list[dict[str, Any]]:
     return [
