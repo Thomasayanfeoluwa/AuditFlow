@@ -9,7 +9,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from langgraph.types import Command
@@ -31,14 +31,28 @@ from app.auth import (
     register_company,
     require_role,
 )
+from app.chat.agent import (
+    check_daily_chat_limit,
+    record_message_feedback,
+    run_chat_turn,
+)
+from app.chat.pending_actions import (
+    cancel_pending_action,
+    confirm_pending_action,
+    format_action_card,
+)
+from app.chat.streaming import stream_chat_turn
 from app.config import settings
 from app.db.models import (
     AgentStep,
     AuditEvent,
+    ChatMessage,
+    ChatThread,
     CompanyConnector,
     Decision,
     Document,
     LineItem,
+    PendingAction,
     Record,
     Review,
     RunEvent,
@@ -52,6 +66,7 @@ from app.hitl.locking import (
     check_version,
     find_existing_decision,
 )
+from app.intake.router import _save_single_upload
 from app.intake.router import router as ingest_router
 from app.retrieval.qa import answer_question
 from app.storage import get_storage
@@ -134,6 +149,13 @@ class InvestigatorAnswerRequest(BaseModel):
     answer: str
     user_id: str | None = None
 
+class CreateChatThreadRequest(BaseModel):
+    title: str | None = None
+    record_id: str | None = None
+
+
+class ChatFeedbackRequest(BaseModel):
+    vote: str
 
 # Internal helpers
 
@@ -1206,3 +1228,254 @@ def ask_documents(
         "used_reranker": result.used_reranker,
         "used_keyword_fallback": result.used_keyword_fallback,
     }
+
+
+# Chat Assistant routes (Phase 9B)
+
+def _load_owned_thread(
+    db: Any, thread_id: str, user: User
+) -> ChatThread:
+    try:
+        tid = uuid.UUID(thread_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid thread_id") from exc
+
+    thread = db.get(ChatThread, tid)
+    if thread is None:
+        raise HTTPException(status_code=404, detail="Chat thread not found")
+    if user.company_id and thread.company_id != uuid.UUID(user.company_id):
+        raise HTTPException(status_code=403, detail="Access denied")
+    if thread.user_id != user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    return thread
+
+
+@app.post("/chat/threads")
+def create_chat_thread(
+    body: CreateChatThreadRequest,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+) -> dict[str, Any]:
+    company_uuid = uuid.UUID(user.company_id) if user.company_id else None
+    record_uuid: uuid.UUID | None = None
+
+    with SessionLocal() as db:
+        if body.record_id:
+            try:
+                record_uuid = uuid.UUID(body.record_id)
+            except (ValueError, TypeError) as exc:
+                raise HTTPException(status_code=400, detail="invalid record_id") from exc
+            rec = db.get(Record, record_uuid)
+            if rec is None:
+                raise HTTPException(status_code=404, detail="Record not found")
+            doc = db.get(Document, rec.document_id)
+            _assert_record_access(user, doc, rec)
+
+        thread = ChatThread(
+            company_id=company_uuid,
+            user_id=user.id,
+            title=body.title.strip()[:256] if body.title else None,
+            record_id=record_uuid,
+        )
+        db.add(thread)
+        db.commit()
+        db.refresh(thread)
+        return {
+            "id": str(thread.id),
+            "title": thread.title,
+            "record_id": str(thread.record_id) if thread.record_id else None,
+            "created_at": thread.created_at.isoformat(),
+            "updated_at": thread.updated_at.isoformat(),
+        }
+
+
+@app.get("/chat/threads")
+def list_chat_threads(
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+    limit: int = 30,
+) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(limit, 100))
+    with SessionLocal() as db:
+        stmt = (
+            select(ChatThread)
+            .where(ChatThread.user_id == user.id)
+            .order_by(ChatThread.updated_at.desc())
+            .limit(safe_limit)
+        )
+        if user.company_id:
+            stmt = stmt.where(ChatThread.company_id == uuid.UUID(user.company_id))
+        rows = db.scalars(stmt).all()
+        return [
+            {
+                "id": str(t.id),
+                "title": t.title or "New conversation",
+                "record_id": str(t.record_id) if t.record_id else None,
+                "created_at": t.created_at.isoformat(),
+                "updated_at": t.updated_at.isoformat(),
+            }
+            for t in rows
+        ]
+
+
+@app.get("/chat/threads/{thread_id}")
+def get_chat_thread(
+    thread_id: str,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        thread = _load_owned_thread(db, thread_id, user)
+        msgs = db.scalars(
+            select(ChatMessage)
+            .where(ChatMessage.thread_id == thread.id)
+            .order_by(ChatMessage.created_at.asc())
+        ).all()
+        actions = db.scalars(
+            select(PendingAction)
+            .where(PendingAction.thread_id == thread.id)
+            .order_by(PendingAction.created_at.asc())
+        ).all()
+        actions_by_id = {str(a.id): format_action_card(a) for a in actions}
+
+        serialized_msgs = []
+        for m in msgs:
+            linked_action = None
+            for tc in m.tool_calls or []:
+                aid = tc.get("action_id") if isinstance(tc, dict) else None
+                if aid and aid in actions_by_id:
+                    linked_action = actions_by_id[aid]
+                    break
+            serialized_msgs.append(
+                {
+                    "id": str(m.id),
+                    "role": m.role,
+                    "content": m.content,
+                    "citations": m.citations or [],
+                    "tool_calls": m.tool_calls or [],
+                    "proposed_action": linked_action,
+                    "feedback": m.feedback,
+                    "created_at": m.created_at.isoformat(),
+                }
+            )
+
+        return {
+            "id": str(thread.id),
+            "title": thread.title or "New conversation",
+            "record_id": str(thread.record_id) if thread.record_id else None,
+            "created_at": thread.created_at.isoformat(),
+            "updated_at": thread.updated_at.isoformat(),
+            "messages": serialized_msgs,
+            "pending_actions": list(actions_by_id.values()),
+        }
+
+
+@app.post("/chat/threads/{thread_id}/messages")
+async def post_chat_message(
+    thread_id: str,
+    request: Request,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+):
+    content_type = request.headers.get("content-type", "").lower()
+    message_text = ""
+    wants_stream = True
+    attached_record_id: str | None = None
+    attached_filename: str | None = None
+
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        message_text = str(form.get("message") or "")
+        wants_stream = str(form.get("stream") or "true").lower() != "false"
+        upload = form.get("file")
+        if upload is not None and hasattr(upload, "read"):
+            raw_bytes = await upload.read()
+            if raw_bytes:
+                fname = getattr(upload, "filename", None) or "upload"
+                company_uuid = uuid.UUID(user.company_id) if user.company_id else None
+                with SessionLocal() as db:
+                    _load_owned_thread(db, thread_id, user)
+                    _, staged_rec = _save_single_upload(
+                        db=db,
+                        filename=fname,
+                        content=raw_bytes,
+                        uploaded_by=user.email,
+                        company_id=company_uuid,
+                    )
+                    db.commit()
+                    db.refresh(staged_rec)
+                    attached_record_id = str(staged_rec.id)
+                    attached_filename = fname
+    else:
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON body") from exc
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="JSON object expected")
+        message_text = str(body.get("message") or "")
+        wants_stream = bool(body.get("stream", True))
+
+    if not message_text.strip() and not attached_record_id:
+        raise HTTPException(status_code=400, detail="message cannot be empty")
+
+    # Pre-flight validation before opening SSE stream
+    with SessionLocal() as db:
+        _load_owned_thread(db, thread_id, user)
+        check_daily_chat_limit(db, user)
+
+    if not wants_stream:
+        with SessionLocal() as db:
+            return run_chat_turn(
+                db,
+                thread_id=thread_id,
+                user=user,
+                user_message=message_text,
+                attached_record_id=attached_record_id,
+                attached_filename=attached_filename,
+            )
+
+    return StreamingResponse(
+        stream_chat_turn(
+            thread_id=thread_id,
+            user=user,
+            user_message=message_text,
+            attached_record_id=attached_record_id,
+            attached_filename=attached_filename,
+            request=request,
+        ),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/chat/actions/{action_id}/confirm")
+def confirm_chat_action(
+    action_id: str,
+    background_tasks: BackgroundTasks,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        return confirm_pending_action(
+            db,
+            action_id=action_id,
+            user=user,
+            background_tasks=background_tasks,
+        )
+
+
+@app.post("/chat/actions/{action_id}/cancel")
+def cancel_chat_action(
+    action_id: str,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        return cancel_pending_action(db, action_id=action_id, user=user)
+
+
+@app.post("/chat/messages/{message_id}/feedback")
+def submit_chat_feedback(
+    message_id: str,
+    body: ChatFeedbackRequest,
+    user: Annotated[User, Depends(require_role(Role.uploader))],
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        return record_message_feedback(
+            db, message_id=message_id, vote=body.vote, user=user
+        )
