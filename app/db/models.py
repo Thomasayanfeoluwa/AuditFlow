@@ -1,6 +1,6 @@
 """SQLAlchemy 2.0 models. One file, all 15 tables.
 
-Tables (Phase 2):
+Tables:
   batches, documents, records, line_items, reviews, decisions, audit_events,
   connector_log, chunks, agent_steps, chat_threads, chat_messages,
   pending_actions, exports, run_events
@@ -41,9 +41,7 @@ class Base(DeclarativeBase):
     """Declarative base. Every model inherits from this."""
 
 
-# ---------------------------------------------------------------------------
 # batches  (a multi-file upload)
-# ---------------------------------------------------------------------------
 class Batch(Base):
     __tablename__ = "batches"
 
@@ -67,9 +65,7 @@ class Batch(Base):
         nullable=True,
         index=True,
     )
-# ---------------------------------------------------------------------------
 # documents  (one uploaded file)
-# ---------------------------------------------------------------------------
 class Document(Base):
     __tablename__ = "documents"
 
@@ -110,9 +106,7 @@ class Document(Base):
     )
 
 
-# ---------------------------------------------------------------------------
 # records  (the 7 fields + state, one per document for v1)
-# ---------------------------------------------------------------------------
 class Record(Base):
     __tablename__ = "records"
 
@@ -193,9 +187,7 @@ class Record(Base):
     )
 
 
-# ---------------------------------------------------------------------------
 # line_items  (optional, when the document lists them)
-# ---------------------------------------------------------------------------
 class LineItem(Base):
     __tablename__ = "line_items"
 
@@ -220,9 +212,7 @@ class LineItem(Base):
     record: Mapped[Record] = relationship(back_populates="line_items")
 
 
-# ---------------------------------------------------------------------------
 # reviews  (the second reader's opinion, one per record)
-# ---------------------------------------------------------------------------
 class Review(Base):
     __tablename__ = "reviews"
 
@@ -248,9 +238,7 @@ class Review(Base):
     record: Mapped[Record] = relationship(back_populates="review")
 
 
-# ---------------------------------------------------------------------------
-# decisions  (approve / reject / modify — Phase 7B)
-# ---------------------------------------------------------------------------
+# decisions  (approve / reject / modify)
 class Decision(Base):
     __tablename__ = "decisions"
 
@@ -281,9 +269,7 @@ class Decision(Base):
     record: Mapped[Record] = relationship(back_populates="decisions")
 
 
-# ---------------------------------------------------------------------------
 # audit_events  (append-only — cannot be edited)
-# ---------------------------------------------------------------------------
 class AuditEvent(Base):
     __tablename__ = "audit_events"
 
@@ -310,9 +296,7 @@ class AuditEvent(Base):
     )
 
 
-# ---------------------------------------------------------------------------
 # connector_log  (every delivery attempt)
-# ---------------------------------------------------------------------------
 class ConnectorLog(Base):
     __tablename__ = "connector_log"
 
@@ -338,9 +322,7 @@ class ConnectorLog(Base):
     )
 
 
-# ---------------------------------------------------------------------------
 # chunks  (text pieces + embedding vector, feeds search)
-# ---------------------------------------------------------------------------
 class Chunk(Base):
     __tablename__ = "chunks"
     __table_args__ = (UniqueConstraint("record_id", "page_number", "position"),)
@@ -371,9 +353,7 @@ class Chunk(Base):
     document: Mapped[Document] = relationship(back_populates="chunks")
 
 
-# ---------------------------------------------------------------------------
 # agent_steps  (the investigator's tool calls)
-# ---------------------------------------------------------------------------
 class AgentStep(Base):
     __tablename__ = "agent_steps"
 
@@ -397,14 +377,18 @@ class AgentStep(Base):
     )
 
 
-# ---------------------------------------------------------------------------
 # chat_threads  (one conversation)
-# ---------------------------------------------------------------------------
 class ChatThread(Base):
     __tablename__ = "chat_threads"
 
     id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("companies.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     user_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     title: Mapped[str | None] = mapped_column(String(256), nullable=True)
@@ -428,9 +412,7 @@ class ChatThread(Base):
     )
 
 
-# ---------------------------------------------------------------------------
 # chat_messages  (one turn)
-# ---------------------------------------------------------------------------
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
 
@@ -451,6 +433,7 @@ class ChatMessage(Base):
     tool_calls: Mapped[list[dict[str, Any]] | None] = mapped_column(
         JSONB, nullable=True
     )
+    feedback: Mapped[str | None] = mapped_column(String(16), nullable=True)  # up|down
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -458,14 +441,18 @@ class ChatMessage(Base):
     thread: Mapped[ChatThread] = relationship(back_populates="messages")
 
 
-# ---------------------------------------------------------------------------
 # pending_actions  (chat-proposed action awaiting confirmation)
-# ---------------------------------------------------------------------------
 class PendingAction(Base):
     __tablename__ = "pending_actions"
 
     id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("companies.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     thread_id: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True),
@@ -490,10 +477,7 @@ class PendingAction(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-
-# ---------------------------------------------------------------------------
 # exports  (record what was downloaded, by whom, when)
-# ---------------------------------------------------------------------------
 class Export(Base):
     __tablename__ = "exports"
 
@@ -514,9 +498,7 @@ class Export(Base):
     )
 
 
-# ---------------------------------------------------------------------------
 # run_events  (one row per step per document — feeds the pipeline view)
-# ---------------------------------------------------------------------------
 class RunEvent(Base):
     __tablename__ = "run_events"
 
@@ -541,9 +523,7 @@ class RunEvent(Base):
     model_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
-# ---------------------------------------------------------------------------
 # companies, users, company_connectors (multi-tenant workspaces & plugins)
-# ---------------------------------------------------------------------------
 class Company(Base):
     __tablename__ = "companies"
 

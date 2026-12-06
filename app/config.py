@@ -66,5 +66,18 @@ class Settings(BaseSettings):
     reranker_model: str = ""  # dropped: +663 ms latency with 0.000 hit@1 gain
     retrieval_min_score: float = 0.73  # calibrated on 40-question retrieval exam
 
+    # Chat Assistant & Pending Actions
+    chat_model_provider: str = "gemini"  # gemini | groq | nvidia
+    chat_model: str = "gemini-3.5-flash-lite"
+    chat_max_tool_calls: int = 6
+    chat_daily_messages_per_user: int = 100
+    chat_max_cost_usd: float = 0.05
+    pending_action_ttl_minutes: int = 15
+
+    # Observability (LangFuse)
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
+
 
 settings = Settings()
