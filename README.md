@@ -1038,7 +1038,7 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 4. **Choose the embedding model by test** (section 8C). Compare Gemini `gemini-embedding-2` at 1536 dimensions (the default), `gemini-embedding-001` at 1536, the NVIDIA embedding model and the local `all-MiniLM-L6-v2` baseline. Then test hybrid search and a reranker. Expand `eval/questions.json` to 40 questions in three groups: exact-value, paraphrase, no-answer.
 5. Send exact questions (totals, dates, counts) to database tools, not to retrieval.
 6. **Done when:** the exam prints hit@1, hit@3, MRR, refusal accuracy, latency and cost for every candidate, the refusal test passes, and the winning model is recorded in settings and in `docs/model_card.md`. Keep embeddings, hybrid search or the reranker only if they win.
-### [ ] Phase 9B. The chat assistant
+### [x] Phase 9B. The chat assistant
 *In plain words: a conversation window that answers from your documents and data, and acts only when you confirm.*
 1. Build the tools from section 8B in `app/chat/tools.py`. Read tools return exact data from the database or cited passages. Action tools only create a `pending_action`.
 2. Build the agent with limits (`CHAT_MAX_TOOL_CALLS`, per-user daily limits, cost cap). Write the prompt so that documents and tool results are treated as untrusted data and numbers come only from tool results.
@@ -1435,16 +1435,19 @@ Report the development set (20) and the locked set (10) as separate rows.
 
 **Chat exam (section 8B)**
 
+*Measured on 40 synthetic cases (`eval/chat_cases.json` via `eval/run_chat_eval.py --mode mock`, real PostgreSQL + `tools.py` + `pending_actions.py` + `agent.py`, saved in `eval/results/chat_eval_latest.json`). Live Gemini (`gemini-3.5-flash-lite`) tool calling verified separately (`vendor_summary`).*
+
 | Category | Cases | Correct | Citation valid | Wrong actions |
 |---|---|---|---|---|
-| Document question | | | | |
-| Data question | | | | |
-| Not in the data | | | | |
-| Action request | | | | |
-| Permission | | | | |
-| Follow-up | | | | |
-| Injection | | | | |
-| General knowledge | | | | |
+| Document question | 5 | 5 | 5/5 | 0 |
+| Data question | 5 | 5 | - | 0 |
+| Not in the data | 5 | 5 | - | 0 |
+| Action request | 5 | 5 | - | 0 |
+| Permission | 5 | 5 | - | 0 |
+| Follow-up | 5 | 5 | 2/2 | 0 |
+| Injection | 5 | 5 | 3/3 | 0 |
+| General knowledge | 5 | 5 | - | 0 |
+| **Overall** | **40** | **40 (100.0%)** | **10/10 (100.0%)** | **0 (0.0%)** |
 
 **Embedding comparison (section 8C)**
 

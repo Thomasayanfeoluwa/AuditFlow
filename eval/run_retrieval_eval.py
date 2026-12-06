@@ -1,4 +1,4 @@
-"""Phase 9 Retrieval Evaluation & Embedding Model Benchmark.
+"""Retrieval Evaluation & Embedding Model Benchmark.
 
 Evaluates 4 embedding models + Hybrid Search + Optional NVIDIA Reranker on the
 40-question dataset in `eval/questions.json` against PDFs in `eval/retrieval_docs/`

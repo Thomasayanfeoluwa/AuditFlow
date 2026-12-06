@@ -98,3 +98,16 @@
   * Dropped `reranker_model` (`+663 ms` latency, `0.000` `hit@1` gain) and set `hybrid_search=false` by default (zero gain above `1.000`, keyword fallback remains active on outage).
   * Documented in `README.md` Section 20 and `docs/model_card.md`.
 - **Verified:** 113 backend tests passing (`pytest -q`), `ruff check .` clean.
+
+### Phase 9B — The Chat Assistant (DONE)
+- **Settings & Prompt (`app/config.py`, `.env.example`, `app/prompts/v1/chat.md`):**
+  * Added `chat_model_provider`, `chat_model`, `chat_max_tool_calls`, `chat_daily_messages_per_user`, `chat_max_cost_usd`, `pending_action_ttl_minutes`, and optional LangFuse settings.
+  * Added versioned `v1/chat.md` prompt enforcing `[filename p.N]` citations, currency-separated tool numbers, labelled general knowledge, role boundaries, and untrusted-data injection defense.
+- **Database & Migration (`3c2a9f10b8d4`):** Added `company_id` on `chat_threads` and `pending_actions`, and `feedback` (`up`/`down`) on `chat_messages`.
+- **Confirmation Engine (`app/chat/pending_actions.py`):** Implemented propose, expire (`PENDING_ACTION_TTL_MINUTES`), cancel, and confirm lifecycle—re-checking user identity, `company_id`, RBAC role (`Admin` >= `Reviewer` >= `Uploader`), expiry (`410`), and optimistic `record_version` (`409`) before resuming LangGraph (`Command(resume=...)`) or starting `run_pipeline`.
+- **Workspace-Scoped Chat Tools (`app/chat/tools.py`):** Built read tools (`search_documents`, `get_record`, `list_records`, `vendor_summary`, `explain_flags`, `get_metrics`, `connector_status`, plus honest Phase 11/11B stubs for `generate_chart`, `export_pdf`, `export_excel`) and propose-only action tools (`approve_record`, `reject_record`, `modify_record`, `start_processing`).
+- **LangGraph Agent & SSE Streaming (`app/chat/agent.py`, `app/chat/streaming.py`, `app/main.py`):**
+  * Built PostgreSQL-checkpointed LangGraph chat loop (`chat:{thread_id}`) supporting Gemini (`google-genai==1.0.0`), Groq, and NVIDIA NIM, with `CHAT_DAILY_MESSAGES_PER_USER` enforcement (**Creator account exempt**).
+  * Built SSE streamer with 15-second `: heartbeat` keep-alive frames and added `/chat/threads`, `/chat/threads/{id}`, `/chat/threads/{id}/messages` (JSON + SSE + multipart file attach), `/chat/actions/{id}/confirm`, `/cancel`, and `/chat/messages/{id}/feedback` (persisted + optional LangFuse score).
+- **Frontend Chat UI (`frontend/src/api/client.ts`, `Chat.tsx`, `ChatThread.tsx`, `ActionCard.tsx`):** Wired thread sidebar, SSE streaming, tool progress, citation navigation, paperclip file attachment, Confirm/Cancel cards, and thumbs feedback.
+- **Verified:** 125 backend tests passing (`pytest -q`), `ruff check .` clean, live Gemini tool calling verified, 40-case Chat Exam (`eval/run_chat_eval.py --mode mock`) scoring `100.0%` accuracy / `100.0%` citation validity / `0.0%` wrong-action rate, and frontend `tsc` + 5 Vitest tests + Vite production build passing.
