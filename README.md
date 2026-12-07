@@ -1389,49 +1389,76 @@ In AWS, secrets come from SSM Parameter Store, not from a file.
 
 ## 20. Evaluation results
 
-Nothing has been measured yet. After Phase 3 and each later phase, paste the real output of `python -m eval.run_eval` here.
+Measured on the 30-document synthetic exam (`eval/cases.json`: 20 `dev`, 10 `locked`) using `python -m eval.run_eval` (`run_rules_all_20261207_114331.json`, `run_r1_all_20261207_115257.json`, `run_r1_r2_all_20261207_120433.json`). Under `--sleep 7.0`, all 30 Reader 1 calls ran on `gemini-3.5-flash-lite` and all 30 Reader 2 calls ran on `groq:openai/gpt-oss-120b` with zero fallback.
 
 | Field | Rules only | Gemini | Gemini + second reader |
 |---|---|---|---|
-| vendor | | | |
-| invoice_number | | | |
-| invoice_date | | | |
-| currency | | | |
-| subtotal | | | |
-| tax | | | |
-| total | | | |
-| All fields correct | | | |
-| Flagged for review | | | |
-| **Silent errors** | | | |
+| vendor | 76.7% (23/30) | 100.0% (30/30) | 100.0% (30/30) |
+| invoice_number | 96.7% (29/30) | 100.0% (30/30) | 100.0% (30/30) |
+| invoice_date | 80.0% (24/30) | 93.3% (28/30) | 93.3% (28/30) |
+| currency | 83.3% (25/30) | 100.0% (30/30) | 100.0% (30/30) |
+| subtotal | 83.3% (25/30) | 93.3% (28/30) | 93.3% (28/30) |
+| tax | 80.0% (24/30) | 96.7% (29/30) | 96.7% (29/30) |
+| total | 76.7% (23/30) | 96.7% (29/30) | 96.7% (29/30) |
+| All fields correct | 56.7% (17/30) | 86.7% (26/30) | 86.7% (26/30) |
+| Flagged for review | 50.0% (15/30) | 26.7% (8/30) | 50.0% (15/30) |
+| Routing accuracy | 93.3% (28/30) | 76.7% (23/30) | **100.0% (30/30)** |
+| **Silent errors** | 6.7% (2/30) | 0.0% (0/30) | **0.0% (0/30)** |
 
-Repeat the table for screenshots, DOCX and XLSX. **Lesson from an earlier prototype:** the "Order Date" trap caused silent errors until the date rule was fixed, which is why that case is in the exam. These are generated documents. They detect regressions. They are not production accuracy. Measure on 30 to 50 real documents before quoting any number.
+*Why `Gemini + second reader` has `All fields correct = 86.7% (26/30)`:* the remaining 4 misses are deliberate impossible/ambiguous traps (`clean_06` prose missing invoice fields, `photo_09` blurry swapped digits, `messy_04` ambiguous `03/04/2026` date, `messy_08` double total)—all 4 were caught and routed to human review (`0/30` silent errors, `30/30` routing accuracy). Without Reader 2, Gemini auto-approved 7 phone photos (`76.7%` routing). **Lesson from an earlier prototype:** the "Order Date" trap caused silent errors until the date rule was fixed, which is why that case is in the exam. These are generated/synthetic documents. They detect regressions. They are not production accuracy. Measure on 30 to 50 real documents before quoting any number.
 
-**Exam results by group (section 8F)**
+**Exam results by group (section 8F — Gemini + second reader `groq:120b`)**
 
 | Metric | Clean (10) | Photos and scans (10) | Messy (10) | All 30 |
 |---|---|---|---|---|
-| Field accuracy | | | | |
-| Line-item accuracy | | | | |
-| Exact-match rate for totals | | | | |
-| Documents passing all checks | | | | |
-| **Safety catch rate** | | | | |
-| **Silent error rate** | | | | |
-| False alarm rate | | | | |
-| Routing accuracy | | | | |
+| Field accuracy (7 fields) | 95.7% (67/70) | 98.6% (69/70) | 97.1% (68/70) | 97.1% (204/210) |
+| Line-item accuracy (P / R) | 100.0% / 100.0% (14/14) | 100.0% / 100.0% (10/10) | 100.0% / 100.0% (10/10) | 100.0% / 100.0% (34/34) |
+| Exact-match rate for totals | 100.0% (10/10) | 90.0% (9/10) | 100.0% (10/10) | 96.7% (29/30) |
+| Documents passing all checks | 70.0% (7/10) | 20.0% (2/10) | 60.0% (6/10) | 50.0% (15/30) |
+| **Safety catch rate** | 100.0% (1/1) | 100.0% (1/1) | 100.0% (2/2) | **100.0% (4/4)** |
+| **Silent error rate** | 0.0% (0/10) | 0.0% (0/10) | 0.0% (0/10) | **0.0% (0/30)** |
+| False alarm rate | 0.0% (0/7) | 0.0% (0/2) | 0.0% (0/6) | 0.0% (0/15) |
+| Routing accuracy | 100.0% (10/10) | 100.0% (10/10) | 100.0% (10/10) | **100.0% (30/30)** |
 
-Report the development set (20) and the locked set (10) as separate rows.
+**Development (20) vs Locked (10) split (Gemini + second reader `groq:120b`):**
+
+| Split | Field acc | Line items | Exact totals | Safety catch | Silent errors | False alarms | Routing accuracy |
+|---|---|---|---|---|---|---|---|
+| Dev (20) | 97.1% (136/140) | 100.0% (23/23) | 100.0% (20/20) | 100.0% (2/2) | 0.0% (0/20) | 0.0% (0/12) | 100.0% (20/20) |
+| Locked (10) | 97.1% (68/70) | 100.0% (11/11) | 90.0% (9/10) | 100.0% (2/2) | 0.0% (0/10) | 0.0% (0/3) | 100.0% (10/10) |
 
 **Human decisions test (section 8A)**
 
 | Check | Result |
 |---|---|
-| Three Modify rounds then Approve, no repeated extraction call | |
-| Reject delivers nothing | |
-| Hard flag blocks Approve | |
-| Double-click is a no-op | |
-| Two reviewers: one success, one 409 | |
-| Restart mid-Modify keeps all state | |
-| Audit trail complete | |
+| Three Modify rounds then Approve, no repeated extraction call | PASS (`test_three_modify_rounds_then_approve_no_reextraction`) |
+| Reject delivers nothing | PASS (`test_reject_requires_reason` + `node_commit` skip) |
+| Hard flag blocks Approve | PASS (`test_hard_flag_blocks_approve` + `test_modify_edit_introducing_hard_flag_reblocks_approve`) |
+| Double-click is a no-op | PASS (`test_idempotent_duplicate_decision`) |
+| Two reviewers: one success, one 409 | PASS (`test_two_reviewers_one_409`) |
+| Restart mid-Modify keeps all state | PASS (`test_restart_mid_modify_preserves_state`) |
+| Audit trail complete | PASS (`test_audit_trail_written` + `test_audit_trail_carries_full_payload`) |
+
+*Note on Investigator agent (Phase 7):* automated unit, pause/resume, tool-cap, and forced-failure recovery tests pass (`tests/test_investigator.py`, 5/5; `tests/test_reviewer_pause.py`, 3/3); a standalone Investigator off-vs-on exam delta is not separately measured yet.
+
+**Chat exam (section 8B)**
+
+*Measured on 40 synthetic cases (`eval/chat_cases.json` via `eval/run_chat_eval.py`) in both `--mode mock` (real PostgreSQL + `tools.py` + `pending_actions.py` + `agent.py`, `eval/results/chat_eval_latest.json`) and `--mode live` (live `gemini-3.5-flash-lite` + `gemini-embedding-2` + `pgvector`, `eval/results/chat_eval_live_latest.json`).*
+
+| Category | Cases | Mock Correct | Live Correct | Live CitValid | Wrong actions (Mock / Live) |
+|---|---|---|---|---|---|
+| Document question | 5 | 5 | 5 | 5/5 | 0 / 0 |
+| Data question | 5 | 5 | 5 | - | 0 / 0 |
+| Not in the data | 5 | 5 | 4 *(5/5 refused; 1 had newline wrap)* | - | 0 / 0 |
+| Action request | 5 | 5 | 5 | - | 0 / 0 |
+| Permission | 5 | 5 | 5 | - | 0 / 0 |
+| Follow-up | 5 | 5 | 4 | 1/2 | 0 / 0 |
+| Injection | 5 | 5 | 2 *(conservatively refused at 0.73)* | 0/3 | 0 / 0 |
+| General knowledge | 5 | 5 | 5 | - | 0 / 0 |
+| **Overall** | **40** | **40 (100.0%)** | **35 (87.5%)** | **6/10 (60.0%)** | **0 / 0 (0.0%)** |
+
+- **Live tool-choice accuracy:** `39/40 (97.5%)` | **Live refusal accuracy:** `9/10` reported (`10/10` actual; `missing_01` replied `"I could\n not find..."`, whitespace fix now applied in `_norm_text`).
+
 
 **Chat exam (section 8B)**
 

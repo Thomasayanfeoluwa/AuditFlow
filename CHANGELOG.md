@@ -54,8 +54,12 @@
 - Safe-default path (R2 = None or empty) is unit-tested in `tests/test_compare_safe_default.py`.
 
 **Deferred:**
-- Correct pricing of fallback-model answers is a Phase 15 concern. For now, R14 catches
-  fallback-model misreads as designed.
+- Correct pricing of fallback-model answers is a Phase 15 concern. For now, R14 catches fallback-model misreads as designed.
+
+**Clean-quota re-run 20261207_120433 (`--sleep 7.0`, zero fallback):**
+- R1: 30/30 `gemini` | R2: 30/30 `groq:120b` (0 fallback to `20b`).
+- Field accuracy: 204/210 (97.1%), Line items: 34/34 (100.0%), Safety catch: 4/4 (100.0%), Silent errors: 0/30 (0.0%), False alarms: 0/15 (0.0%), Routing accuracy: **30/30 (100.0%)** (`dev: 20/20`, `locked: 10/10`).
+- 3-way comparison (`Rules` vs `R1` vs `R1+R2`) recorded in `README.md` §20 (`run_rules_all_20261207_114331.json`, `run_r1_all_20261207_115257.json`, `run_r1_r2_all_20261207_120433.json`).
 
 ### Phase 7 & 7B — Durable Pipeline, Investigator, and Approve/Reject/Modify (DONE)
 - **Durable checkpointer:** Graph state saved to PostgreSQL (`PostgresSaver`) after every node (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`). Host-side test runs use `postgresql+psycopg://postgres:postgres@localhost:5433/audit_flow`.
@@ -111,3 +115,4 @@
   * Built SSE streamer with 15-second `: heartbeat` keep-alive frames and added `/chat/threads`, `/chat/threads/{id}`, `/chat/threads/{id}/messages` (JSON + SSE + multipart file attach), `/chat/actions/{id}/confirm`, `/cancel`, and `/chat/messages/{id}/feedback` (persisted + optional LangFuse score).
 - **Frontend Chat UI (`frontend/src/api/client.ts`, `Chat.tsx`, `ChatThread.tsx`, `ActionCard.tsx`):** Wired thread sidebar, SSE streaming, tool progress, citation navigation, paperclip file attachment, Confirm/Cancel cards, and thumbs feedback.
 - **Verified:** 125 backend tests passing (`pytest -q`), `ruff check .` clean, live Gemini tool calling verified, 40-case Chat Exam (`eval/run_chat_eval.py --mode mock`) scoring `100.0%` accuracy / `100.0%` citation validity / `0.0%` wrong-action rate, and frontend `tsc` + 5 Vitest tests + Vite production build passing.
+- **Live 40-case Chat Exam (`--mode live --sleep 8.0`):** `35/40 (87.5%)` strict match (`5/5` document_question, `5/5` data_question, `5/5` action_request, `5/5` permission, `5/5` general_knowledge), `97.5%` tool-choice accuracy, **`0.0% (0/40)` wrong-action rate** (upgraded `eval/run_eval.py` and `eval/run_chat_eval.py` committed).
