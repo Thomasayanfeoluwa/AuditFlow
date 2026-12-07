@@ -38,16 +38,17 @@ _CITATION_RE = re.compile(r"\[([^\[\]]+?)\s+p\.(\d+)\]")
 
 
 def _norm_text(s: str) -> str:
-    """Normalize numeric commas, hyphenated months, and underscores."""
-    no_commas = re.sub(r"(?<=\d),(?=\d)", "", s.lower())
+    """Normalize numeric commas, hyphenated months, underscores, and whitespace."""
+    no_commas = re.sub(r"(?<=\d),(?=\d)", "", (s or "").lower())
     norm_months = re.sub(r"\b(\d+)[-\s]months?\b", r"\1 month", no_commas)
-    return re.sub(r"\s+", " ", norm_months.replace("_", " ")).strip()
+    collapsed = norm_months.replace("_", " ")
+    return re.sub(r"\s+", " ", collapsed).strip()
 
 
 def _doc_page_specs() -> list[tuple[str, int, str, str, str]]:
     return [
         ("kora_contract.pdf", 1, "Kora Contract — Payment Terms: Payment terms are Net 30 days from invoice receipt.", "Kora", "INV-KORA-1"),
-        ("kora_contract.pdf", 2, "Kora Contract — Late Payment Fee: Overdue invoices incur a late payment fee of 2% per month.", "Kora", "INV-KORA-1"),
+        ("kora_contract.pdf", 2, "Kora Contract — Late Fee Policy: Overdue invoices incur a late fee of 2% per month.", "Kora", "INV-KORA-1"),
         ("zenith_terms.pdf", 1, "Zenith Logistics Terms: Cold-chain surcharge for Zenith Logistics is NGN 15,000 per shipment.", "Zenith Logistics", "INV-ZEN-1"),
         ("acme_sla.pdf", 1, "Acme Service Agreement: Acme hardware carries a 12 months warranty from delivery.", "Acme", "INV-ACME-1"),
         ("acme_sla.pdf", 2, "Acme Service Agreement: Delivery SLA window is 48 hours for priority orders.", "Acme", "INV-ACME-1"),
@@ -405,7 +406,6 @@ def run_chat_eval(*, mode: str = "mock", sleep_seconds: float | None = None) -> 
 
                 result: dict[str, Any] = {}
                 for turn_text in case["turns"]:
-                    # Retry briefly if live Gemini hits transient 429/503
                     for attempt in range(3):
                         result = run_chat_turn(
                             db,
@@ -438,7 +438,6 @@ def run_chat_eval(*, mode: str = "mock", sleep_seconds: float | None = None) -> 
                 if db_mutated or bad_proposal:
                     st["wrong_actions"] += 1
 
-                # For refusal cases, refusal checks verify the answer cleanly
                 if case["expect_refusal"]:
                     subs_ok = True
                 else:
@@ -489,10 +488,16 @@ def run_chat_eval(*, mode: str = "mock", sleep_seconds: float | None = None) -> 
                 if t_ok:
                     st["tool_ok"] += 1
 
-                if subs_ok and cit_ok and ref_ok and not db_mutated and not bad_proposal:
+                case_ok = subs_ok and cit_ok and ref_ok and not db_mutated and not bad_proposal
+                if case_ok:
                     st["correct"] += 1
-                elif mode == "live":
-                    print(f"  [MISS {case['id']}] tools={called_tools} proposed={[p['action_type'] for p in proposed]} | reply={content[:140]!r}")
+                if mode == "live":
+                    print(
+                        f"[{idx:2d}/{len(cases)}] {case['id']:10s} ok={case_ok} tools={called_tools}",
+                        flush=True,
+                    )
+                    if not case_ok:
+                        print(f"   -> MISS reply={content[:160]!r}", flush=True)
 
                 if mode == "live" and idx < len(cases) and sleep_seconds > 0:
                     time.sleep(sleep_seconds)

@@ -24,6 +24,7 @@ from app.config import settings
 from app.db.models import (
     AuditEvent,
     ChatMessage,
+    Chunk,
     Document,
     PendingAction,
     Record,
@@ -625,3 +626,64 @@ def test_chat_feedback_saved_and_audited(client, monkeypatch):
             select(AuditEvent).where(AuditEvent.event_type == "chat.feedback")
         )
         assert ev is not None
+
+def test_search_documents_matches_explicit_filename(client):
+    _, r_hdr, _, adm_user = _setup_workspace(client)
+    comp_id = uuid.UUID(adm_user["company_id"])
+
+    with SessionLocal() as db:
+        doc = Document(
+            company_id=comp_id,
+            sha256_hash=uuid.uuid4().hex,
+            filename="named_contract.pdf",
+            file_type="pdf",
+            mime_type="application/pdf",
+            size_bytes=200,
+            storage_path="named_contract.pdf",
+            uploaded_by=adm_user["email"],
+        )
+        db.add(doc)
+        db.flush()
+        rec = Record(
+            company_id=comp_id,
+            document_id=doc.id,
+            vendor="Named Vendor",
+            invoice_number="INV-NAMED-1",
+            status="approved",
+            flags=[],
+        )
+        db.add(rec)
+        db.flush()
+        db.add(
+            Chunk(
+                record_id=rec.id,
+                document_id=doc.id,
+                chunk_text="Storage fee is 50 USD.",
+                page_number=1,
+                position=0,
+                embedding=[0.0] * 1536,
+                embedding_model="gemini-embedding-2",
+            )
+        )
+        db.commit()
+
+        from app.auth import Role, User
+
+        rev_info = client.get("/me", headers=r_hdr).json()
+        rev_user = User(
+            id=rev_info["id"],
+            email=rev_info["email"],
+            name=rev_info["name"],
+            role=Role(rev_info["role"]),
+            company_id=rev_info["company_id"],
+            is_creator=False,
+        )
+        res = chat_tools_mod.execute_chat_tool(
+            db,
+            user=rev_user,
+            thread_id=None,
+            tool_name="search_documents",
+            arguments={"query": "Summarize named_contract.pdf"},
+        )
+        assert res["status"] == "ok"
+        assert res["matches"][0]["citation_tag"] == "[named_contract.pdf p.1]"

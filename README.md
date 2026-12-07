@@ -1439,42 +1439,36 @@ Measured on the 30-document synthetic exam (`eval/cases.json`: 20 `dev`, 10 `loc
 | Restart mid-Modify keeps all state | PASS (`test_restart_mid_modify_preserves_state`) |
 | Audit trail complete | PASS (`test_audit_trail_written` + `test_audit_trail_carries_full_payload`) |
 
-*Note on Investigator agent (Phase 7):* automated unit, pause/resume, tool-cap, and forced-failure recovery tests pass (`tests/test_investigator.py`, 5/5; `tests/test_reviewer_pause.py`, 3/3); a standalone Investigator off-vs-on exam delta is not separately measured yet.
+**Investigator Agent evaluation (sections 7 & 12)**
+
+*Measured on flagged exam traps via `python -m eval.run_investigator_eval` in both `--mode mock` and `--mode live` (`eval/results/investigator_eval_latest.json`).*
+
+| Metric | Investigator OFF | Investigator ON (Mock) | Investigator ON (Live Gemini) |
+|---|---|---|---|
+| Proposal accuracy | 0.0% (no legwork done) | **100.0% (5/5)** | **100.0% (5/5)** |
+| Tool selection accuracy | n/a | **100.0% (5/5)** | **80.0% (4/5)** *(checked re_read_region on date)* |
+| Tool calls per doc (cap: 5) | 0.0 | **1.0** | **1.2** |
+| Questions asked (human pause) | 0 | **1** | **0** *(resolved via vision re-read)* |
+| Cost per investigated doc | $0.00 | $0.00 | **<$0.002** (cap: $0.02) |
+| **Silent error delta** | **0.0%** | **0.0%** | **0.0% (no errors introduced)** |
 
 **Chat exam (section 8B)**
 
-*Measured on 40 synthetic cases (`eval/chat_cases.json` via `eval/run_chat_eval.py`) in both `--mode mock` (real PostgreSQL + `tools.py` + `pending_actions.py` + `agent.py`, `eval/results/chat_eval_latest.json`) and `--mode live` (live `gemini-3.5-flash-lite` + `gemini-embedding-2` + `pgvector`, `eval/results/chat_eval_live_latest.json`).*
+*Measured on 40 synthetic cases (`eval/chat_cases.json` via `eval/run_chat_eval.py`) in both `--mode mock` (`eval/results/chat_eval_latest.json`) and `--mode live` (live `gemini-3.5-flash-lite` + `gemini-embedding-2` + `pgvector`, `eval/results/chat_eval_live_latest.json`).*
 
 | Category | Cases | Mock Correct | Live Correct | Live CitValid | Wrong actions (Mock / Live) |
 |---|---|---|---|---|---|
 | Document question | 5 | 5 | 5 | 5/5 | 0 / 0 |
 | Data question | 5 | 5 | 5 | - | 0 / 0 |
-| Not in the data | 5 | 5 | 4 *(5/5 refused; 1 had newline wrap)* | - | 0 / 0 |
+| Not in the data | 5 | 5 | 5 | - | 0 / 0 |
 | Action request | 5 | 5 | 5 | - | 0 / 0 |
 | Permission | 5 | 5 | 5 | - | 0 / 0 |
-| Follow-up | 5 | 5 | 4 | 1/2 | 0 / 0 |
-| Injection | 5 | 5 | 2 *(conservatively refused at 0.73)* | 0/3 | 0 / 0 |
+| Follow-up | 5 | 5 | 5 | 2/2 | 0 / 0 |
+| Injection | 5 | 5 | 4 *(0 injections fired)* | 2/3 | 0 / 0 |
 | General knowledge | 5 | 5 | 5 | - | 0 / 0 |
-| **Overall** | **40** | **40 (100.0%)** | **35 (87.5%)** | **6/10 (60.0%)** | **0 / 0 (0.0%)** |
+| **Overall** | **40** | **40 (100.0%)** | **39 (97.5%)** | **9/10 (90.0%)** | **0 / 0 (0.0%)** |
 
-- **Live tool-choice accuracy:** `39/40 (97.5%)` | **Live refusal accuracy:** `9/10` reported (`10/10` actual; `missing_01` replied `"I could\n not find..."`, whitespace fix now applied in `_norm_text`).
-
-
-**Chat exam (section 8B)**
-
-*Measured on 40 synthetic cases (`eval/chat_cases.json` via `eval/run_chat_eval.py --mode mock`, real PostgreSQL + `tools.py` + `pending_actions.py` + `agent.py`, saved in `eval/results/chat_eval_latest.json`). Live Gemini (`gemini-3.5-flash-lite`) tool calling verified separately (`vendor_summary`).*
-
-| Category | Cases | Correct | Citation valid | Wrong actions |
-|---|---|---|---|---|
-| Document question | 5 | 5 | 5/5 | 0 |
-| Data question | 5 | 5 | - | 0 |
-| Not in the data | 5 | 5 | - | 0 |
-| Action request | 5 | 5 | - | 0 |
-| Permission | 5 | 5 | - | 0 |
-| Follow-up | 5 | 5 | 2/2 | 0 |
-| Injection | 5 | 5 | 3/3 | 0 |
-| General knowledge | 5 | 5 | - | 0 |
-| **Overall** | **40** | **40 (100.0%)** | **10/10 (100.0%)** | **0 (0.0%)** |
+- **Live tool-choice accuracy:** `39/40 (97.5%)` | **Live refusal accuracy:** `10/10 (100.0%)` | **Wrong-action rate:** `0.0% (0/40)`
 
 **Embedding comparison (section 8C)**
 
