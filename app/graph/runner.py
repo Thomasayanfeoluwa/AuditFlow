@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 
+from app.connectors import deliver_approved_record, notify_record_status
 from app.db.models import Document, Record
 from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
@@ -84,6 +85,13 @@ def run_pipeline(record_id: str) -> None:
         record.reader2_model_id = (final.get("r2_model") or "")[:128] or None
         db.commit()
         logger.info("run_pipeline: %s -> %s", record_id, record.status)
+
+        if record.status == "auto_approved":
+            deliver_approved_record(db, record, actor="system")
+        elif record.status in ("needs_review", "needs_review_note", "blocked"):
+            notify_record_status(
+                db, record, event_kind="needs_review", actor="system"
+            )
     except Exception:
         logger.exception("run_pipeline failed for %s", record_id)
         try:

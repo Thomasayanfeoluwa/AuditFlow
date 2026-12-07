@@ -11,14 +11,17 @@ import {
   ChevronRight,
   GitBranch,
   History,
+  Loader2,
   MessageSquare,
   Send,
+  UploadCloud,
 } from "lucide-react";
 import {
   fetchRecordDetail,
   fetchRecordEvents,
   fetchRecordPending,
   fetchRecords,
+  pushRecordToXero,
   submitDecision,
   submitInvestigatorAnswer,
   User,
@@ -70,6 +73,7 @@ export function Review({ user }: ReviewProps) {
   );
   const [answerText, setAnswerText] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [pushingXero, setPushingXero] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -170,6 +174,7 @@ export function Review({ user }: ReviewProps) {
       queryClient.invalidateQueries({ queryKey: ["record-pending", activeId] }),
       queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
       queryClient.invalidateQueries({ queryKey: ["records"] }),
+      queryClient.invalidateQueries({ queryKey: ["connector-logs"] }),
     ]);
   };
 
@@ -235,6 +240,44 @@ export function Review({ user }: ReviewProps) {
     }
   };
 
+  const handlePushXero = async () => {
+    if (!activeId) return;
+    setPushingXero(true);
+    setFeedback(null);
+    try {
+      const res = await pushRecordToXero(activeId);
+      await refreshAll();
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: res.error_message || "Xero push failed.",
+        });
+      } else if (res.status === "skipped") {
+        setFeedback({
+          type: "success",
+          text: "This invoice was already pushed to Xero (skipped duplicate).",
+        });
+      } else if (res.detail?.needs_attention) {
+        setFeedback({
+          type: "error",
+          text: `Draft bill created in Xero (${res.external_id || ""}), but Xero total (${String(res.detail.xero_total)}) differs from ours (${String(res.detail.our_total)}) — needs attention.`,
+        });
+      } else {
+        setFeedback({
+          type: "success",
+          text: `Draft bill pushed to Xero (ID: ${res.external_id || "created"}) with matching total.`,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Xero push failed.",
+      });
+    } finally {
+      setPushingXero(false);
+    }
+  };
+
   if (queueQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -273,6 +316,8 @@ export function Review({ user }: ReviewProps) {
     pending?.is_pending && pending.pending_type === "review";
   const isWaitingQuestion =
     pending?.is_pending && pending.pending_type === "investigator_question";
+  const isApprovedStatus =
+    detail?.status === "approved" || detail?.status === "auto_approved";
 
   return (
     <div className="space-y-4">
@@ -517,8 +562,29 @@ export function Review({ user }: ReviewProps) {
                 onExportNavigate={() => navigate("/downloads")}
               />
             ) : (
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
-                This record is currently <strong className="uppercase">{detail.status.replace(/_/g, " ")}</strong> and is not paused for a review decision.
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
+                <span>
+                  This record is currently{" "}
+                  <strong className="uppercase">
+                    {detail.status.replace(/_/g, " ")}
+                  </strong>{" "}
+                  and is not paused for a review decision.
+                </span>
+                {isApprovedStatus && user.role === "admin" && (
+                  <button
+                    type="button"
+                    disabled={pushingXero}
+                    onClick={handlePushXero}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {pushingXero ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <UploadCloud className="h-3.5 w-3.5" />
+                    )}
+                    <span>Push to Xero (Draft Bill)</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

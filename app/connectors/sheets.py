@@ -59,6 +59,8 @@ def resolve_sheets_settings(
             )
         return False, "", ""
 
+    return False, "", ""
+
     env_url = settings.sheet_webhook_url.strip()
     env_token = settings.sheet_webhook_token.strip()
     return bool(env_url), env_url, env_token

@@ -350,13 +350,75 @@ export async function updateConnector(
   });
 }
 
+export interface ConnectorLogItem {
+  id: string;
+  record_id?: string | null;
+  connector_name: string;
+  status: string;
+  attempt: number;
+  response_payload?: Record<string, unknown> | null;
+  error_message?: string | null;
+  created_at: string;
+}
+
+export interface ConnectorActionResult {
+  ok: boolean;
+  status: string;
+  connector_name?: string;
+  external_id?: string | null;
+  detail?: Record<string, unknown>;
+  error_message?: string | null;
+}
+
 export async function testConnector(
-  connectorType: string
+  connectorType: string,
+  live = true
 ): Promise<{ ok: boolean; message: string }> {
+  const qs = live ? "?live=true" : "";
   return request<{ ok: boolean; message: string }>(
-    `/connectors/${connectorType}/test`,
+    `/connectors/${connectorType}/test${qs}`,
     { method: "POST" }
   );
+}
+
+export async function fetchConnectorLogs(params?: {
+  connector_name?: string;
+  status_filter?: string;
+  limit?: number;
+}): Promise<{ total: number; items: ConnectorLogItem[] }> {
+  const qs = new URLSearchParams();
+  if (params?.connector_name) qs.set("connector_name", params.connector_name);
+  if (params?.status_filter) qs.set("status_filter", params.status_filter);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  return request<{ total: number; items: ConnectorLogItem[] }>(
+    `/connectors/log${query}`
+  );
+}
+
+export async function retryConnectorLogEntry(
+  logId: string
+): Promise<ConnectorActionResult> {
+  return request<ConnectorActionResult>(`/connectors/log/${logId}/retry`, {
+    method: "POST",
+  });
+}
+
+export async function startXeroOAuth(): Promise<{
+  authorize_url: string;
+  redirect_uri: string;
+}> {
+  return request<{ authorize_url: string; redirect_uri: string }>(
+    "/connect/xero"
+  );
+}
+
+export async function pushRecordToXero(
+  recordId: string
+): Promise<ConnectorActionResult> {
+  return request<ConnectorActionResult>(`/records/${recordId}/push/xero`, {
+    method: "POST",
+  });
 }
 
 export async function fetchRecords(params?: {

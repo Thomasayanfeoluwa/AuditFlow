@@ -261,3 +261,81 @@ def test_xero_refreshes_expired_token_and_readonly_lookup():
         verify = verify_xero_connection(db, comp_id, transport=transport)
         assert verify["ok"] is True
         assert "tenant-demo-123" in verify["message"]
+
+def test_agent_check_xero_for_bill_tool(monkeypatch):
+    from app.agent.tools import check_xero_for_bill
+
+    comp_id, rec_id = _seed_xero_record(status="needs_review")
+
+    def _mock_find(db, cid, *, invoice_number, vendor=None, transport=None):
+        assert cid == comp_id
+        assert invoice_number == "INV-1003"
+        assert vendor == "Kora Digital"
+        return {"status": "ok", "found": True, "match_count": 1, "matches": []}
+
+    monkeypatch.setattr("app.connectors.xero.find_xero_bill", _mock_find)
+
+    with SessionLocal() as db:
+        res = check_xero_for_bill(db, rec_id)
+        assert res["status"] == "ok"
+        assert res["found"] is True
+
+def test_chat_push_to_xero_propose_and_confirm(monkeypatch):
+    from app.auth import Role, User
+    from app.chat.pending_actions import confirm_pending_action
+    from app.chat.tools import execute_chat_tool
+    from app.connectors.base import ConnectorResult
+
+    comp_id, rec_id = _seed_xero_record(status="approved")
+
+    reviewer = User(
+        id="u-rev",
+        email="rev@example.com",
+        name="Rev",
+        role=Role.reviewer,
+        company_id=str(comp_id),
+    )
+    admin = User(
+        id="u-adm",
+        email="adm@example.com",
+        name="Adm",
+        role=Role.admin,
+        company_id=str(comp_id),
+    )
+
+    monkeypatch.setattr(
+        "app.chat.pending_actions.push_record_to_xero",
+        lambda _db, _rec, actor="system": ConnectorResult(
+            ok=True,
+            status="success",
+            connector_name="xero",
+            external_id="xero-chat-99",
+            response_payload={"external_id": "xero-chat-99", "total_matched": True},
+        ),
+    )
+
+    with SessionLocal() as db:
+        # Reviewer cannot propose push_to_xero
+        denied = execute_chat_tool(
+            db,
+            user=reviewer,
+            thread_id=None,
+            tool_name="push_to_xero",
+            arguments={"record_id": str(rec_id)},
+        )
+        assert denied["status"] == "forbidden"
+
+        # Admin proposes, then confirms
+        proposed = execute_chat_tool(
+            db,
+            user=admin,
+            thread_id=None,
+            tool_name="push_to_xero",
+            arguments={"record_id": str(rec_id)},
+        )
+        assert proposed["status"] == "pending_confirmation"
+        action_id = proposed["pending_action"]["id"]
+
+        confirmed = confirm_pending_action(db, action_id=action_id, user=admin)
+        assert confirmed["status"] == "confirmed"
+        assert confirmed["xero"]["external_id"] == "xero-chat-99"

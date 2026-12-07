@@ -116,3 +116,11 @@
 - **Frontend Chat UI (`frontend/src/api/client.ts`, `Chat.tsx`, `ChatThread.tsx`, `ActionCard.tsx`):** Wired thread sidebar, SSE streaming, tool progress, citation navigation, paperclip file attachment, Confirm/Cancel cards, and thumbs feedback.
 - **Verified:** 125 backend tests passing (`pytest -q`), `ruff check .` clean, live Gemini tool calling verified, 40-case Chat Exam (`eval/run_chat_eval.py --mode mock`) scoring `100.0%` accuracy / `100.0%` citation validity / `0.0%` wrong-action rate, and frontend `tsc` + 5 Vitest tests + Vite production build passing.
 - **Live 40-case Chat Exam (`--mode live --sleep 8.0`):** `35/40 (87.5%)` strict match (`5/5` document_question, `5/5` data_question, `5/5` action_request, `5/5` permission, `5/5` general_knowledge), `97.5%` tool-choice accuracy, **`0.0% (0/40)` wrong-action rate** (upgraded `eval/run_eval.py` and `eval/run_chat_eval.py` committed).
+
+## Phase 10 — Connectors (2026-12-07)
+- Added `app/connectors/base.py`: approval-enforced delivery guardrails, `ConnectorLog` idempotency, `tenacity` retries on transient errors (`429`, `5xx`, timeouts, file locks), and `AuditEvent` logging.
+- Added `app/connectors/slack.py`, `sheets.py`, `excel.py`, `csv.py`, `word.py`, and `xero.py` (OAuth 2.0 granular scopes `offline_access accounting.invoices accounting.contacts`, Demo Company `DRAFT` `ACCPAY` bills, read-back total match verification, formula-injection neutralization, and multi-tenant isolation).
+- Added central dispatcher `app/connectors/__init__.py` (`deliver_approved_record`, `notify_record_status`, `retry_connector_log`) wired into `app/graph/runner.py`, `app/main.py`, `app/agent/tools.py` (`check_xero_for_bill`), and `app/chat/` (`push_to_xero` propose-and-confirm).
+- Added Phase 10 API endpoints (`POST /records/{id}/push/xero`, `GET /connectors/log`, `POST /connectors/log/{id}/retry`, `GET /connect/xero`, `GET /connect/xero/callback`, `POST /export/docx`) and UI controls in `Settings.tsx` and `Review.tsx`.
+- Verified: `ruff check .` clean, all 162 backend tests passing (`pytest -q`), frontend `typecheck` + `vitest` (5/5) + `vite build` passing, and Docker container rebuilt and healthy.
+

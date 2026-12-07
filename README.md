@@ -1048,7 +1048,7 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 6. Write `eval/chat_cases.json` (about 40 cases, categories in section 8B) and score it.
 7. **Done when:** the chat exam prints correctness, citation validity, refusal correctness and tool-choice accuracy, **the wrong-action rate is zero**, a permission test and an injection test pass, and a conversation survives a restart. `push_to_xero` is added to chat after Phase 10.
 
-### [ ] Phase 10. Connectors
+### [X] Phase 10. Connectors
 *In plain words: send approved results where people work.*
 Rules for all connectors: runs after saving; logs every attempt; retries only on temporary errors (timeouts, 429, 5xx); a record is never delivered twice to the same place; a failure never changes the saved record and raises an alert.
 

@@ -90,8 +90,7 @@ def resolve_excel_path(
             return True, settings.excel_path.strip()
         return False, ""
 
-    env_path = settings.excel_path.strip()
-    return bool(env_path), env_path
+    return False, ""
 
 
 def append_record_to_workbook(

@@ -72,7 +72,7 @@ def resolve_xero_config(
             return True, env_defaults
         return False, {}
 
-    return bool(env_defaults["client_id"]), env_defaults
+    return False, {}
 
 
 def build_xero_authorize_url(

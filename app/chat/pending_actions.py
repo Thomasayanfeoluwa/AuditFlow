@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 import app.hitl.decision as decision_mod
 from app.auth import Role, User, check_and_increment_usage
 from app.config import settings
+from app.connectors import deliver_approved_record, notify_record_status
+from app.connectors.xero import push_record_to_xero
 from app.db.models import AuditEvent, Document, PendingAction, Record
 from app.graph.build import build_graph_persistent
 from app.graph.runner import run_pipeline
@@ -129,7 +131,13 @@ def create_pending_action(
     clean_args = dict(arguments or {})
     company_uuid = uuid.UUID(user.company_id) if user.company_id else None
 
-    if action_type in ("approve_record", "reject_record", "modify_record", "start_processing"):
+    if action_type in (
+        "approve_record",
+        "reject_record",
+        "modify_record",
+        "start_processing",
+        "push_to_xero",
+    ):
         raw_rec_id = clean_args.get("record_id")
         try:
             rec_uuid = uuid.UUID(str(raw_rec_id))
@@ -152,6 +160,17 @@ def create_pending_action(
                 raise HTTPException(status_code=403, detail="Access denied to this record")
             if doc is not None and "filename" not in clean_args:
                 clean_args["filename"] = doc.filename
+        elif action_type == "push_to_xero":
+            if rec.status not in ("approved", "auto_approved"):
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "Only approved invoices can be pushed to Xero "
+                        f"(current status: {rec.status})."
+                    ),
+                )
+            if rec.invoice_number and "invoice_number" not in clean_args:
+                clean_args["invoice_number"] = rec.invoice_number
         else:
             if rec.status in ("approved", "auto_approved", "rejected"):
                 raise HTTPException(
@@ -192,7 +211,11 @@ def create_pending_action(
             ),
             event_type="chat.action_proposed",
             actor=user.email,
-            payload={"action_id": str(row.id) if row.id else None, "action_type": action_type, "arguments": clean_args},
+            payload={
+                "action_id": str(row.id) if row.id else None,
+                "action_type": action_type,
+                "arguments": clean_args,
+            },
         )
     )
     db.commit()
@@ -278,10 +301,48 @@ def confirm_pending_action(
     args = row.arguments or {}
 
     if row.action_type == "push_to_xero":
-        raise HTTPException(
-            status_code=501,
-            detail="Xero connector is not enabled yet (scheduled for Phase 10).",
+        rec_uuid = uuid.UUID(str(args["record_id"]))
+        rec = db.get(Record, rec_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Record not found")
+        if user.company_id and rec.company_id != uuid.UUID(user.company_id):
+            raise HTTPException(status_code=403, detail="Access denied")
+        if rec.status not in ("approved", "auto_approved"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Record must be approved before pushing to Xero (status: {rec.status}).",
+            )
+
+        res = push_record_to_xero(db, rec, actor=user.email)
+        if not res.ok:
+            raise HTTPException(
+                status_code=400,
+                detail=res.error_message or "Failed to push bill to Xero.",
+            )
+
+        row.status = "confirmed"
+        row.confirmed_at = datetime.now(UTC)
+        db.add(
+            AuditEvent(
+                company_id=row.company_id,
+                record_id=rec.id,
+                event_type="chat.action_confirmed",
+                actor=user.email,
+                payload={
+                    "action_id": str(row.id),
+                    "action_type": row.action_type,
+                    "xero_invoice_id": res.external_id,
+                },
+            )
         )
+        db.commit()
+        db.refresh(row)
+        return {
+            "status": "confirmed",
+            "action": format_action_card(row),
+            "record_id": str(rec.id),
+            "xero": res.response_payload,
+        }
 
     if row.action_type == "start_processing":
         rec_uuid = uuid.UUID(str(args["record_id"]))
@@ -351,7 +412,11 @@ def confirm_pending_action(
     if find_existing_decision(db, decision_key) is not None:
         row.status = "confirmed"
         db.commit()
-        return {"status": "confirmed", "action": format_action_card(row), "record_id": record_id_str}
+        return {
+            "status": "confirmed",
+            "action": format_action_card(row),
+            "record_id": record_id_str,
+        }
 
     try:
         payload = validate_payload(
@@ -380,7 +445,9 @@ def confirm_pending_action(
         graph.invoke(Command(resume=payload), config=config)
     except Exception as exc:
         logger.exception("Chat-confirmed decision resume failed: %s", exc)
-        raise HTTPException(status_code=500, detail=f"Decision resume failed: {exc}") from exc
+        raise HTTPException(
+            status_code=500, detail=f"Decision resume failed: {exc}"
+        ) from exc
 
     db.refresh(rec)
     if decision_action == "approve" and rec.status != "approved":
@@ -391,7 +458,11 @@ def confirm_pending_action(
         ]
         detail_msg = (
             "Approval blocked by remaining validation flags: "
-            + ("; ".join(remaining) if remaining else "hard or unreasoned soft flag remains.")
+            + (
+                "; ".join(remaining)
+                if remaining
+                else "hard or unreasoned soft flag remains."
+            )
         )
         raise HTTPException(status_code=422, detail=detail_msg)
 
@@ -424,6 +495,17 @@ def confirm_pending_action(
     )
     db.commit()
     db.refresh(row)
+
+    if decision_action == "approve" and rec.status == "approved":
+        deliver_approved_record(db, rec, actor=user.email)
+    elif decision_action == "reject" and rec.status == "rejected":
+        notify_record_status(
+            db,
+            rec,
+            event_kind="rejected",
+            detail=payload.get("reason"),
+            actor=user.email,
+        )
 
     return {
         "status": "confirmed",

@@ -59,8 +59,7 @@ def resolve_slack_webhook(
             return True, settings.slack_webhook_url.strip()
         return False, ""
 
-    env_url = settings.slack_webhook_url.strip()
-    return bool(env_url), env_url
+    return False, ""
 
 
 def _format_amount(payload: dict[str, Any]) -> str:
