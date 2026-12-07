@@ -257,10 +257,7 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="hidden rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300 sm:inline-flex">
-              Demo data only
-            </span>
-
+            
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
@@ -269,7 +266,7 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
             >
               {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">
-                {dark ? "Light" : "Obsidian"}
+                {dark ? "Light" : "Dark"}
               </span>
             </button>
           </div>
