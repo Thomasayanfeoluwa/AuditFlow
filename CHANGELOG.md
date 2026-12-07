@@ -87,7 +87,7 @@
   * Added `/signup`, `/sandbox`, `/signin`, `/me`, `/users` (GET/POST/PATCH), `/connectors` (GET/PUT/POST test with secret masking), `/records`, `/records/{id}`, `/document`, `/pending`, `/events` (JSON + SSE), `/pipeline/overview`, `/audit`, `/batches` (POST/GET).
   * Updated `Dockerfile` with `libmagic1` and `tesseract-ocr`.
 - **Frontend App (`frontend/`) & Reviewer Guide (`docs/reviewer_guide.md`):**
-  * Selectable **Obsidian Black** (`#09090b` / `#111113`) and **Executive Crisp Light** (`#f8fafc` / `#ffffff`) themes.
+  * Selectable **Dark** (`#09090b` / `#111113`) and **Executive Crisp Light** (`#f8fafc` / `#ffffff`) themes.
   * Built all 9 pages (`SignIn`, `Inbox`, `Review`, `Pipeline`, `Chat` shell, `Dashboard`, `Downloads`, `Settings`, `Audit`) with unified Icon + Word status badges, live usage meter, `DocumentViewer`, `FieldEditor`, `DecisionBar` (`A`/`R`/`M`/`J`/`K`/`/` shortcuts), interactive `@xyflow/react` pipeline flowchart, Admin Team & Plugins tabs, and `docs/reviewer_guide.md`.
 - **Verified:** 88 backend tests (`pytest -q`), `ruff check .` clean, 5 frontend component tests (`vitest`), `tsc --noEmit` + Vite production build, and Playwright E2E (`e2e/workflow.spec.ts`) passing against live Docker stack.
 

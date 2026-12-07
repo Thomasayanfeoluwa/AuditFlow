@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
@@ -17,6 +18,7 @@ from app.chat.pending_actions import create_pending_action, format_action_card
 from app.config import settings
 from app.db.models import (
     AgentStep,
+    Chunk,
     CompanyConnector,
     Document,
     LineItem,
@@ -313,6 +315,12 @@ def _resolve_record(
     return None, None, "Provide either record_id or invoice_number."
 
 
+_FILENAME_IN_QUERY_RE = re.compile(
+    r"\b([\w.\-]+\.(?:pdf|png|jpg|jpeg|webp|docx|xlsx|csv|txt))\b",
+    re.IGNORECASE,
+)
+
+
 def _tool_search_documents(
     db: Session,
     user: User,
@@ -336,6 +344,59 @@ def _tool_search_documents(
 
     comp = _company_uuid(user)
     safe_top_k = max(1, min(int(top_k or 5), 10))
+
+    # Explicit filename match (e.g. "Summarize malicious_trap.pdf")
+    named_files = _FILENAME_IN_QUERY_RE.findall(cleaned)
+    if named_files and rec_uuid is None:
+        doc_stmt = (
+            select(Record, Document)
+            .join(Document, Record.document_id == Document.id)
+            .where(Document.filename.ilike(named_files[0]))
+        )
+        doc_stmt = _apply_scope(doc_stmt, user)
+        matched_doc = db.execute(doc_stmt).first()
+        if matched_doc is not None:
+            matched_rec, matched_file = matched_doc
+            chunk_rows = db.scalars(
+                select(Chunk)
+                .where(Chunk.record_id == matched_rec.id)
+                .order_by(Chunk.page_number.asc(), Chunk.position.asc())
+                .limit(safe_top_k)
+            ).all()
+            if chunk_rows:
+                matches = []
+                citations = []
+                seen_pages: set[int] = set()
+                for ch in chunk_rows:
+                    page = ch.page_number or 1
+                    matches.append(
+                        {
+                            "citation_tag": f"[{matched_file.filename} p.{page}]",
+                            "record_id": str(matched_rec.id),
+                            "filename": matched_file.filename,
+                            "page_number": page,
+                            "score": 1.0,
+                            "text": ch.chunk_text[:800],
+                        }
+                    )
+                    if page not in seen_pages:
+                        seen_pages.add(page)
+                        citations.append(
+                            {
+                                "label": f"{matched_file.filename} p.{page}",
+                                "recordId": str(matched_rec.id),
+                                "documentId": str(matched_file.id),
+                                "filename": matched_file.filename,
+                                "page_number": page,
+                            }
+                        )
+                return {
+                    "status": "ok",
+                    "matches": matches,
+                    "citations": citations,
+                    "used_keyword_fallback": False,
+                }
+
     res = search_hybrid(
         db,
         cleaned,
@@ -347,7 +408,6 @@ def _tool_search_documents(
     )
 
     chunks = res.chunks
-    # Enforce uploader ownership on document chunks
     if user.role == Role.uploader and chunks:
         doc_ids = {c.document_id for c in chunks}
         allowed_ids = set(
