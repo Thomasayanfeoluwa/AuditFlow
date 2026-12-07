@@ -1,20 +1,28 @@
 """HTTP routes only. Business logic lives in the modules under app/."""
 
-from __future__ import annotations
-
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
 import logging
+import time
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    RedirectResponse,
+    StreamingResponse,
+)
 from langgraph.types import Command
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 import app.hitl.decision as decision_mod
 from app.auth import (
@@ -43,6 +51,22 @@ from app.chat.pending_actions import (
 )
 from app.chat.streaming import stream_chat_turn
 from app.config import settings
+from app.connectors import (
+    deliver_approved_record,
+    notify_record_status,
+    retry_connector_log,
+)
+from app.connectors.excel import verify_excel_workbook
+from app.connectors.sheets import verify_sheets_webhook
+from app.connectors.slack import verify_slack_webhook
+from app.connectors.word import export_word_report, verify_word_template
+from app.connectors.xero import (
+    build_xero_authorize_url,
+    exchange_xero_code,
+    push_record_to_xero,
+    resolve_xero_config,
+    verify_xero_connection,
+)
 from app.db.models import (
     AgentStep,
     AuditEvent,
@@ -50,6 +74,7 @@ from app.db.models import (
     ChatThread,
     Company,
     CompanyConnector,
+    ConnectorLog,
     Decision,
     Document,
     LineItem,
@@ -94,6 +119,7 @@ _SECRET_CONFIG_KEYS = {
     "client_secret",
     "api_key",
     "access_token",
+    "refresh_token",
 }
 
 
@@ -510,10 +536,47 @@ def update_connector(
         }
 
 
+def _sign_xero_state(company_id: str, actor_email: str) -> str:
+    payload = json.dumps(
+        {
+            "company_id": company_id,
+            "actor": actor_email,
+            "exp": int(time.time()) + 600,
+        },
+        separators=(",", ":"),
+    ).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+    sig = hmac.new(
+        settings.auth_secret.encode("utf-8"),
+        b64.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_xero_state(state: str) -> dict[str, Any]:
+    if "." not in state:
+        raise HTTPException(status_code=400, detail="Invalid OAuth state")
+    b64, sig = state.rsplit(".", 1)
+    expected = hmac.new(
+        settings.auth_secret.encode("utf-8"),
+        b64.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state signature")
+    pad = "=" * (-len(b64) % 4)
+    data = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
+    if int(data.get("exp", 0)) < int(time.time()):
+        raise HTTPException(status_code=400, detail="OAuth state expired")
+    return data
+
+
 @app.post("/connectors/{connector_type}/test")
 def test_connector(
     connector_type: str,
     admin: Annotated[User, Depends(require_role(Role.admin))],
+    live: bool = False,
 ) -> dict[str, Any]:
     if connector_type not in _ALLOWED_CONNECTORS:
         raise HTTPException(status_code=400, detail="Unsupported connector type")
@@ -531,22 +594,378 @@ def test_connector(
         if row is None or not row.enabled:
             return {
                 "ok": False,
-                "message": f"{connector_type.title()} is not enabled yet. Save settings and enable it first.",
+                "message": (
+                    f"{connector_type.title()} is not enabled yet. "
+                    "Save settings and enable it first."
+                ),
             }
+
+        cfg = dict(row.config or {})
+        result: dict[str, Any]
+        if connector_type == "slack":
+            url = str(cfg.get("webhook_url") or "").strip()
+            if live:
+                result = verify_slack_webhook(url)
+            elif url.startswith(("https://", "http://")):
+                result = {"ok": True, "message": "Slack configuration saved and verified."}
+            else:
+                result = {"ok": False, "message": "Slack webhook_url must start with https://"}
+        elif connector_type == "sheets":
+            url = str(cfg.get("webhook_url") or "").strip()
+            tok = str(cfg.get("shared_token") or "").strip()
+            if live:
+                result = verify_sheets_webhook(url, tok)
+            elif url.startswith(("https://", "http://")) and tok:
+                result = {"ok": True, "message": "Google Sheets configuration saved and verified."}
+            else:
+                result = {
+                    "ok": False,
+                    "message": "Google Sheets requires both webhook_url and shared_token.",
+                }
+        elif connector_type == "excel":
+            wb_path = str(cfg.get("workbook_path") or settings.excel_path).strip()
+            result = verify_excel_workbook(wb_path)
+        elif connector_type == "word":
+            tpl = str(cfg.get("template_path") or "").strip()
+            result = verify_word_template(tpl)
+        else:  # xero
+            if live:
+                result = verify_xero_connection(db, company_uuid)
+            elif cfg.get("client_id") and cfg.get("client_secret"):
+                result = {
+                    "ok": True,
+                    "message": "Xero client credentials saved. Use Connect Xero to authorize Demo Company.",
+                }
+            else:
+                result = {
+                    "ok": False,
+                    "message": "Xero client_id and client_secret are required.",
+                }
 
         db.add(
             AuditEvent(
                 company_id=company_uuid,
                 event_type="connector.tested",
                 actor=admin.email,
-                payload={"connector": connector_type, "result": "config_valid"},
+                payload={
+                    "connector": connector_type,
+                    "live": live,
+                    "ok": bool(result.get("ok")),
+                },
             )
         )
         db.commit()
+        return result
+
+
+@app.get("/connectors/log")
+def list_connector_logs(
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+    connector_name: str | None = None,
+    status_filter: str | None = None,
+    record_id: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    safe_limit = max(1, min(limit, 200))
+    with SessionLocal() as db:
+        stmt = select(ConnectorLog).outerjoin(
+            Record, ConnectorLog.record_id == Record.id
+        )
+        count_stmt = select(func.count(ConnectorLog.id)).outerjoin(
+            Record, ConnectorLog.record_id == Record.id
+        )
+
+        if admin.company_id:
+            comp_uuid = uuid.UUID(admin.company_id)
+            scope = or_(
+                Record.company_id == comp_uuid,
+                ConnectorLog.request_payload["company_id"].astext == str(comp_uuid),
+            )
+            stmt = stmt.where(scope)
+            count_stmt = count_stmt.where(scope)
+
+        if connector_name:
+            stmt = stmt.where(ConnectorLog.connector_name == connector_name.strip())
+            count_stmt = count_stmt.where(
+                ConnectorLog.connector_name == connector_name.strip()
+            )
+        if status_filter:
+            stmt = stmt.where(ConnectorLog.status == status_filter.strip())
+            count_stmt = count_stmt.where(
+                ConnectorLog.status == status_filter.strip()
+            )
+        if record_id:
+            try:
+                rec_uuid = uuid.UUID(record_id)
+            except (ValueError, TypeError) as exc:
+                raise HTTPException(status_code=400, detail="invalid record_id") from exc
+            stmt = stmt.where(ConnectorLog.record_id == rec_uuid)
+            count_stmt = count_stmt.where(ConnectorLog.record_id == rec_uuid)
+
+        total = db.scalar(count_stmt) or 0
+        rows = db.scalars(
+            stmt.order_by(ConnectorLog.created_at.desc()).offset(offset).limit(safe_limit)
+        ).all()
+
         return {
-            "ok": True,
-            "message": f"{connector_type.title()} configuration saved and verified.",
+            "total": total,
+            "items": [
+                {
+                    "id": str(row.id),
+                    "record_id": str(row.record_id) if row.record_id else None,
+                    "connector_name": row.connector_name,
+                    "status": row.status,
+                    "attempt": row.attempt,
+                    "response_payload": row.response_payload,
+                    "error_message": row.error_message,
+                    "created_at": row.created_at.isoformat(),
+                }
+                for row in rows
+            ],
         }
+
+
+@app.post("/connectors/log/{log_id}/retry")
+def retry_failed_connector(
+    log_id: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    try:
+        log_uuid = uuid.UUID(log_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid log_id") from exc
+
+    with SessionLocal() as db:
+        log_row = db.get(ConnectorLog, log_uuid)
+        if log_row is None:
+            raise HTTPException(status_code=404, detail="Connector log entry not found")
+        if log_row.record_id is not None:
+            rec = db.get(Record, log_row.record_id)
+            if (
+                rec is not None
+                and admin.company_id
+                and rec.company_id != uuid.UUID(admin.company_id)
+            ):
+                raise HTTPException(status_code=403, detail="Access denied")
+
+        res = retry_connector_log(db, log_row, actor=admin.email)
+        return {
+            "ok": res.ok,
+            "status": res.status,
+            "connector_name": res.connector_name,
+            "external_id": res.external_id,
+            "detail": res.response_payload,
+            "error_message": res.error_message,
+        }
+
+
+@app.post("/records/{record_id}/push/xero")
+def push_record_xero_route(
+    record_id: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    try:
+        record_uuid = uuid.UUID(record_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+    with SessionLocal() as db:
+        rec = db.get(Record, record_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="record not found")
+        if admin.company_id and rec.company_id != uuid.UUID(admin.company_id):
+            raise HTTPException(status_code=403, detail="Access denied")
+        if rec.status not in ("approved", "auto_approved"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Record must be approved before pushing to Xero (status: {rec.status})",
+            )
+
+        res = push_record_to_xero(db, rec, actor=admin.email)
+        if res.status == "failed":
+            notify_record_status(
+                db,
+                rec,
+                event_kind="delivery_failed",
+                detail=f"xero: {res.error_message}",
+                actor=admin.email,
+            )
+        elif res.response_payload.get("needs_attention"):
+            notify_record_status(
+                db,
+                rec,
+                event_kind="delivery_failed",
+                detail=(
+                    f"xero total mismatch (ours={res.response_payload.get('our_total')}, "
+                    f"xero={res.response_payload.get('xero_total')})"
+                ),
+                actor=admin.email,
+            )
+
+        return {
+            "ok": res.ok,
+            "status": res.status,
+            "external_id": res.external_id,
+            "detail": res.response_payload,
+            "error_message": res.error_message,
+        }
+
+
+@app.get("/connect/xero")
+def start_xero_oauth(
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+    redirect: bool = False,
+):
+    if not admin.company_id:
+        raise HTTPException(status_code=400, detail="Admin has no company workspace")
+    company_uuid = uuid.UUID(admin.company_id)
+    with SessionLocal() as db:
+        _, cfg = resolve_xero_config(db, company_uuid)
+        client_id = str(cfg.get("client_id") or settings.xero_client_id).strip()
+        redirect_uri = str(
+            cfg.get("redirect_uri") or settings.xero_redirect_uri
+        ).strip()
+
+    if not client_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Xero client_id is missing. Save it in Settings or .env first.",
+        )
+
+    state = _sign_xero_state(admin.company_id, admin.email)
+    auth_url = build_xero_authorize_url(client_id, redirect_uri, state=state)
+    if redirect:
+        return RedirectResponse(auth_url)
+    return {"authorize_url": auth_url, "redirect_uri": redirect_uri}
+
+
+def _handle_xero_callback(code: str, state: str) -> HTMLResponse:
+    state_data = _verify_xero_state(state)
+    company_id = str(state_data.get("company_id") or "")
+    actor = str(state_data.get("actor") or "admin")
+    if not company_id:
+        raise HTTPException(status_code=400, detail="Missing company_id in state")
+    company_uuid = uuid.UUID(company_id)
+
+    with SessionLocal() as db:
+        _, cfg = resolve_xero_config(db, company_uuid)
+        client_id = str(cfg.get("client_id") or settings.xero_client_id).strip()
+        client_secret = str(
+            cfg.get("client_secret") or settings.xero_client_secret
+        ).strip()
+        redirect_uri = str(
+            cfg.get("redirect_uri") or settings.xero_redirect_uri
+        ).strip()
+        if not client_id or not client_secret:
+            raise HTTPException(
+                status_code=400, detail="Xero client_id/client_secret not configured"
+            )
+
+        tokens = exchange_xero_code(
+            client_id=client_id,
+            client_secret=client_secret,
+            code=code,
+            redirect_uri=redirect_uri,
+        )
+
+        row = db.scalar(
+            select(CompanyConnector).where(
+                CompanyConnector.company_id == company_uuid,
+                CompanyConnector.connector_type == "xero",
+            )
+        )
+        if row is None:
+            row = CompanyConnector(
+                company_id=company_uuid,
+                connector_type="xero",
+                enabled=True,
+                config={**cfg, **tokens},
+            )
+            db.add(row)
+        else:
+            merged = dict(row.config or {})
+            merged.update(tokens)
+            row.enabled = True
+            row.config = merged
+
+        db.add(
+            AuditEvent(
+                company_id=company_uuid,
+                event_type="xero.connected",
+                actor=actor,
+                payload={
+                    "tenant_id": tokens.get("tenant_id"),
+                    "tenant_name": tokens.get("tenant_name"),
+                },
+            )
+        )
+        db.commit()
+
+    tenant_id = tokens.get("tenant_id") or ""
+    tenant_name = tokens.get("tenant_name") or "Xero Organisation"
+    return HTMLResponse(
+        content=(
+            "<html><body style='font-family:sans-serif;padding:2rem;'>"
+            "<h2>Xero Connected!</h2>"
+            f"<p><strong>Organisation:</strong> {tenant_name}</p>"
+            f"<p><strong>Tenant ID:</strong> <code>{tenant_id}</code></p>"
+            "<p>Tokens are saved safely in AuditFlow. You can close this window.</p>"
+            "</body></html>"
+        )
+    )
+
+
+@app.get("/connect/xero/callback")
+def xero_oauth_callback(code: str, state: str):
+    return _handle_xero_callback(code, state)
+
+
+@app.get("/callback")
+def xero_oauth_callback_alias(code: str, state: str):
+    return _handle_xero_callback(code, state)
+
+
+@app.post("/export/docx")
+def export_docx_report(
+    user: Annotated[User, Depends(require_role(Role.reviewer))],
+    status_filter: str | None = None,
+):
+    company_uuid = uuid.UUID(user.company_id) if user.company_id else None
+    with SessionLocal() as db:
+        stmt = select(Record)
+        if company_uuid is not None:
+            stmt = stmt.where(Record.company_id == company_uuid)
+        if status_filter:
+            stmt = stmt.where(Record.status == status_filter.strip())
+        else:
+            stmt = stmt.where(Record.status.in_(["approved", "auto_approved"]))
+
+        records = list(db.scalars(stmt.order_by(Record.created_at.desc())).all())
+        ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+        tag = str(company_uuid)[:8] if company_uuid else "all"
+        out_path = Path("output") / f"auditflow_report_{tag}_{ts}.docx"
+
+        res = export_word_report(
+            db,
+            company_id=company_uuid,
+            output_path=out_path,
+            records=records,
+            actor=user.email,
+        )
+        if not res.ok:
+            raise HTTPException(
+                status_code=500,
+                detail=res.error_message or "Could not generate Word report.",
+            )
+
+    return FileResponse(
+        path=out_path,
+        media_type=(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ),
+        filename=out_path.name,
+    )
 
 
 # Records & Review routes (company-scoped)
@@ -1101,6 +1520,17 @@ def submit_decision(
                     "edits": payload.get("edits"),
                 },
             )
+            db.refresh(record)
+            if record.status == "approved":
+                deliver_approved_record(db, record, actor=payload["user_id"])
+            elif record.status == "rejected":
+                notify_record_status(
+                    db,
+                    record,
+                    event_kind="rejected",
+                    detail=payload.get("reason"),
+                    actor=payload["user_id"],
+                )
     finally:
         db.close()
 
@@ -1231,7 +1661,7 @@ def ask_documents(
     }
 
 
-# Chat Assistant routes (Phase 9B)
+# Chat Assistant routes
 
 def _load_owned_thread(
     db: Any, thread_id: str, user: User

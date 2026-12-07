@@ -1,0 +1,227 @@
+"""Central connector dispatcher, status notifier, and retry router."""
+
+from __future__ import annotations
+
+import logging
+
+import httpx
+from sqlalchemy.orm import Session
+
+from app.connectors.base import APPROVED_RECORD_STATUSES, ConnectorResult
+from app.connectors.excel import send_to_excel
+from app.connectors.sheets import send_to_sheets
+from app.connectors.slack import send_slack_notification
+from app.connectors.xero import push_record_to_xero, resolve_xero_config
+from app.db.models import ConnectorLog, Record
+
+logger = logging.getLogger("app.connectors.dispatch")
+
+
+def notify_record_status(
+    db: Session,
+    record: Record,
+    *,
+    event_kind: str,
+    detail: str | None = None,
+    actor: str = "system",
+    fast_retry_for_tests: bool = False,
+    transport: httpx.BaseTransport | None = None,
+) -> ConnectorResult | None:
+    """Safely send a Slack status alert without ever breaking the caller."""
+    try:
+        return send_slack_notification(
+            db,
+            record,
+            event_kind=event_kind,
+            detail=detail,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+            transport=transport,
+        )
+    except Exception as exc:
+        logger.warning(
+            "notify_record_status(%s) failed unexpectedly for %s: %s",
+            event_kind,
+            record.id,
+            exc,
+        )
+        return None
+
+
+def deliver_approved_record(
+    db: Session,
+    record: Record,
+    *,
+    actor: str = "system",
+    fast_retry_for_tests: bool = False,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, ConnectorResult]:
+    """Run all enabled post-approval connectors for an approved Record.
+
+    Never raises out and never mutates the saved Record. If any downstream
+    connector fails (or Xero reports a total mismatch), raises a Slack alert.
+    """
+    if record.status not in APPROVED_RECORD_STATUSES:
+        return {}
+
+    results: dict[str, ConnectorResult] = {}
+
+    # 1. Google Sheets
+    try:
+        results["sheets"] = send_to_sheets(
+            db,
+            record,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+            transport=transport,
+        )
+    except Exception as exc:
+        logger.warning("Sheets dispatch error for %s: %s", record.id, exc)
+        results["sheets"] = ConnectorResult(
+            ok=False, status="failed", connector_name="sheets", error_message=str(exc)
+        )
+
+    # 2. Excel workbook
+    try:
+        results["excel"] = send_to_excel(
+            db,
+            record,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+        )
+    except Exception as exc:
+        logger.warning("Excel dispatch error for %s: %s", record.id, exc)
+        results["excel"] = ConnectorResult(
+            ok=False, status="failed", connector_name="excel", error_message=str(exc)
+        )
+
+    # 3. Xero (ONLY when auto_push is explicitly enabled; OFF by default)
+    xero_enabled, xero_cfg = resolve_xero_config(db, record.company_id)
+    if xero_enabled and bool(xero_cfg.get("auto_push", False)):
+        try:
+            results["xero"] = push_record_to_xero(
+                db,
+                record,
+                actor=actor,
+                fast_retry_for_tests=fast_retry_for_tests,
+                transport=transport,
+            )
+        except Exception as exc:
+            logger.warning("Xero auto-push error for %s: %s", record.id, exc)
+            results["xero"] = ConnectorResult(
+                ok=False, status="failed", connector_name="xero", error_message=str(exc)
+            )
+
+    # 4. Slack saved notification
+    results["slack"] = notify_record_status(
+        db,
+        record,
+        event_kind="saved",
+        actor=actor,
+        fast_retry_for_tests=fast_retry_for_tests,
+        transport=transport,
+    ) or ConnectorResult(ok=False, status="failed", connector_name="slack")
+
+    # 5. Alert on any failed connector or Xero total mismatch
+    alert_reasons: list[str] = []
+    for name, res in results.items():
+        if name == "slack":
+            continue
+        if res.status == "failed":
+            alert_reasons.append(f"{name}: {res.error_message or 'failed'}")
+        elif name == "xero" and res.response_payload.get("needs_attention"):
+            alert_reasons.append(
+                "xero total mismatch "
+                f"(ours={res.response_payload.get('our_total')}, "
+                f"xero={res.response_payload.get('xero_total')})"
+            )
+
+    if alert_reasons:
+        notify_record_status(
+            db,
+            record,
+            event_kind="delivery_failed",
+            detail="; ".join(alert_reasons),
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+            transport=transport,
+        )
+
+    return results
+
+
+def retry_connector_log(
+    db: Session,
+    log_row: ConnectorLog,
+    *,
+    actor: str = "admin",
+    fast_retry_for_tests: bool = False,
+    transport: httpx.BaseTransport | None = None,
+) -> ConnectorResult:
+    """Retry a previously failed connector delivery from a ConnectorLog row."""
+    if log_row.record_id is None:
+        return ConnectorResult(
+            ok=False,
+            status="failed",
+            connector_name=log_row.connector_name,
+            error_message="This connector log entry is not tied to an invoice record.",
+        )
+
+    record = db.get(Record, log_row.record_id)
+    if record is None:
+        return ConnectorResult(
+            ok=False,
+            status="failed",
+            connector_name=log_row.connector_name,
+            error_message="Target invoice record no longer exists.",
+        )
+
+    cname = log_row.connector_name
+    if cname == "sheets":
+        return send_to_sheets(
+            db,
+            record,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+            transport=transport,
+        )
+    if cname == "excel":
+        return send_to_excel(
+            db,
+            record,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+        )
+    if cname == "xero":
+        return push_record_to_xero(
+            db,
+            record,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+            transport=transport,
+        )
+    if cname == "slack" or cname.startswith("slack:"):
+        event_kind = "saved" if cname == "slack" else cname.split(":", 1)[1]
+        return send_slack_notification(
+            db,
+            record,
+            event_kind=event_kind,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+            transport=transport,
+        )
+
+    return ConnectorResult(
+        ok=False,
+        status="failed",
+        connector_name=cname,
+        error_message=f"Retry is not supported for connector '{cname}'.",
+    )
+
+
+__all__ = [
+    "ConnectorResult",
+    "deliver_approved_record",
+    "notify_record_status",
+    "retry_connector_log",
+]

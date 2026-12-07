@@ -47,6 +47,7 @@ ACTION_TOOL_NAMES = {
     "reject_record",
     "modify_record",
     "start_processing",
+    "push_to_xero",
 }
 
 # Provider-agnostic tool schemas (converted to Gemini / OpenAI tool specs in agent.py)
@@ -252,6 +253,20 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
                 "record_id": {"type": "string", "description": "Pending record UUID."},
             },
             "required": ["record_id"],
+        },
+    },
+    {
+        "name": "push_to_xero",
+        "description": (
+            "Propose pushing an approved invoice as a DRAFT bill to Xero. "
+            "Admin role required. Creates a confirmation card; never pushes directly."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "record_id": {"type": "string", "description": "Record UUID."},
+                "invoice_number": {"type": "string", "description": "Invoice number."},
+            },
         },
     },
 ]
@@ -778,6 +793,60 @@ def _tool_start_processing(
     }
 
 
+def _tool_push_to_xero(
+    db: Session,
+    user: User,
+    *,
+    thread_id: uuid.UUID | None,
+    record_id: str | None = None,
+    invoice_number: str | None = None,
+    **_: Any,
+) -> dict[str, Any]:
+    rec, _, err = _resolve_record(
+        db, user, record_id=record_id, invoice_number=invoice_number
+    )
+    if err or rec is None:
+        return {"status": "not_found", "error": err or "Record not found"}
+
+    if rec.status not in ("approved", "auto_approved"):
+        return {
+            "status": "error",
+            "error": (
+                f"Only approved invoices can be pushed to Xero "
+                f"(current status: {rec.status})."
+            ),
+        }
+
+    args: dict[str, Any] = {
+        "record_id": str(rec.id),
+        "invoice_number": rec.invoice_number,
+        "vendor": rec.vendor,
+        "currency": rec.currency,
+        "total": str(rec.total) if rec.total is not None else None,
+    }
+    try:
+        pending = create_pending_action(
+            db,
+            user=user,
+            thread_id=thread_id,
+            action_type="push_to_xero",
+            arguments=args,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return {"status": "forbidden", "error": str(exc.detail)}
+        return {"status": "error", "error": str(exc.detail)}
+
+    return {
+        "status": "pending_confirmation",
+        "message": (
+            "Confirmation card created to push a DRAFT bill to Xero. "
+            "Do NOT say it has been pushed; tell the user to click Confirm."
+        ),
+        "pending_action": format_action_card(pending),
+    }
+
+
 _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "search_documents": lambda db, user, tid, **kw: _tool_search_documents(db, user, **kw),
     "get_record": lambda db, user, tid, **kw: _tool_get_record(db, user, **kw),
@@ -799,6 +868,9 @@ _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
         db, user, thread_id=tid, action_type="modify_record", **kw
     ),
     "start_processing": lambda db, user, tid, **kw: _tool_start_processing(
+        db, user, thread_id=tid, **kw
+    ),
+    "push_to_xero": lambda db, user, tid, **kw: _tool_push_to_xero(
         db, user, thread_id=tid, **kw
     ),
 }

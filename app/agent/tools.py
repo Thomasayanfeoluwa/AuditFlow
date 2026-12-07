@@ -1,8 +1,7 @@
 """Read-only tools for the investigator agent.
 
 Every tool returns a plain dict. None writes to the database, approves,
-sends, or mutates state. The two stub tools (search_document,
-check_xero_for_bill) return a status dict explaining what is not yet wired.
+sends, or mutates state.
 """
 
 from __future__ import annotations
@@ -184,12 +183,35 @@ def search_document(
 def check_xero_for_bill(
     db: Session, record_id: uuid.UUID, invoice_number: str | None = None
 ) -> dict[str, Any]:
-    return {
-        "status": "not_available",
-        "reason": "not_connected",
-        "note": "Xero read-only lookup will be wired when the connector step lands.",
-        "invoice_number": invoice_number,
-    }
+    from app.connectors.xero import find_xero_bill
+
+    rec = db.get(Record, record_id)
+    if rec is None:
+        return {"status": "error", "error": "record not found"}
+
+    inv_num = (invoice_number or rec.invoice_number or "").strip()
+    if not inv_num:
+        return {
+            "status": "not_available",
+            "reason": "missing_invoice_number",
+            "note": "No invoice number available to check in Xero.",
+        }
+
+    try:
+        return find_xero_bill(
+            db,
+            rec.company_id,
+            invoice_number=inv_num,
+            vendor=rec.vendor,
+        )
+    except Exception as exc:
+        logger.warning("check_xero_for_bill failed for %s: %s", record_id, exc)
+        return {
+            "status": "not_available",
+            "reason": "xero_error",
+            "note": str(exc),
+            "invoice_number": inv_num,
+        }
 
 
 TOOL_REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {

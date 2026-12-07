@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   Cpu,
   Crown,
+  ExternalLink,
   Loader2,
   Plug,
   RefreshCw,
+  RotateCw,
   Shield,
   UserPlus,
   Users,
@@ -15,10 +17,13 @@ import {
 import {
   ConnectorInfo,
   createTeamUser,
+  fetchConnectorLogs,
   fetchConnectors,
   fetchCreatorOverview,
   fetchUsers,
+  retryConnectorLogEntry,
   Role,
+  startXeroOAuth,
   testConnector,
   updateConnector,
   updateTeamUser,
@@ -139,11 +144,13 @@ export function Settings({ user }: SettingsProps) {
   const [editingConnector, setEditingConnector] = useState<string | null>(null);
   const [connEnabled, setConnEnabled] = useState(false);
   const [connConfig, setConnConfig] = useState<Record<string, string>>({});
+  const [xeroAutoPush, setXeroAutoPush] = useState(false);
   const [connFeedback, setConnFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
   const [connBusy, setConnBusy] = useState(false);
+  const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
@@ -153,6 +160,12 @@ export function Settings({ user }: SettingsProps) {
   const connectorsQuery = useQuery({
     queryKey: ["company-connectors"],
     queryFn: fetchConnectors,
+  });
+
+  const connectorLogsQuery = useQuery({
+    queryKey: ["connector-logs"],
+    queryFn: () => fetchConnectorLogs({ limit: 30 }),
+    enabled: tab === "plugins",
   });
 
   const [workspaceFilter, setWorkspaceFilter] = useState<
@@ -216,8 +229,10 @@ export function Settings({ user }: SettingsProps) {
     setConnEnabled(c.enabled);
     const initial: Record<string, string> = {};
     for (const [k, v] of Object.entries(c.config || {})) {
+      if (k === "auto_push") continue;
       initial[k] = typeof v === "string" ? v : String(v ?? "");
     }
+    setXeroAutoPush(Boolean(c.config?.auto_push));
     setConnConfig(initial);
     setConnFeedback(null);
   };
@@ -226,7 +241,11 @@ export function Settings({ user }: SettingsProps) {
     setConnBusy(true);
     setConnFeedback(null);
     try {
-      await updateConnector(ctype, { enabled: connEnabled, config: connConfig });
+      const payloadConfig: Record<string, unknown> = { ...connConfig };
+      if (ctype === "xero") {
+        payloadConfig.auto_push = xeroAutoPush;
+      }
+      await updateConnector(ctype, { enabled: connEnabled, config: payloadConfig });
       await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
       setEditingConnector(null);
       setConnFeedback({
@@ -247,7 +266,7 @@ export function Settings({ user }: SettingsProps) {
     setConnBusy(true);
     setConnFeedback(null);
     try {
-      const res = await testConnector(ctype);
+      const res = await testConnector(ctype, true);
       setConnFeedback({
         type: res.ok ? "success" : "error",
         text: res.message,
@@ -262,6 +281,48 @@ export function Settings({ user }: SettingsProps) {
     }
   };
 
+  const handleConnectXero = async () => {
+    setConnBusy(true);
+    setConnFeedback(null);
+    try {
+      const res = await startXeroOAuth();
+      window.open(res.authorize_url, "_blank", "noopener,noreferrer");
+      setConnFeedback({
+        type: "success",
+        text: "Xero authorization opened in a new tab. Approve Demo Company there, then click Refresh.",
+      });
+    } catch (err) {
+      setConnFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not start Xero OAuth.",
+      });
+    } finally {
+      setConnBusy(false);
+    }
+  };
+
+  const handleRetryLog = async (logId: string) => {
+    setRetryingLogId(logId);
+    setConnFeedback(null);
+    try {
+      const res = await retryConnectorLogEntry(logId);
+      await queryClient.invalidateQueries({ queryKey: ["connector-logs"] });
+      setConnFeedback({
+        type: res.ok ? "success" : "error",
+        text: res.ok
+          ? `Retried ${res.connector_name || "connector"} (${res.status}).`
+          : res.error_message || "Retry failed.",
+      });
+    } catch (err) {
+      setConnFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Retry failed.",
+      });
+    } finally {
+      setRetryingLogId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -273,7 +334,7 @@ export function Settings({ user }: SettingsProps) {
         </p>
       </div>
 
-{/* Tabs */}
+      {/* Tabs */}
       <div className="flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-800">
         {(
           [
@@ -486,7 +547,7 @@ export function Settings({ user }: SettingsProps) {
 
       {/* TAB 2: SELF-SERVICE PLUGINS & CONNECTORS */}
       {tab === "plugins" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {connFeedback && (
             <div
               className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${
@@ -504,10 +565,37 @@ export function Settings({ user }: SettingsProps) {
             </div>
           )}
 
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+              Connected Plugins
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                void connectorsQuery.refetch();
+                void connectorLogsQuery.refetch();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  connectorsQuery.isFetching || connectorLogsQuery.isFetching
+                    ? "animate-spin"
+                    : ""
+                }`}
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
+
           <div className="grid gap-4 md:grid-cols-2">
             {(connectorsQuery.data || []).map((c) => {
               const meta = CONNECTOR_META[c.connector_type];
               const isEditing = editingConnector === c.connector_type;
+              const xeroTenant =
+                c.connector_type === "xero" && c.config?.tenant_id
+                  ? String(c.config.tenant_name || c.config.tenant_id)
+                  : null;
 
               return (
                 <div
@@ -522,6 +610,11 @@ export function Settings({ user }: SettingsProps) {
                       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                         {meta.desc}
                       </p>
+                      {xeroTenant && (
+                        <p className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          Authorized org: {xeroTenant}
+                        </p>
+                      )}
                     </div>
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -535,7 +628,7 @@ export function Settings({ user }: SettingsProps) {
                   </div>
 
                   {!isEditing ? (
-                    <div className="mt-4 flex items-center gap-2">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => openConnectorEditor(c)}
@@ -551,6 +644,19 @@ export function Settings({ user }: SettingsProps) {
                       >
                         Test
                       </button>
+                      {c.connector_type === "xero" && (
+                        <button
+                          type="button"
+                          disabled={connBusy}
+                          onClick={handleConnectXero}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>
+                            {xeroTenant ? "Reconnect Xero" : "Authorize Xero"}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="mt-4 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
@@ -563,6 +669,20 @@ export function Settings({ user }: SettingsProps) {
                         />
                         <span>Enable this plugin for approved invoices</span>
                       </label>
+
+                      {c.connector_type === "xero" && (
+                        <label className="flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                          <input
+                            type="checkbox"
+                            checked={xeroAutoPush}
+                            onChange={(e) => setXeroAutoPush(e.target.checked)}
+                            className="rounded border-zinc-300"
+                          />
+                          <span>
+                            Auto-push approved invoices to Xero (OFF by default)
+                          </span>
+                        </label>
+                      )}
 
                       {meta.fields.map((f) => (
                         <div key={f.key}>
@@ -606,6 +726,105 @@ export function Settings({ user }: SettingsProps) {
                 </div>
               );
             })}
+          </div>
+
+          {/* Connector Delivery Log & Retry */}
+          <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+            <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                  Connector Delivery Log
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Every delivery attempt across Slack, Google Sheets, Excel, Word, and Xero.
+                </p>
+              </div>
+              <span className="text-xs text-zinc-500">
+                {connectorLogsQuery.data?.total ?? 0} total
+              </span>
+            </div>
+
+            {(connectorLogsQuery.data?.items || []).length === 0 ? (
+              <div className="px-5 py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                No connector deliveries recorded yet. Approve an invoice or push to Xero to see logs here.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-zinc-200 bg-zinc-50 uppercase text-zinc-500 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-400">
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">Connector</th>
+                      <th className="px-4 py-2.5 font-medium">Status</th>
+                      <th className="px-4 py-2.5 font-medium">Attempt</th>
+                      <th className="px-4 py-2.5 font-medium">Details / Error</th>
+                      <th className="px-4 py-2.5 font-medium">When</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                    {(connectorLogsQuery.data?.items || []).map((log) => {
+                      const needsAttn = Boolean(
+                        log.response_payload?.needs_attention
+                      );
+                      return (
+                        <tr key={log.id}>
+                          <td className="px-4 py-2.5 font-semibold text-zinc-900 dark:text-white">
+                            {log.connector_name}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                log.status === "success"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                  : log.status === "retrying"
+                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                    : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                              }`}
+                            >
+                              {log.status}
+                            </span>
+                            {needsAttn && (
+                              <span className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                Needs attention
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-400">
+                            #{log.attempt}
+                          </td>
+                          <td className="max-w-xs truncate px-4 py-2.5 text-zinc-600 dark:text-zinc-300">
+                            {log.error_message ||
+                              (log.response_payload?.external_id
+                                ? `External ID: ${String(log.response_payload.external_id)}`
+                                : "Delivered")}
+                          </td>
+                          <td className="px-4 py-2.5 text-zinc-500">
+                            {new Date(log.created_at).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {log.status === "failed" && log.record_id && (
+                              <button
+                                type="button"
+                                disabled={retryingLogId === log.id}
+                                onClick={() => handleRetryLog(log.id)}
+                                className="inline-flex items-center gap-1 rounded-md border border-zinc-300 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                              >
+                                <RotateCw
+                                  className={`h-3 w-3 ${
+                                    retryingLogId === log.id ? "animate-spin" : ""
+                                  }`}
+                                />
+                                <span>Retry</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
