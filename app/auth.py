@@ -96,6 +96,10 @@ def ensure_creator_account(db: Session) -> UserAccount:
         select(UserAccount).where(UserAccount.email == creator_email)
     )
     if existing is not None:
+        if not verify_password(settings.creator_password, existing.password_hash):
+            existing.password_hash = hash_password(settings.creator_password)
+            db.commit()
+            db.refresh(existing)
         return existing
 
     company = Company(

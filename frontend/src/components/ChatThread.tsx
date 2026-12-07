@@ -22,6 +22,30 @@ interface ChatThreadProps {
   actionErrors?: Record<string, string>;
 }
 
+function renderFormattedContent(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-xs dark:bg-zinc-800"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
 export function ChatThread({
   messages,
   onConfirmAction,
@@ -68,7 +92,7 @@ export function ChatThread({
               )}
 
               <div className="whitespace-pre-wrap leading-relaxed">
-                {msg.content}
+                {renderFormattedContent(msg.content)}
                 {msg.isStreaming && (
                   <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-indigo-500 align-middle" />
                 )}
