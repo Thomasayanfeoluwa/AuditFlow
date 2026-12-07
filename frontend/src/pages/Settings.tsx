@@ -4,8 +4,10 @@ import {
   AlertCircle,
   CheckCircle2,
   Cpu,
+  Crown,
   Loader2,
   Plug,
+  RefreshCw,
   Shield,
   UserPlus,
   Users,
@@ -14,6 +16,7 @@ import {
   ConnectorInfo,
   createTeamUser,
   fetchConnectors,
+  fetchCreatorOverview,
   fetchUsers,
   Role,
   testConnector,
@@ -26,7 +29,7 @@ interface SettingsProps {
   user: User;
 }
 
-type SettingsTab = "team" | "plugins" | "system";
+type SettingsTab = "team" | "plugins" | "system" | "creator";
 
 const CONNECTOR_META: Record<
   ConnectorInfo["connector_type"],
@@ -152,6 +155,16 @@ export function Settings({ user }: SettingsProps) {
     queryFn: fetchConnectors,
   });
 
+  const [workspaceFilter, setWorkspaceFilter] = useState<
+    "all" | "registered" | "sandbox" | "creator"
+  >("all");
+
+  const creatorQuery = useQuery({
+    queryKey: ["creator-overview"],
+    queryFn: fetchCreatorOverview,
+    enabled: Boolean(user.is_creator) && tab === "creator",
+  });
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setTeamBusy(true);
@@ -260,13 +273,16 @@ export function Settings({ user }: SettingsProps) {
         </p>
       </div>
 
-      {/* Tabs */}
+{/* Tabs */}
       <div className="flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-800">
         {(
           [
             { key: "team", label: "Team & Roles", Icon: Users },
             { key: "plugins", label: "Plugins & Connectors", Icon: Plug },
             { key: "system", label: "AI Models & Limits", Icon: Shield },
+            ...(user.is_creator
+              ? [{ key: "creator" as const, label: "Platform Signups", Icon: Crown }]
+              : []),
           ] as const
         ).map(({ key, label, Icon }) => (
           <button
@@ -662,6 +678,187 @@ export function Settings({ user }: SettingsProps) {
               </div>
             </dl>
           </div>
+        </div>
+      )}
+
+      {/* TAB 4: CREATOR-ONLY PLATFORM SIGNUPS & SANDBOX OVERVIEW */}
+      {tab === "creator" && user.is_creator && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+            <div className="flex items-center gap-2">
+              <Crown className="h-4 w-4 shrink-0" />
+              <span>
+                Aggregate signup and usage telemetry only. Visitor invoices,
+                documents, and chat messages stay strictly isolated from your
+                workspace.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void creatorQuery.refetch()}
+              disabled={creatorQuery.isFetching}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-300"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${creatorQuery.isFetching ? "animate-spin" : ""}`}
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          {creatorQuery.isLoading && (
+            <div className="flex items-center gap-2 text-sm text-zinc-500">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Loading workspace telemetry...</span>
+            </div>
+          )}
+
+          {creatorQuery.isError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+              {creatorQuery.error instanceof Error
+                ? creatorQuery.error.message
+                : "Could not load creator overview."}
+            </div>
+          )}
+
+          {creatorQuery.data && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    Registered Companies
+                  </div>
+                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                    {creatorQuery.data.summary.registered_companies}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    Sandbox Trials
+                  </div>
+                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                    {creatorQuery.data.summary.sandbox_workspaces}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    Total User Accounts
+                  </div>
+                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                    {creatorQuery.data.summary.total_users}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    Visitor Uploads / Chat Turns
+                  </div>
+                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                    {creatorQuery.data.summary.total_uploads_used}
+                    <span className="ml-2 text-xs font-normal text-zinc-500">
+                      ({creatorQuery.data.summary.total_records_count} recs ·{" "}
+                      {creatorQuery.data.summary.total_chat_messages} msgs)
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {(["all", "registered", "sandbox", "creator"] as const).map(
+                  (f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setWorkspaceFilter(f)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition ${
+                        workspaceFilter === f
+                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                          : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  )
+                )}
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-400">
+                      <tr>
+                        <th className="px-4 py-3 font-medium">Workspace</th>
+                        <th className="px-4 py-3 font-medium">Type</th>
+                        <th className="px-4 py-3 font-medium">Usage</th>
+                        <th className="px-4 py-3 font-medium">Counts</th>
+                        <th className="px-4 py-3 font-medium">Accounts</th>
+                        <th className="px-4 py-3 font-medium">Created</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                      {creatorQuery.data.workspaces
+                        .filter(
+                          (w) =>
+                            workspaceFilter === "all" ||
+                            w.workspace_type === workspaceFilter
+                        )
+                        .map((w) => (
+                          <tr key={w.id} className="align-top">
+                            <td className="px-4 py-3 font-medium text-zinc-900 dark:text-white">
+                              {w.name}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                                  w.workspace_type === "creator"
+                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    : w.workspace_type === "sandbox"
+                                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                      : "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                }`}
+                              >
+                                {w.workspace_type}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                              {w.usage_limit === null
+                                ? `${w.usage_count} (Unrestricted)`
+                                : `${w.usage_count} / ${w.usage_limit}`}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                              <div>{w.record_count} records</div>
+                              <div>
+                                {w.chat_thread_count} threads ·{" "}
+                                {w.chat_message_count} msgs
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-xs">
+                              <div className="space-y-1">
+                                {w.users.map((u) => (
+                                  <div
+                                    key={u.id}
+                                    className="flex flex-wrap items-center gap-1.5"
+                                  >
+                                    <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                                      {u.email}
+                                    </span>
+                                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                                      {u.role}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-zinc-500">
+                              {new Date(w.created_at).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

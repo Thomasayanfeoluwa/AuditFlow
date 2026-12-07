@@ -768,3 +768,49 @@ export async function submitChatFeedback(
     body: JSON.stringify({ vote }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Creator-Only Platform Overview (metadata & aggregate counts only)
+// ---------------------------------------------------------------------------
+
+export interface CreatorWorkspaceUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  is_active: boolean;
+  is_creator: boolean;
+  created_at: string;
+}
+
+export interface CreatorWorkspaceSummary {
+  id: string;
+  name: string;
+  workspace_type: "creator" | "sandbox" | "registered";
+  usage_count: number;
+  usage_limit: number | null;
+  remaining: number | null;
+  user_count: number;
+  record_count: number;
+  chat_thread_count: number;
+  chat_message_count: number;
+  created_at: string;
+  users: CreatorWorkspaceUser[];
+}
+
+export interface CreatorOverviewResponse {
+  summary: {
+    total_workspaces: number;
+    registered_companies: number;
+    sandbox_workspaces: number;
+    total_users: number;
+    total_uploads_used: number;
+    total_records_count: number;
+    total_chat_messages: number;
+  };
+  workspaces: CreatorWorkspaceSummary[];
+}
+
+export async function fetchCreatorOverview(): Promise<CreatorOverviewResponse> {
+  return request<CreatorOverviewResponse>("/creator/overview");
+}

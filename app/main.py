@@ -48,6 +48,7 @@ from app.db.models import (
     AuditEvent,
     ChatMessage,
     ChatThread,
+    Company,
     CompanyConnector,
     Decision,
     Document,
@@ -1479,3 +1480,133 @@ def submit_chat_feedback(
         return record_message_feedback(
             db, message_id=message_id, vote=body.vote, user=user
         )
+
+# Creator-Only Platform Overview (metadata & aggregate counts only — zero invoice data)
+
+@app.get("/creator/overview")
+def get_creator_overview(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    if not user.is_creator:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Creator access required",
+        )
+
+    with SessionLocal() as db:
+        db_user = db.get(UserAccount, uuid.UUID(user.id))
+        if db_user is None or not db_user.is_creator:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Creator access required",
+            )
+
+        companies = db.scalars(
+            select(Company).order_by(Company.created_at.desc())
+        ).all()
+        users = db.scalars(
+            select(UserAccount).order_by(UserAccount.created_at.asc())
+        ).all()
+
+        rec_counts = {
+            cid: int(cnt)
+            for cid, cnt in db.execute(
+                select(Record.company_id, func.count(Record.id)).group_by(
+                    Record.company_id
+                )
+            ).all()
+            if cid is not None
+        }
+        thread_counts = {
+            cid: int(cnt)
+            for cid, cnt in db.execute(
+                select(ChatThread.company_id, func.count(ChatThread.id)).group_by(
+                    ChatThread.company_id
+                )
+            ).all()
+            if cid is not None
+        }
+        msg_counts = {
+            cid: int(cnt)
+            for cid, cnt in db.execute(
+                select(ChatThread.company_id, func.count(ChatMessage.id))
+                .join(ChatMessage, ChatMessage.thread_id == ChatThread.id)
+                .group_by(ChatThread.company_id)
+            ).all()
+            if cid is not None
+        }
+
+        users_by_company: dict[uuid.UUID, list[dict[str, Any]]] = {}
+        for u in users:
+            users_by_company.setdefault(u.company_id, []).append(
+                {
+                    "id": str(u.id),
+                    "name": u.name,
+                    "email": u.email,
+                    "role": u.role,
+                    "is_active": u.is_active,
+                    "is_creator": u.is_creator,
+                    "created_at": u.created_at.isoformat(),
+                }
+            )
+
+        workspaces: list[dict[str, Any]] = []
+        registered_count = 0
+        sandbox_count = 0
+        total_uploads_used = 0
+        total_records_count = 0
+        total_chat_messages = 0
+
+        for comp in companies:
+            if comp.is_creator:
+                wtype = "creator"
+            elif comp.name.startswith("Sandbox-"):
+                wtype = "sandbox"
+                sandbox_count += 1
+            else:
+                wtype = "registered"
+                registered_count += 1
+
+            comp_users = users_by_company.get(comp.id, [])
+            r_cnt = rec_counts.get(comp.id, 0)
+            t_cnt = thread_counts.get(comp.id, 0)
+            m_cnt = msg_counts.get(comp.id, 0)
+
+            if not comp.is_creator:
+                total_uploads_used += comp.usage_count
+            total_records_count += r_cnt
+            total_chat_messages += m_cnt
+
+            workspaces.append(
+                {
+                    "id": str(comp.id),
+                    "name": comp.name,
+                    "workspace_type": wtype,
+                    "usage_count": comp.usage_count,
+                    "usage_limit": None if comp.is_creator else comp.usage_limit,
+                    "remaining": (
+                        None
+                        if comp.is_creator
+                        else max(0, comp.usage_limit - comp.usage_count)
+                    ),
+                    "user_count": len(comp_users),
+                    "record_count": r_cnt,
+                    "chat_thread_count": t_cnt,
+                    "chat_message_count": m_cnt,
+                    "created_at": comp.created_at.isoformat(),
+                    "users": comp_users,
+                }
+            )
+
+        return {
+            "summary": {
+                "total_workspaces": len(companies),
+                "registered_companies": registered_count,
+                "sandbox_workspaces": sandbox_count,
+                "total_users": len(users),
+                "total_uploads_used": total_uploads_used,
+                "total_records_count": total_records_count,
+                "total_chat_messages": total_chat_messages,
+            },
+            "workspaces": workspaces,
+        }
