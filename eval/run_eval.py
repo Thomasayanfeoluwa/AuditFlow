@@ -1,16 +1,21 @@
-"""Run the 30-document exam with real Gemini and print accuracy metrics.
+"""Run the 30-document exam and print full accuracy metrics.
 
-Phase 6 additions:
-  - Runs Reader 2 (blind read with evidence quotes) on every document
-  - Verifies quotes, compares values (R14 flags)
-  - Prints 3-column summary: Rules / R1 only / R1+R2
+Modes:
+  --mode rules   : Deterministic fallback_extract + R1-R15 (0 API calls)
+  --mode r1      : Reader 1 (Gemini) + R1-R15 (no Reader 2)
+  --mode r1_r2   : Reader 1 (Gemini) + Reader 2 (Groq/fallbacks) + R1-R15 (default)
 
-Run:  python -m eval.run_eval
+Splits:
+  --split dev    : 20 development documents
+  --split locked : 10 locked documents (pre-seeds dev seen_records for R7/R8)
+  --split all    : All 30 documents (default)
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import re
 import time
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
@@ -21,6 +26,7 @@ from statistics import median
 
 from app.graph.nodes.compare import compare_readers
 from app.graph.nodes.extract import extract_with_source
+from app.graph.nodes.fallback import fallback_extract
 from app.graph.nodes.second_read import second_read
 from app.parsers import image as image_parser
 from app.parsers import pdf as pdf_parser
@@ -43,7 +49,7 @@ SEVEN_FIELDS = (
     "subtotal", "tax", "total",
 )
 
-SLEEP_BETWEEN_DOCS = 1.0
+SLEEP_BETWEEN_DOCS = 6.0
 RETRY_DELAYS = [2.0, 4.0, 8.0]
 
 
@@ -53,7 +59,11 @@ class PerDoc:
     group: str
     split: str
     extraction_source: str = ""
+    r2_source: str = "none"
     field_results: dict[str, bool] = field(default_factory=dict)
+    line_items_matched: int = 0
+    line_items_predicted: int = 0
+    line_items_expected: int = 0
     routed: str = ""
     expected_route: str = ""
     flags_fired: list[str] = field(default_factory=list)
@@ -79,7 +89,6 @@ def extract_with_retry(text: str, img_bytes: bytes | None, mime: str) -> tuple[I
         if source == "gemini":
             return inv, source
     if img_bytes is None:
-        from app.graph.nodes.fallback import fallback_extract
         fb = fallback_extract(text)
         if fb is not None:
             return fb, "fallback"
@@ -87,7 +96,6 @@ def extract_with_retry(text: str, img_bytes: bytes | None, mime: str) -> tuple[I
 
 
 def compare_field(a, b) -> bool:
-    # Treat None and 0.0 as equivalent for numeric amounts (e.g. zero tax)
     if (a is None and b == 0) or (b is None and a == 0):
         return True
     if a is None or b is None:
@@ -98,6 +106,45 @@ def compare_field(a, b) -> bool:
         except Exception:
             return False
     return str(a).strip().lower() == str(b).strip().lower()
+
+
+def _norm_desc(text: str | None) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+
+def score_line_items(pred_items: list, expected_items: list[dict]) -> tuple[int, int, int]:
+    """Match predicted LineItem objects against label dicts by normalized description + amount."""
+    pred_pairs: list[tuple[str, Decimal | None]] = []
+    for item in pred_items or []:
+        desc = _norm_desc(getattr(item, "description", None))
+        amt = getattr(item, "amount", None)
+        pred_pairs.append((desc, Decimal(str(amt)) if amt is not None else None))
+
+    exp_pairs: list[tuple[str, Decimal | None]] = []
+    for item in expected_items or []:
+        desc = _norm_desc(item.get("description"))
+        amt = item.get("amount")
+        exp_pairs.append((desc, Decimal(str(amt)) if amt is not None else None))
+
+    matched = 0
+    used_pred: set[int] = set()
+    for e_desc, e_amt in exp_pairs:
+        for idx, (p_desc, p_amt) in enumerate(pred_pairs):
+            if idx in used_pred:
+                continue
+            desc_ok = bool(e_desc) and (e_desc == p_desc or e_desc in p_desc or p_desc in e_desc)
+            if e_amt is None and p_amt is None:
+                amt_ok = True
+            elif e_amt is not None and p_amt is not None:
+                amt_ok = abs(e_amt - p_amt) <= Decimal("0.01")
+            else:
+                amt_ok = False
+            if desc_ok and amt_ok:
+                used_pred.add(idx)
+                matched += 1
+                break
+
+    return matched, len(pred_pairs), len(exp_pairs)
 
 
 def compute_route(flags: list) -> str:
@@ -131,18 +178,83 @@ def preseed_vendor_history(docs: list[dict]) -> dict[str, list[VendorHistoryEntr
     return history
 
 
-def main() -> None:
+def _summarize_subset(rows: list[PerDoc]) -> dict[str, str]:
+    n = len(rows)
+    if n == 0:
+        return {}
+    field_hits = sum(sum(1 for ok in d.field_results.values() if ok) for d in rows)
+    field_total = n * len(SEVEN_FIELDS)
+    all_fields = sum(1 for d in rows if all(d.field_results.values()))
+    totals_ok = sum(1 for d in rows if d.field_results.get("total"))
+    pass_all = sum(1 for d in rows if not d.flags_fired)
+
+    li_m = sum(d.line_items_matched for d in rows)
+    li_p = sum(d.line_items_predicted for d in rows)
+    li_e = sum(d.line_items_expected for d in rows)
+    prec = (100 * li_m / li_p) if li_p else 0.0
+    rec = (100 * li_m / li_e) if li_e else 100.0
+
+    wrong_docs = [d for d in rows if any(not ok for ok in d.field_results.values())]
+    caught = sum(1 for d in wrong_docs if d.flags_fired)
+    silent = sum(1 for d in wrong_docs if not d.flags_fired)
+
+    clean_docs = [
+        d for d in rows
+        if all(d.field_results.values()) and d.expected_route == "auto_approve"
+    ]
+    fa = sum(1 for d in clean_docs if d.flags_fired)
+    route_ok = sum(1 for d in rows if d.routed == d.expected_route)
+
+    return {
+        "docs": str(n),
+        "field_acc": f"{100 * field_hits / field_total:.1f}% ({field_hits}/{field_total})",
+        "all_fields": f"{100 * all_fields / n:.1f}% ({all_fields}/{n})",
+        "line_items": f"P={prec:.1f}% ({li_m}/{li_p}) R={rec:.1f}% ({li_m}/{li_e})",
+        "exact_totals": f"{100 * totals_ok / n:.1f}% ({totals_ok}/{n})",
+        "pass_all_checks": f"{100 * pass_all / n:.1f}% ({pass_all}/{n})",
+        "safety_catch": (
+            f"{100 * caught / len(wrong_docs):.1f}% ({caught}/{len(wrong_docs)})"
+            if wrong_docs else "n/a (0 wrong)"
+        ),
+        "silent_errors": f"{100 * silent / n:.1f}% ({silent}/{n})",
+        "false_alarm": (
+            f"{100 * fa / len(clean_docs):.1f}% ({fa}/{len(clean_docs)})"
+            if clean_docs else "n/a"
+        ),
+        "routing": f"{100 * route_ok / n:.1f}% ({route_ok}/{n})",
+    }
+
+
+def run_exam(*, mode: str = "r1_r2", split: str = "all", sleep_seconds: float | None = None) -> list[PerDoc]:
     data = json.loads(CASES_FILE.read_text(encoding="utf-8"))
-    docs = data["documents"]
-    per_doc: list[PerDoc] = []
+    all_docs = data["documents"]
+
+    if sleep_seconds is None:
+        sleep_seconds = 0.0 if mode == "rules" else (1.0 if mode == "r1" else SLEEP_BETWEEN_DOCS)
+
     seen_records: list[ExistingRecordSummary] = []
-    vendor_history = preseed_vendor_history(docs)
+    if split == "locked":
+        for d in all_docs:
+            if d["split"] == "dev" and d.get("expected_route") != "blocked":
+                lbl = json.loads((LABELS_DIR / f"{d['file']}.json").read_text(encoding="utf-8"))
+                seen_records.append(ExistingRecordSummary(
+                    record_id=d["file"],
+                    vendor=lbl.get("vendor"),
+                    invoice_number=lbl.get("invoice_number"),
+                    invoice_date=lbl.get("invoice_date"),
+                    total=Decimal(str(lbl["total"])) if lbl.get("total") is not None else None,
+                    currency=lbl.get("currency"),
+                ))
+
+    target_docs = [d for d in all_docs if split == "all" or d["split"] == split]
+    per_doc: list[PerDoc] = []
+    vendor_history = preseed_vendor_history(all_docs)
     fallback_reasons: Counter[str] = Counter()
 
-    print(f"Starting exam with Reader 1 + Reader 2: {len(docs)} documents.")
-    print("=" * 70)
+    print(f"Starting exam | mode={mode} | split={split} | docs={len(target_docs)} | sleep={sleep_seconds}s")
+    print("=" * 72)
 
-    for idx, doc in enumerate(docs, 1):
+    for idx, doc in enumerate(target_docs, 1):
         label = json.loads((LABELS_DIR / f"{doc['file']}.json").read_text(encoding="utf-8"))
         doc_path = resolve_doc_path(doc["file"])
 
@@ -152,33 +264,40 @@ def main() -> None:
         ocr_text = ""
         if doc_path.suffix.lower() == ".pdf":
             text = pdf_parser.parse(doc_path).text
-            ocr_text = text  # same source for both readers
+            ocr_text = text
             img_bytes = None
             mime = "application/pdf"
         else:
             img_bytes = doc_path.read_bytes()
             mime = "image/png" if doc_path.suffix.lower() == ".png" else "image/jpeg"
-            text = ""  # Reader 1 reads pixels directly
-            ocr_text = image_parser.parse(doc_path).text  # Tesseract for Reader 2
+            text = ""
+            ocr_text = image_parser.parse(doc_path).text
 
-        # 1. Reader 1
-        inv, source = extract_with_retry(text, img_bytes, mime)
+        # 1. Reader 1 (or Rules-only fallback)
+        if mode == "rules":
+            inv = fallback_extract(ocr_text)
+            source = "rules" if inv is not None else "failed"
+        else:
+            inv, source = extract_with_retry(text, img_bytes, mime)
+            if source == "fallback":
+                fallback_reasons["reader1 fallback"] += 1
+
         if inv is None:
             inv = Invoice()
-        if source == "fallback":
-            fallback_reasons["reader1 fallback"] += 1
 
-        # 2. Reader 2 (blind). For images, pass the OCR text if we have it.
-        #    For this exam, we use the same text for both readers.
-        inv2, quotes2, r2_source = second_read(ocr_text)
-        if inv2 is None:
-            # Reader 2 failed entirely — route to human (R14 will fire below)
-            inv2 = Invoice()
+        # 2. Reader 2 + comparison (only in r1_r2 mode)
+        inv2 = Invoice()
+        quotes2: dict = {}
+        r2_source = "skipped"
+        r14_flags: list = []
 
-        # 3. Compare — against the same text Reader 2 actually read
-        r14_flags = compare_readers(inv, inv2, quotes2, ocr_text)
+        if mode == "r1_r2":
+            inv2_res, quotes2, r2_source = second_read(ocr_text)
+            if inv2_res is not None:
+                inv2 = inv2_res
+            r14_flags = compare_readers(inv, inv2, quotes2, ocr_text)
 
-        # 4. Validate (rules + R14)
+        # 3. Validate (R1-R15)
         ctx = ValidationContext(
             reader1=inv,
             reader2=inv2,
@@ -191,14 +310,20 @@ def main() -> None:
         for f in r14_flags:
             result.add(f)
 
-        # 5. Score
+        # 4. Score fields & line items
         field_ok = {f: compare_field(getattr(inv, f), label.get(f)) for f in SEVEN_FIELDS}
+        li_m, li_p, li_e = score_line_items(inv.line_items, label.get("line_items") or [])
+
         pd = PerDoc(
             file=doc["file"],
             group=doc["group"],
             split=doc["split"],
             extraction_source=source,
+            r2_source=r2_source,
             field_results=field_ok,
+            line_items_matched=li_m,
+            line_items_predicted=li_p,
+            line_items_expected=li_e,
             routed=compute_route(result.flags),
             expected_route=doc["expected_route"],
             flags_fired=[fl.rule_id for fl in result.flags],
@@ -215,90 +340,98 @@ def main() -> None:
                 currency=label.get("currency"),
             ))
 
-        print(f"[{idx:2d}/30] {doc['file']:16s} -> R1:{source:8s} | R2:{r2_source}")
-        if idx < len(docs):
-            time.sleep(SLEEP_BETWEEN_DOCS)
+        print(f"[{idx:2d}/{len(target_docs)}] {doc['file']:16s} -> R1:{source:8s} | R2:{r2_source:10s} | route={pd.routed}")
+        if idx < len(target_docs) and sleep_seconds > 0:
+            time.sleep(sleep_seconds)
 
-    print("\n" + "=" * 70)
-    print_report(per_doc, fallback_reasons)
-    save_run(per_doc, fallback_reasons)
+    print("\n" + "=" * 72)
+    print_report(per_doc, fallback_reasons, mode=mode, split=split)
+    save_run(per_doc, fallback_reasons, mode=mode, split=split)
+    return per_doc
 
 
-def print_report(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
+def print_report(
+    per_doc: list[PerDoc],
+    fallback_reasons: Counter[str],
+    *,
+    mode: str = "r1_r2",
+    split: str = "all",
+) -> None:
     total = len(per_doc)
-    print("EXAM RESULTS (Reader 1 + Reader 2)")
-    print("=" * 70)
+    print(f"EXAM RESULTS | mode={mode} | split={split} | docs={total}")
+    print("=" * 72)
 
     print("\nOverall field accuracy:")
     for f in SEVEN_FIELDS:
         correct = sum(1 for d in per_doc if d.field_results.get(f))
         print(f"  {f:18s}  {correct:2d} / {total}   ({100 * correct / total:.1f}%)")
 
-    print("\nPer-group field accuracy:")
-    groups: dict[str, list[PerDoc]] = defaultdict(list)
-    for d in per_doc:
-        groups[d.group].append(d)
-    for g in sorted(groups):
-        rows = groups[g]
-        print(f"\n  [{g}] {len(rows)} docs")
-        for f in SEVEN_FIELDS:
-            correct = sum(1 for d in rows if d.field_results.get(f))
-            pct = 100 * correct / len(rows)
-            print(f"    {f:18s}  {correct:2d} / {len(rows)}   ({pct:.1f}%)")
+    summary_all = _summarize_subset(per_doc)
+    print(f"  {'All fields correct':18s}  {summary_all['all_fields']}")
+    print(f"  {'Flagged for review':18s}  {sum(1 for d in per_doc if d.flags_fired):2d} / {total}")
 
-    print("\nExtraction source:")
-    sources = Counter(d.extraction_source for d in per_doc)
-    for src, count in sources.most_common():
-        print(f"  {src:10s}: {count:2d}")
+    print("\nExtraction & R2 source breakdown:")
+    for src, count in Counter(d.extraction_source for d in per_doc).most_common():
+        print(f"  R1 {src:10s}: {count:2d}")
+    for src, count in Counter(d.r2_source for d in per_doc).most_common():
+        print(f"  R2 {src:10s}: {count:2d}")
 
     if fallback_reasons:
         print("\nFallback reasons:")
         for reason, count in fallback_reasons.most_common():
             print(f"  [{count}x] {reason}")
 
-    print("\nRouting:")
-    routing_ok = sum(1 for d in per_doc if d.routed == d.expected_route)
-    print(f"  routing accuracy   {routing_ok:2d} / {total}   ({100 * routing_ok / total:.1f}%)")
-    for d in per_doc:
-        if d.routed != d.expected_route:
-            print(f"    MISMATCH {d.file:16s} routed={d.routed:20s} expected={d.expected_route}  flags={d.flags_fired}")
+    print("\nGroup summary (README §20):")
+    for grp in ("clean", "photo", "messy"):
+        sub = [d for d in per_doc if d.group == grp]
+        if sub:
+            s = _summarize_subset(sub)
+            print(f"  [{grp:6s}] {s}")
+    print(f"  [all   ] {summary_all}")
 
-    silent = sum(
-        1 for d in per_doc
-        if any(not ok for ok in d.field_results.values()) and not d.flags_fired
-    )
-    print(f"\nSilent errors:       {silent:2d} / {total}")
+    print("\nSplit summary:")
+    for sp in ("dev", "locked"):
+        sub = [d for d in per_doc if d.split == sp]
+        if sub:
+            print(f"  [{sp:6s}] {_summarize_subset(sub)}")
 
-    wrong_docs = [d for d in per_doc if any(not ok for ok in d.field_results.values())]
-    if wrong_docs:
-        caught = sum(1 for d in wrong_docs if d.flags_fired)
-        print(f"Safety catch rate:   {caught:2d} / {len(wrong_docs)}")
-    else:
-        print("Safety catch rate:   n/a  (no wrong values)")
-
-    true_clean_docs = [
-        d for d in per_doc
-        if all(d.field_results.values())
-        and d.expected_route == "auto_approve"
-    ]
-    fa = sum(1 for d in true_clean_docs if d.flags_fired)
-    print(
-        f"False alarm rate:    {fa:2d} / {len(true_clean_docs)}  "
-        f"({100 * fa / max(1, len(true_clean_docs)):.1f}%) of truly perfect docs got flagged"
-    )
+    print("\nRouting mismatches:")
+    mismatches = [d for d in per_doc if d.routed != d.expected_route]
+    if not mismatches:
+        print("  None (100.0% routing accuracy)")
+    for d in mismatches:
+        print(f"  MISMATCH {d.file:16s} routed={d.routed:20s} expected={d.expected_route}  flags={d.flags_fired}")
 
 
-def save_run(per_doc: list[PerDoc], fallback_reasons: Counter[str]) -> None:
+def save_run(
+    per_doc: list[PerDoc],
+    fallback_reasons: Counter[str],
+    *,
+    mode: str = "r1_r2",
+    split: str = "all",
+) -> None:
     RESULTS_DIR.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    out_path = RESULTS_DIR / f"run_{stamp}.json"
+    out_path = RESULTS_DIR / f"run_{mode}_{split}_{stamp}.json"
     payload = {
         "generated_at": datetime.now().isoformat(),
+        "mode": mode,
+        "split": split,
+        "summary": _summarize_subset(per_doc),
         "documents": [asdict(d) for d in per_doc],
         "fallback_reasons": dict(fallback_reasons),
     }
     out_path.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
     print(f"\nRun saved to: {out_path.relative_to(BASE.parent)}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run AuditFlow 30-document exam")
+    parser.add_argument("--mode", choices=("rules", "r1", "r1_r2"), default="r1_r2")
+    parser.add_argument("--split", choices=("dev", "locked", "all"), default="all")
+    parser.add_argument("--sleep", type=float, default=None)
+    args = parser.parse_args()
+    run_exam(mode=args.mode, split=args.split, sleep_seconds=args.sleep)
 
 
 if __name__ == "__main__":
