@@ -1171,7 +1171,7 @@ See section 15.
 ### [ ] Phase 17. Optional extensions (after the pilot, not before)
 | Idea | Why |
 |---|---|
-| **Email intake** (forward invoices to an address, using Amazon SES) | Many suppliers email invoices |
+| **Email intake** (forward invoices to an address, using Email intake via Resend Inbound webhooks (Modal/Neon) or Amazon SES (AWS)) | Many suppliers email invoices |
 | **More agent tools** (purchase-order lookup, supplier bank-detail check), still read-only | Catches more real problems |
 | **Anomaly model** trained on approved records (for example Isolation Forest on amount and vendor history) as an extra flag. Track experiments with MLflow or Weights & Biases | Catches unusual invoices beyond fixed rules. This is the only place a trained model is needed |
 | Matching line items to purchase orders | Line items are already extracted, so this builds on them |
@@ -1493,6 +1493,8 @@ Report the development set (20) and the locked set (10) as separate rows.
 - **NVIDIA NIM free access** is limited to roughly 40 requests per minute.
 - **The chat assistant is bounded by its tools.** It cannot see data no tool exposes, it cannot act without a confirmation, and its general-knowledge answers are not advice.
 - **Embedding leaderboards measure general text,** not invoices. Your own retrieval exam decides.
+
+- **No self-service email verification or password reset in v1.0.** Outbound transactional emails to external users require a verified custom sending domain (e.g., via Resend with DNS verification), and free SMTP relays such as Gmail block cloud server IPs. In v1.0, visitors can sign up or start a Sandbox workspace immediately, while Admins manage team accounts directly in Settings; Resend verification/reset and inbound emailed-invoice intake (Resend Inbound webhooks alongside Amazon SES) are deferred until a custom domain is attached.
 
 ## 22A. Common mistakes to avoid
 

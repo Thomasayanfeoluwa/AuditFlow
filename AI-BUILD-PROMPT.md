@@ -773,7 +773,7 @@ Run the retrieval scale stress test before the pilot: expand the synthetic distr
 
 ### Phase 17 optional extensions (only after the Phase 16 Pilot)
 
-- Email intake via Amazon SES.
+- Email intake via Resend Inbound webhooks (Modal/Neon) or Amazon SES (AWS)
 - Read-only MCP Server or Enterprise ERP Client integration.
 - Isolation Forest anomaly detection and purchase-order/line-item matching.
 - Multi-language support and an Amazon SQS upload queue.
