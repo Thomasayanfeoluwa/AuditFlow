@@ -43,8 +43,19 @@ class Settings(BaseSettings):
 
     modify_max_rounds: int = 5
 
+    # Connectors (Phase 10)
+    slack_webhook_url: str = ""
     sheet_webhook_url: str = ""
     sheet_webhook_token: str = ""
+    excel_path: str = "output/invoices.xlsx"
+    word_template_path: str = ""
+    xero_client_id: str = ""
+    xero_client_secret: str = ""
+    xero_tenant_id: str = ""
+    xero_redirect_uri: str = "http://localhost:8000/connect/xero/callback"
+    xero_account_code: str = ""
+    xero_tax_type: str = ""
+    xero_auto_push: bool = False
 
     # Web access, Auth & Usage Caps
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
