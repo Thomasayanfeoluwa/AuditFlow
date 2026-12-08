@@ -214,6 +214,40 @@ def check_xero_for_bill(
         }
 
 
+def check_quickbooks_for_bill(
+    db: Session, record_id: uuid.UUID, invoice_number: str | None = None
+) -> dict[str, Any]:
+    from app.connectors.quickbooks import find_quickbooks_bill
+
+    rec = db.get(Record, record_id)
+    if rec is None:
+        return {"status": "error", "error": "record not found"}
+
+    inv_num = (invoice_number or rec.invoice_number or "").strip()
+    if not inv_num:
+        return {
+            "status": "not_available",
+            "reason": "missing_invoice_number",
+            "note": "No invoice number available to check in QuickBooks.",
+        }
+
+    try:
+        return find_quickbooks_bill(
+            db,
+            rec.company_id,
+            invoice_number=inv_num,
+            vendor=rec.vendor,
+        )
+    except Exception as exc:
+        logger.warning("check_quickbooks_for_bill failed for %s: %s", record_id, exc)
+        return {
+            "status": "not_available",
+            "reason": "quickbooks_error",
+            "note": str(exc),
+            "invoice_number": inv_num,
+        }
+
+
 TOOL_REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
     "get_vendor_history": get_vendor_history,
     "find_possible_duplicates": find_possible_duplicates,
@@ -221,4 +255,5 @@ TOOL_REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
     "ask_reviewer": ask_reviewer,
     "search_document": search_document,
     "check_xero_for_bill": check_xero_for_bill,
+    "check_quickbooks_for_bill": check_quickbooks_for_bill,
 }

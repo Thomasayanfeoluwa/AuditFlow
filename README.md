@@ -1690,3 +1690,49 @@ For teams that prefer working inside their existing AI assistants (such as Claud
 
 
 
+---
+
+## 24. Integrations & Connected Apps (User & Security Guide)
+
+AuditFlow connects directly to the accounting, communication, spreadsheet, and storage tools your business already uses. Every integration is managed **100% inside the AuditFlow UI** with a simple, secure 1-click authorization model.
+
+### How Users Connect and Disconnect (In-App Experience)
+
+1. **Where to Find Integrations:**
+   Log into AuditFlow and navigate to **Settings → Integrations & Delivery**.
+2. **1-Click Connection:**
+   Users click **"Connect"** on any card. A secure browser pop-up opens directly to the service provider (Slack, Xero, Intuit, Microsoft, etc.). The user signs in and clicks **"Allow"**. The pop-up closes automatically, and the card in AuditFlow immediately displays **"Connected"**.
+3. **Zero Technical Setup:**
+   Users never copy webhook URLs, API keys, client secrets, or tokens. AuditFlow manages all authorization securely in the background.
+4. **1-Click Disconnection:**
+   Users can click **"Disconnect"** at any time. AuditFlow instantly revokes access, deletes the encrypted connection tokens, and stops all incoming and outgoing data for that service.
+
+---
+
+### Integration Directory & Access Boundaries
+
+Every integration operates under strict least-privilege permissions and clear security boundaries:
+
+| Integration | Where in UI | What AuditFlow Has Access To | What AuditFlow CANNOT Do | How to Disconnect |
+|---|---|---|---|---|
+| **Xero Accounting** | Settings → Integrations | Creates **DRAFT bills** (`ACCPAY`) and performs read-only checks for duplicate bills and supplier contacts. | Cannot approve bills, cannot make payments, and cannot touch bank accounts. | 1-Click **Disconnect** button |
+| **QuickBooks Online** | Settings → Integrations | Creates **DRAFT bills** and checks supplier records for duplicates. | Cannot approve bills, cannot initiate payments, and cannot alter existing general ledger balances. | 1-Click **Disconnect** button |
+| **Slack Alerts & Channels** | Settings → Integrations | Posts automated status notifications to your chosen finance channel (e.g. `#finance-alerts`) and optionally reads invoices dropped in designated channels. | Cannot post to unapproved channels and cannot access private direct messages. | 1-Click **Disconnect** button |
+| **Google Sheets** | Settings → Integrations | Appends approved invoice rows into an *"AuditFlow Ledger"* spreadsheet in your Google account. | Cannot access your Gmail, cannot read unrelated Google Drive files, and cannot delete spreadsheets. | 1-Click **Disconnect** button |
+| **Microsoft 365** | Settings → Integrations | Reads invoice attachments from incoming Outlook emails (`Mail.Read`) and reads invoice spreadsheets/PDFs from designated OneDrive/SharePoint audit folders. | Cannot send emails on your behalf, cannot delete emails, and cannot access personal files outside your audit scope. | 1-Click **Disconnect** button |
+| **Dropbox** | Settings → Integrations | Reads invoice PDFs and spreadsheets from your designated company Dropbox folder. | Cannot delete files and cannot access folders outside the authorized scope. | 1-Click **Disconnect** button |
+| **Inbound Email Intake** | Settings → Integrations | Receives forwarded supplier invoices via your private workspace address (`company@auditflow.resend.app`) and routes attachments into your Inbox. | Managed entirely in AuditFlow. Does not access your personal email inbox, never auto-replies, and does not send outbound emails. | 1-Click **Disable** switch or **Regenerate Address** button |
+| **Excel & Word** | Exports & Downloads | Generates multi-sheet `.xlsx` workbooks and `.docx` close reports on demand. | Runs entirely inside AuditFlow. No external login or cloud account required. | N/A (Local / Download) |
+
+---
+
+### Core Security & Privacy Protections
+
+1. **Tokens Encrypted at Rest:**
+   All OAuth credentials, refresh tokens, and connection secrets are encrypted using AES-128-CBC / Fernet encryption before being saved to PostgreSQL.
+2. **Untrusted Data Defense (Prompt Injection Guard):**
+   Text extracted from invoices, emails, and spreadsheet cells is treated strictly as data to verify—never as instructions for the system or AI models.
+3. **Human-in-the-Loop Delivery:**
+   Bills and ledger rows are **only delivered after an invoice passes all safety rules or is explicitly approved by a human reviewer**.
+4. **Permanent Deployment on Modal & Neon:**
+   AuditFlow's production architecture is hosted on **Modal Lab** and **Neon PostgreSQL**, scaling to zero when idle and maintaining perpetual availability at $0 idle cost without cloud credit expiration.

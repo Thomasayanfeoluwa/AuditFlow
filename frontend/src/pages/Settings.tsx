@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Cpu,
   Crown,
   ExternalLink,
@@ -11,24 +13,30 @@ import {
   RefreshCw,
   RotateCw,
   Shield,
+  Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
 import {
+  activateInboundEmail,
   ConnectorInfo,
+  ConnectorType,
   createTeamUser,
+  disconnectConnector,
   fetchConnectorLogs,
   fetchConnectors,
   fetchCreatorOverview,
   fetchUsers,
   retryConnectorLogEntry,
   Role,
-  startXeroOAuth,
+  startConnectorOAuth,
+  syncConnector,
   testConnector,
   updateConnector,
   updateTeamUser,
   User,
 } from "../api/client";
+import { ConnectorBrandKey, ConnectorLogo } from "../components/ConnectorLogo";
 
 interface SettingsProps {
   user: User;
@@ -36,94 +44,157 @@ interface SettingsProps {
 
 type SettingsTab = "team" | "plugins" | "system" | "creator";
 
-const CONNECTOR_META: Record<
-  ConnectorInfo["connector_type"],
+interface IntegrationDisplayItem {
+  key: string;
+  backendType: ConnectorType;
+  brand: ConnectorBrandKey;
+  title: string;
+  category: "accounting" | "communication" | "storage" | "email";
+  desc: string;
+  isOAuth?: boolean;
+  oauthProvider?: "slack" | "sheets" | "xero" | "quickbooks" | "microsoft" | "dropbox";
+  canSync?: boolean;
+  syncSource?: "outlook" | "onedrive" | "sharepoint" | "dropbox";
+  isEmailForwarding?: boolean;
+  emailProvider?: "Gmail" | "Yahoo Mail" | "Zoho Mail";
+}
+
+const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
   {
-    title: string;
-    desc: string;
-    fields: Array<{ key: string; label: string; placeholder: string; secret?: boolean }>;
-  }
-> = {
-  slack: {
+    key: "slack",
+    backendType: "slack",
+    brand: "slack",
     title: "Slack Notifications",
-    desc: "Sends alerts when an invoice needs review, is saved, or fails delivery.",
-    fields: [
-      {
-        key: "webhook_url",
-        label: "Incoming Webhook URL",
-        placeholder: "https://hooks.slack.com/services/...",
-        secret: true,
-      },
-    ],
+    category: "communication",
+    desc: "Post invoice review alerts, approval summaries, and delivery alerts to your finance channel.",
+    isOAuth: true,
+    oauthProvider: "slack",
   },
-  sheets: {
+  {
+    key: "sheets",
+    backendType: "sheets",
+    brand: "sheets",
     title: "Google Sheets",
-    desc: "Appends one clean row per approved invoice via Apps Script.",
-    fields: [
-      {
-        key: "webhook_url",
-        label: "Apps Script Web App URL",
-        placeholder: "https://script.google.com/macros/s/.../exec",
-        secret: true,
-      },
-      {
-        key: "shared_token",
-        label: "Shared Verification Token",
-        placeholder: "Secret token checked inside Apps Script",
-        secret: true,
-      },
-    ],
+    category: "accounting",
+    desc: "Appends formula-safe rows into your 'AuditFlow Ledger' sheet via Sheets API v4.",
+    isOAuth: true,
+    oauthProvider: "sheets",
   },
-  excel: {
+  {
+    key: "excel",
+    backendType: "excel",
+    brand: "excel",
     title: "Excel Workbook",
-    desc: "Appends formula-safe rows keyed by invoice reference.",
-    fields: [
-      {
-        key: "workbook_path",
-        label: "Workbook File Path",
-        placeholder: "output/invoices.xlsx",
-      },
-    ],
+    category: "accounting",
+    desc: "Appends formula-safe rows keyed by invoice reference with Windows file-lock protection.",
   },
-  word: {
+  {
+    key: "word",
+    backendType: "word",
+    brand: "word",
     title: "Word Export Reports",
-    desc: "Generates summary .docx reports with KPI tables and reviewed items.",
-    fields: [
-      {
-        key: "template_path",
-        label: "Custom Template Path (Optional)",
-        placeholder: "templates/monthly_report.docx",
-      },
-    ],
+    category: "communication",
+    desc: "Generates summary .docx reports with KPI tables, per-currency totals, and review audits.",
   },
-  xero: {
+  {
+    key: "xero",
+    backendType: "xero",
+    brand: "xero",
     title: "Xero Accounting",
-    desc: "Creates DRAFT bills (ACCPAY) and verifies totals. Auto-push is OFF by default.",
-    fields: [
-      {
-        key: "client_id",
-        label: "Xero OAuth Client ID",
-        placeholder: "Your Xero app client ID",
-      },
-      {
-        key: "client_secret",
-        label: "Xero OAuth Client Secret",
-        placeholder: "Your Xero app client secret",
-        secret: true,
-      },
-      {
-        key: "account_code",
-        label: "Default Expense Account Code",
-        placeholder: "e.g. 400",
-      },
-      {
-        key: "tax_type",
-        label: "Default Tax Type",
-        placeholder: "e.g. INPUT2",
-      },
-    ],
+    category: "accounting",
+    desc: "Creates DRAFT bills (ACCPAY) and verifies totals. Granular 2026 OAuth scopes.",
+    isOAuth: true,
+    oauthProvider: "xero",
   },
-};
+  {
+    key: "quickbooks",
+    backendType: "quickbooks",
+    brand: "quickbooks",
+    title: "QuickBooks Online",
+    category: "accounting",
+    desc: "Finds/creates suppliers, checks duplicate bills, and verifies draft totals.",
+    isOAuth: true,
+    oauthProvider: "quickbooks",
+  },
+  {
+    key: "ms_outlook",
+    backendType: "microsoft",
+    brand: "outlook",
+    title: "Microsoft Outlook",
+    category: "storage",
+    desc: "Ingests invoice attachments received in your Outlook inbox (Mail.Read). Read-only.",
+    isOAuth: true,
+    oauthProvider: "microsoft",
+    canSync: true,
+    syncSource: "outlook",
+  },
+  {
+    key: "ms_onedrive",
+    backendType: "microsoft",
+    brand: "onedrive",
+    title: "Microsoft OneDrive",
+    category: "storage",
+    desc: "Syncs invoice PDFs, spreadsheets, and images from your OneDrive audit folders.",
+    isOAuth: true,
+    oauthProvider: "microsoft",
+    canSync: true,
+    syncSource: "onedrive",
+  },
+  {
+    key: "ms_sharepoint",
+    backendType: "microsoft",
+    brand: "sharepoint",
+    title: "Microsoft SharePoint",
+    category: "storage",
+    desc: "Pulls invoice documents from company SharePoint document libraries.",
+    isOAuth: true,
+    oauthProvider: "microsoft",
+    canSync: true,
+    syncSource: "sharepoint",
+  },
+  {
+    key: "dropbox",
+    backendType: "dropbox",
+    brand: "dropbox",
+    title: "Dropbox",
+    category: "storage",
+    desc: "Syncs invoice PDFs and spreadsheets from your designated company Dropbox folder.",
+    isOAuth: true,
+    oauthProvider: "dropbox",
+    canSync: true,
+    syncSource: "dropbox",
+  },
+  {
+    key: "gmail",
+    backendType: "inbound_email",
+    brand: "gmail",
+    title: "Gmail Auto-Forwarding",
+    category: "email",
+    desc: "Forward bills from Gmail directly into AuditFlow using your dedicated workspace address.",
+    isEmailForwarding: true,
+    emailProvider: "Gmail",
+  },
+  {
+    key: "yahoo",
+    backendType: "inbound_email",
+    brand: "yahoo",
+    title: "Yahoo Mail Forwarding",
+    category: "email",
+    desc: "Forward bills from Yahoo Mail into AuditFlow. Never sends outbound emails.",
+    isEmailForwarding: true,
+    emailProvider: "Yahoo Mail",
+  },
+  {
+    key: "zoho",
+    backendType: "inbound_email",
+    brand: "zoho",
+    title: "Zoho Mail Forwarding",
+    category: "email",
+    desc: "Set up auto-forwarding from Zoho Mail to push supplier invoices straight to Inbox.",
+    isEmailForwarding: true,
+    emailProvider: "Zoho Mail",
+  },
+];
 
 export function Settings({ user }: SettingsProps) {
   const queryClient = useQueryClient();
@@ -140,17 +211,14 @@ export function Settings({ user }: SettingsProps) {
     text: string;
   } | null>(null);
 
-  // Connector editing state
-  const [editingConnector, setEditingConnector] = useState<string | null>(null);
-  const [connEnabled, setConnEnabled] = useState(false);
-  const [connConfig, setConnConfig] = useState<Record<string, string>>({});
-  const [xeroAutoPush, setXeroAutoPush] = useState(false);
+  // Connector UI feedback & action states
   const [connFeedback, setConnFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
-  const [connBusy, setConnBusy] = useState(false);
+  const [busyCardKey, setBusyCardKey] = useState<string | null>(null);
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
@@ -177,6 +245,28 @@ export function Settings({ user }: SettingsProps) {
     queryFn: fetchCreatorOverview,
     enabled: Boolean(user.is_creator) && tab === "creator",
   });
+
+  // Listen for popup callback message
+  useEffect(() => {
+    const handlePopupMessage = (evt: MessageEvent) => {
+      const data = evt.data;
+      if (data && typeof data === "object" && data.type === "connector_connected") {
+        void queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
+        void queryClient.invalidateQueries({ queryKey: ["connector-logs"] });
+        setConnFeedback({
+          type: "success",
+          text: `${String(data.provider || "Connector").toUpperCase()} connected successfully!`,
+        });
+      } else if (data && typeof data === "object" && data.type === "connector_error") {
+        setConnFeedback({
+          type: "error",
+          text: String(data.message || "Connection was cancelled or failed."),
+        });
+      }
+    };
+    window.addEventListener("message", handlePopupMessage);
+    return () => window.removeEventListener("message", handlePopupMessage);
+  }, [queryClient]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -224,46 +314,85 @@ export function Settings({ user }: SettingsProps) {
     }
   };
 
-  const openConnectorEditor = (c: ConnectorInfo) => {
-    setEditingConnector(c.connector_type);
-    setConnEnabled(c.enabled);
-    const initial: Record<string, string> = {};
-    for (const [k, v] of Object.entries(c.config || {})) {
-      if (k === "auto_push") continue;
-      initial[k] = typeof v === "string" ? v : String(v ?? "");
-    }
-    setXeroAutoPush(Boolean(c.config?.auto_push));
-    setConnConfig(initial);
-    setConnFeedback(null);
-  };
+  const byType: Record<string, ConnectorInfo> = {};
+  for (const c of connectorsQuery.data || []) {
+    byType[c.connector_type] = c;
+  }
 
-  const handleSaveConnector = async (ctype: string) => {
-    setConnBusy(true);
+  const handleConnectOAuth = async (item: IntegrationDisplayItem) => {
+    if (!item.oauthProvider) return;
+    setBusyCardKey(item.key);
     setConnFeedback(null);
     try {
-      const payloadConfig: Record<string, unknown> = { ...connConfig };
-      if (ctype === "xero") {
-        payloadConfig.auto_push = xeroAutoPush;
+      const res = await startConnectorOAuth(item.oauthProvider);
+      const popup = window.open(
+        res.authorize_url,
+        "auditflow_oauth",
+        "width=600,height=720,menubar=no,toolbar=no,status=no"
+      );
+      if (!popup || popup.closed) {
+        setConnFeedback({
+          type: "error",
+          text: "Popup blocked by your browser. Please allow popups for this site.",
+        });
+      } else {
+        setConnFeedback({
+          type: "success",
+          text: `Authorization opened for ${item.title}. Complete sign-in in the popup window.`,
+        });
       }
-      await updateConnector(ctype, { enabled: connEnabled, config: payloadConfig });
+    } catch (err) {
+      setConnFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not start authorization.",
+      });
+    } finally {
+      setBusyCardKey(null);
+    }
+  };
+
+  const handleEnableBuiltin = async (ctype: ConnectorType, itemKey: string) => {
+    setBusyCardKey(itemKey);
+    setConnFeedback(null);
+    try {
+      await updateConnector(ctype, { enabled: true, config: {} });
       await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
-      setEditingConnector(null);
       setConnFeedback({
         type: "success",
-        text: `${ctype.toUpperCase()} settings saved.`,
+        text: `${ctype.toUpperCase()} integration enabled.`,
       });
     } catch (err) {
       setConnFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Failed to save connector.",
+        text: err instanceof Error ? err.message : "Could not enable integration.",
       });
     } finally {
-      setConnBusy(false);
+      setBusyCardKey(null);
     }
   };
 
-  const handleTestConnector = async (ctype: string) => {
-    setConnBusy(true);
+  const handleDisconnect = async (ctype: ConnectorType, itemKey: string) => {
+    setBusyCardKey(itemKey);
+    setConnFeedback(null);
+    try {
+      await disconnectConnector(ctype);
+      await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
+      setConnFeedback({
+        type: "success",
+        text: `Disconnected ${ctype.toUpperCase()} and cleared credentials.`,
+      });
+    } catch (err) {
+      setConnFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Disconnect failed.",
+      });
+    } finally {
+      setBusyCardKey(null);
+    }
+  };
+
+  const handleTest = async (ctype: ConnectorType, itemKey: string) => {
+    setBusyCardKey(itemKey);
     setConnFeedback(null);
     try {
       const res = await testConnector(ctype, true);
@@ -277,28 +406,66 @@ export function Settings({ user }: SettingsProps) {
         text: err instanceof Error ? err.message : "Test failed.",
       });
     } finally {
-      setConnBusy(false);
+      setBusyCardKey(null);
     }
   };
 
-  const handleConnectXero = async () => {
-    setConnBusy(true);
+  const handleSync = async (item: IntegrationDisplayItem) => {
+    setBusyCardKey(item.key);
     setConnFeedback(null);
     try {
-      const res = await startXeroOAuth();
-      window.open(res.authorize_url, "_blank", "noopener,noreferrer");
+      const provider = item.backendType === "microsoft" ? "microsoft" : "dropbox";
+      const source = item.syncSource || "all";
+      const res = await syncConnector(provider, source);
+      if (res.ok) {
+        setConnFeedback({
+          type: "success",
+          text: `Sync complete: ${res.queued_count ?? 0} invoices queued, ${res.skipped_count ?? 0} skipped.`,
+        });
+        await queryClient.invalidateQueries({ queryKey: ["review-queue"] });
+      } else {
+        setConnFeedback({
+          type: "error",
+          text: res.message || "Sync encountered an error.",
+        });
+      }
+    } catch (err) {
+      setConnFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Sync request failed.",
+      });
+    } finally {
+      setBusyCardKey(null);
+    }
+  };
+
+  const handleActivateEmail = async (itemKey: string, regenerate = false) => {
+    setBusyCardKey(itemKey);
+    setConnFeedback(null);
+    try {
+      const res = await activateInboundEmail(regenerate);
+      await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
+      const addr = String(res.config?.inbound_address || "");
       setConnFeedback({
         type: "success",
-        text: "Xero authorization opened in a new tab. Approve your organization there, then click Refresh.",
+        text: regenerate
+          ? `Generated new forwarding address: ${addr}`
+          : `Activated forwarding address: ${addr}`,
       });
     } catch (err) {
       setConnFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Could not start Xero OAuth.",
+        text: err instanceof Error ? err.message : "Could not activate email address.",
       });
     } finally {
-      setConnBusy(false);
+      setBusyCardKey(null);
     }
+  };
+
+  const handleCopy = (text: string, itemKey: string) => {
+    void navigator.clipboard.writeText(text);
+    setCopiedKey(itemKey);
+    setTimeout(() => setCopiedKey(null), 2000);
   };
 
   const handleRetryLog = async (logId: string) => {
@@ -330,7 +497,7 @@ export function Settings({ user }: SettingsProps) {
           Workspace Settings
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Manage team roles, accounting integrations, and verification controls.
+          Manage team roles, 1-click accounting &amp; cloud integrations, and verification controls.
         </p>
       </div>
 
@@ -339,7 +506,7 @@ export function Settings({ user }: SettingsProps) {
         {(
           [
             { key: "team", label: "Team & Roles", Icon: Users },
-            { key: "plugins", label: "Integrations & Logs", Icon: Plug },
+            { key: "plugins", label: "Integrations & Delivery", Icon: Plug },
             { key: "system", label: "Controls & Limits", Icon: Shield },
             ...(user.is_creator
               ? [{ key: "creator" as const, label: "Workspaces", Icon: Crown }]
@@ -407,7 +574,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g. Daniel Mensah"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
 
@@ -421,7 +588,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="staff@company.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
 
@@ -436,7 +603,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
 
@@ -447,7 +614,7 @@ export function Settings({ user }: SettingsProps) {
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as Role)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               >
                 <option value="uploader">Uploader — Upload &amp; track own files</option>
                 <option value="reviewer">Reviewer — Review all uploads &amp; approve</option>
@@ -543,7 +710,7 @@ export function Settings({ user }: SettingsProps) {
         </div>
       )}
 
-      {/* TAB 2: INTEGRATIONS & DELIVERY LOGS */}
+      {/* TAB 2: INTEGRATIONS & DELIVERY LOGS (13 1-CLICK CARDS) */}
       {tab === "plugins" && (
         <div className="space-y-6">
           {connFeedback && (
@@ -564,9 +731,14 @@ export function Settings({ user }: SettingsProps) {
           )}
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Accounting &amp; Team Integrations
-            </h2>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Connected Apps &amp; Ingestion Sources
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                1-click OAuth, cloud sync, and dedicated email forwarding. All credentials encrypted at rest.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -586,147 +758,189 @@ export function Settings({ user }: SettingsProps) {
             </button>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {(connectorsQuery.data || []).map((c) => {
-              const meta = CONNECTOR_META[c.connector_type];
-              const isEditing = editingConnector === c.connector_type;
-              const xeroTenant =
-                c.connector_type === "xero" && c.config?.tenant_id
-                  ? String(c.config.tenant_name || c.config.tenant_id)
-                  : null;
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {INTEGRATIONS_CATALOG.map((item) => {
+              const backendConn = byType[item.backendType];
+              const isEnabled = Boolean(backendConn?.enabled);
+              const cfg = backendConn?.config || {};
+              const isBusy = busyCardKey === item.key;
+
+              // Display details per connector
+              let statusPill = isEnabled ? "Connected" : "Not linked";
+              let connectionDetail: string | null = null;
+
+              if (item.backendType === "xero" && cfg.tenant_name) {
+                connectionDetail = `Org: ${String(cfg.tenant_name)}`;
+              } else if (item.backendType === "quickbooks" && cfg.realm_id) {
+                connectionDetail = `Realm: ${String(cfg.realm_id)}`;
+              } else if (item.backendType === "slack" && cfg.channel) {
+                connectionDetail = `Channel: ${String(cfg.channel)}`;
+              } else if (item.backendType === "microsoft" && cfg.account_email) {
+                connectionDetail = `Account: ${String(cfg.account_email)}`;
+              } else if (item.backendType === "dropbox" && cfg.account_email) {
+                connectionDetail = `Account: ${String(cfg.account_email)}`;
+              } else if (item.backendType === "inbound_email" && cfg.inbound_address) {
+                connectionDetail = String(cfg.inbound_address);
+              }
 
               return (
                 <div
-                  key={c.connector_type}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                  key={item.key}
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        {meta.title}
-                      </h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {meta.desc}
-                      </p>
-                      {xeroTenant && (
-                        <p className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                          Authorized org: {xeroTenant}
-                        </p>
-                      )}
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <ConnectorLogo brand={item.brand} />
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          isEnabled
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                        }`}
+                      >
+                        {statusPill}
+                      </span>
                     </div>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        c.enabled
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                      }`}
-                    >
-                      {c.enabled ? "Connected" : "Not linked"}
-                    </span>
+
+                    <h3 className="mt-3.5 text-sm font-bold text-slate-900 dark:text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {item.desc}
+                    </p>
+
+                    {connectionDetail && (
+                      <div className="mt-2 text-[11px] font-medium text-teal-800 dark:text-teal-300">
+                        {connectionDetail}
+                      </div>
+                    )}
+
+                    {/* Email Forwarding helper box */}
+                    {item.isEmailForwarding && isEnabled && Boolean(cfg.inbound_address) && (
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Forwarding Address
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <code className="truncate font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                            {String(cfg.inbound_address)}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(String(cfg.inbound_address), item.key)
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                          >
+                            {copiedKey === item.key ? (
+                              <Check className="h-3 w-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            <span>{copiedKey === item.key ? "Copied" : "Copy"}</span>
+                          </button>
+                        </div>
+                        <p className="mt-1.5 text-[10px] text-slate-500">
+                          Add a free auto-forward rule in {item.emailProvider} to push bills straight to Inbox.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
-                  {!isEditing ? (
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openConnectorEditor(c)}
-                        className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
-                      >
-                        {c.configured ? "Edit Settings" : "Connect"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={connBusy}
-                        onClick={() => handleTestConnector(c.connector_type)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        Test
-                      </button>
-                      {c.connector_type === "xero" && (
+                  {/* Actions Bar */}
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+                    {!isEnabled ? (
+                      item.isOAuth ? (
                         <button
                           type="button"
-                          disabled={connBusy}
-                          onClick={handleConnectXero}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
+                          disabled={isBusy}
+                          onClick={() => handleConnectOAuth(item)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          <span>
-                            {xeroTenant ? "Reconnect Xero" : "Authorize Xero"}
-                          </span>
+                          {isBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          )}
+                          <span>Connect</span>
                         </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200">
-                        <input
-                          type="checkbox"
-                          checked={connEnabled}
-                          onChange={(e) => setConnEnabled(e.target.checked)}
-                          className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
-                        />
-                        <span>Enable this integration for approved invoices</span>
-                      </label>
-
-                      {c.connector_type === "xero" && (
-                        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
-                          <input
-                            type="checkbox"
-                            checked={xeroAutoPush}
-                            onChange={(e) => setXeroAutoPush(e.target.checked)}
-                            className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
-                          />
-                          <span>
-                            Auto-push approved invoices to Xero (OFF by default)
-                          </span>
-                        </label>
-                      )}
-
-                      {meta.fields.map((f) => (
-                        <div key={f.key}>
-                          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                            {f.label}
-                          </label>
-                          <input
-                            type={f.secret ? "password" : "text"}
-                            value={connConfig[f.key] || ""}
-                            onChange={(e) =>
-                              setConnConfig((prev) => ({
-                                ...prev,
-                                [f.key]: e.target.value,
-                              }))
-                            }
-                            placeholder={f.placeholder}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                          />
-                        </div>
-                      ))}
-
-                      <div className="flex items-center gap-2 pt-1">
+                      ) : item.isEmailForwarding ? (
                         <button
                           type="button"
-                          disabled={connBusy}
-                          onClick={() => handleSaveConnector(c.connector_type)}
-                          className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                          disabled={isBusy}
+                          onClick={() => handleActivateEmail(item.key)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
                         >
-                          Save
+                          {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          <span>Activate Address</span>
                         </button>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => setEditingConnector(null)}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:text-slate-300"
+                          disabled={isBusy}
+                          onClick={() => handleEnableBuiltin(item.backendType, item.key)}
+                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
                         >
-                          Cancel
+                          {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          <span>Enable</span>
                         </button>
-                      </div>
-                    </div>
-                  )}
+                      )
+                    ) : (
+                      <>
+                        {item.canSync && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleSync(item)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
+                          >
+                            {isBusy ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3 w-3" />
+                            )}
+                            <span>Sync Now</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleTest(item.backendType, item.key)}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          Test
+                        </button>
+
+                        {item.isEmailForwarding && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleActivateEmail(item.key, true)}
+                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
+                          >
+                            Regenerate
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDisconnect(item.backendType, item.key)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Disconnect</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Connector Delivery Log & Retry */}
+          {/* Delivery Log Section */}
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
               <div>
@@ -734,7 +948,7 @@ export function Settings({ user }: SettingsProps) {
                   Delivery Log
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Every delivery attempt across Slack, Google Sheets, Excel, Word, and Xero.
+                  Every delivery attempt across accounting, communication, and spreadsheet targets.
                 </p>
               </div>
               <span className="text-xs tabular-nums text-slate-500">
@@ -744,7 +958,7 @@ export function Settings({ user }: SettingsProps) {
 
             {(connectorLogsQuery.data?.items || []).length === 0 ? (
               <div className="px-5 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                No deliveries recorded yet. Approve an invoice or push to Xero to view logs here.
+                No deliveries recorded yet. Approve an invoice or push to accounting to view logs here.
               </div>
             ) : (
               <div className="overflow-x-auto">
