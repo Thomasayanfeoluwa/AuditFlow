@@ -26,10 +26,10 @@ interface InboxProps {
 
 const STATUS_TABS = [
   { key: "", label: "All" },
-  { key: "needs_review", label: "Needs your review" },
+  { key: "needs_review", label: "Needs review" },
   { key: "needs_review_note", label: "Needs attention" },
   { key: "blocked", label: "Blocked" },
-  { key: "auto_approved", label: "Approved automatically" },
+  { key: "auto_approved", label: "Auto-approved" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Rejected" },
 ];
@@ -41,11 +41,11 @@ function formatBytes(bytes: number): string {
 }
 
 function FileIcon({ type }: { type: string }) {
-  if (type === "image") return <FileImage className="h-4 w-4 text-sky-500" />;
+  if (type === "image") return <FileImage className="h-4 w-4 text-sky-600 dark:text-sky-400" />;
   if (type === "xlsx" || type === "csv") {
-    return <FileSpreadsheet className="h-4 w-4 text-emerald-500" />;
+    return <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />;
   }
-  return <FileText className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />;
+  return <FileText className="h-4 w-4 text-slate-500 dark:text-slate-400" />;
 }
 
 export function Inbox({ user, onRefreshUser }: InboxProps) {
@@ -104,7 +104,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
         const res = await uploadSingleFile(files[0]);
         setActiveBatchId(null);
         setUploadNotice(
-          `Uploaded "${files[0].name}" (Record ${res.record_id.slice(0, 8)}...). Processing started.`
+          `Uploaded "${files[0].name}" (Ref ${res.record_id.slice(0, 8)}). Verification started.`
         );
       } else {
         const res = await uploadBatch(files);
@@ -133,12 +133,11 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
-            Inbox &amp; Upload
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Bills &amp; Document Inbox
           </h1>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Drop invoices below (single files or a multi-file batch) to start reading
-            and checking.
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Upload single supplier invoices or multi-file batches for automated reading and ledger checks.
           </p>
         </div>
       </div>
@@ -148,7 +147,8 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
         <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
-            Free tier upload limit reached (3 / 3 upload actions used for this workspace). Contact the platform creator for unrestricted access.
+            Workspace document allowance reached ({user.usage?.usage_limit ?? 3} /{" "}
+            {user.usage?.usage_limit ?? 3}). Contact your administrator to expand workspace capacity.
           </span>
         </div>
       )}
@@ -167,17 +167,19 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
         }}
         className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
           dragOver
-            ? "border-zinc-900 bg-zinc-100 dark:border-zinc-400 dark:bg-zinc-900"
-            : "border-zinc-300 bg-white dark:border-zinc-800 dark:bg-[#111113]"
+            ? "border-teal-700 bg-teal-50/70 dark:border-teal-500 dark:bg-teal-950/30"
+            : "border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900"
         } ${isLimitReached ? "opacity-60" : ""}`}
       >
-        <UploadCloud className="h-10 w-10 text-zinc-600 dark:text-zinc-400" />
-        <h2 className="mt-3 text-base font-semibold text-zinc-900 dark:text-white">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400">
+          <UploadCloud className="h-6 w-6" />
+        </div>
+        <h2 className="mt-3 text-base font-semibold text-slate-900 dark:text-white">
           {uploading
             ? "Uploading files..."
             : "Drag and drop invoices here, or browse"}
         </h2>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Supports PDF, PNG/JPG photos, Word (.docx), Excel (.xlsx), CSV, and TXT
           (up to 25 MB per file, max 100 PDF pages)
         </p>
@@ -195,7 +197,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
           type="button"
           disabled={uploading || isLimitReached}
           onClick={() => fileInputRef.current?.click()}
-          className="mt-4 rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+          className="mt-4 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
         >
           {uploading ? "Uploading..." : "Select Files"}
         </button>
@@ -215,39 +217,39 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
 
       {/* Active Batch Summary Card */}
       {batchQuery.data && (
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
-              <span className="text-sm font-semibold text-zinc-900 dark:text-white">
+              <Layers className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+              <span className="text-sm font-semibold text-slate-900 dark:text-white">
                 Current Batch ({batchQuery.data.items.length} processed)
               </span>
             </div>
             <StatusBadge status={batchQuery.data.status} />
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-[#09090b]">
-              <div className="text-zinc-500">Auto-approved</div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-slate-500">Auto-approved</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-emerald-600">
                 {batchQuery.data.counts.auto_approved || 0}
               </div>
             </div>
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-[#09090b]">
-              <div className="text-zinc-500">Needs review</div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-slate-500">Needs review</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-rose-600">
                 {(batchQuery.data.counts.needs_review || 0) +
                   (batchQuery.data.counts.needs_review_note || 0) +
                   (batchQuery.data.counts.blocked || 0)}
               </div>
             </div>
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-[#09090b]">
-              <div className="text-zinc-500">Approved</div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-slate-500">Approved</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                 {batchQuery.data.counts.approved || 0}
               </div>
             </div>
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-[#09090b]">
-              <div className="text-zinc-500">In progress</div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-slate-500">In progress</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-sky-600">
                 {(batchQuery.data.counts.pending || 0) +
                   (batchQuery.data.counts.processing || 0)}
@@ -266,8 +268,8 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
             onClick={() => setStatusFilter(tab.key)}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               statusFilter === tab.key
-                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400 dark:hover:bg-zinc-900"
+                ? "bg-teal-700 text-white shadow-sm dark:bg-teal-600"
+                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             }`}
           >
             {tab.label}
@@ -276,37 +278,37 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
       </div>
 
       {/* Document Table */}
-      <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         {recordsQuery.isLoading ? (
           <div className="space-y-3 p-6">
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-12 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900"
+                className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800"
               />
             ))}
           </div>
         ) : recordsQuery.isError ? (
           <div className="p-8 text-center">
             <AlertCircle className="mx-auto h-8 w-8 text-rose-500" />
-            <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-white">
+            <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
               {(recordsQuery.error as Error).message}
             </p>
             <button
               type="button"
               onClick={() => recordsQuery.refetch()}
-              className="mt-3 rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950"
+              className="mt-3 rounded-lg bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white dark:bg-teal-600"
             >
               Retry
             </button>
           </div>
         ) : records.length === 0 ? (
           <div className="p-12 text-center">
-            <FileText className="mx-auto h-10 w-10 text-zinc-300 dark:text-zinc-700" />
-            <h3 className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
+            <FileText className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-700" />
+            <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
               No invoices found
             </h3>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {searchQuery
                 ? `No documents match "${searchQuery}". Clear your search or upload a new file.`
                 : "Drop an invoice file above to get started."}
@@ -315,43 +317,43 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-400">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Document</th>
-                  <th className="px-4 py-3 font-medium">Vendor</th>
-                  <th className="px-4 py-3 font-medium">Invoice #</th>
-                  <th className="px-4 py-3 text-right font-medium">Total</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Action</th>
+                  <th className="px-4 py-3 font-semibold">Document</th>
+                  <th className="px-4 py-3 font-semibold">Supplier</th>
+                  <th className="px-4 py-3 font-semibold">Invoice #</th>
+                  <th className="px-4 py-3 text-right font-semibold">Total</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {records.map((rec) => (
                   <tr
                     key={rec.id}
-                    className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/50"
+                    className="hover:bg-slate-50/90 dark:hover:bg-slate-800/40"
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         <FileIcon type={rec.file_type} />
                         <div>
-                          <div className="font-medium text-zinc-900 dark:text-white">
+                          <div className="font-medium text-slate-900 dark:text-white">
                             {rec.filename}
                           </div>
-                          <div className="text-xs text-zinc-500">
+                          <div className="text-xs text-slate-500">
                             {rec.file_type.toUpperCase()} •{" "}
                             {formatBytes(rec.size_bytes)}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
+                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
                       {rec.vendor || "—"}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-400">
                       {rec.invoice_number || "—"}
                     </td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums text-zinc-900 dark:text-white">
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900 dark:text-white">
                       {rec.total ? `${rec.currency || ""} ${rec.total}` : "—"}
                     </td>
                     <td className="px-4 py-3">
@@ -362,14 +364,14 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
                         {isReviewer ? (
                           <Link
                             to={`/review/${rec.id}`}
-                            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-teal-700 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-teal-500"
                           >
                             Review
                           </Link>
                         ) : (
                           <Link
                             to={`/pipeline/${rec.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-teal-700 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                           >
                             <GitBranch className="h-3.5 w-3.5" />
                             Track

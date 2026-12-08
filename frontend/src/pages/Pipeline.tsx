@@ -49,8 +49,8 @@ function nodeStyleForStatus(status: string): React.CSSProperties {
     case "auto_approved":
       return {
         background: "#ecfdf5",
-        border: "2px solid #10b981",
-        color: "#065f46",
+        border: "2px solid #0f766e",
+        color: "#115e59",
         borderRadius: 12,
         padding: 10,
         fontSize: 12,
@@ -72,7 +72,7 @@ function nodeStyleForStatus(status: string): React.CSSProperties {
     case "waiting_human":
       return {
         background: "#fffbeb",
-        border: "2px solid #f59e0b",
+        border: "2px solid #d97706",
         color: "#92400e",
         borderRadius: 12,
         padding: 10,
@@ -248,7 +248,7 @@ export function Pipeline() {
                 {st.status.replace(/_/g, " ")}
               </div>
               {st.durationMs !== null && (
-                <div className="mt-0.5 text-[10px] opacity-70">
+                <div className="mt-0.5 text-[10px] tabular-nums opacity-70">
                   {st.durationMs} ms
                 </div>
               )}
@@ -271,7 +271,7 @@ export function Pipeline() {
     ].includes(status);
     const tookAutoPath = status === "auto_approved";
 
-    const edgeColor = (active: boolean) => (active ? "#10b981" : "#94a3b8");
+    const edgeColor = (active: boolean) => (active ? "#0f766e" : "#94a3b8");
 
     return [
       { id: "e1", source: "intake", target: "read", animated: true },
@@ -296,7 +296,7 @@ export function Pipeline() {
         target: "investigate",
         label: "Flagged",
         style: {
-          stroke: tookReviewPath ? "#f59e0b" : "#94a3b8",
+          stroke: tookReviewPath ? "#d97706" : "#94a3b8",
           strokeWidth: tookReviewPath ? 2.5 : 1.5,
         },
       },
@@ -304,7 +304,7 @@ export function Pipeline() {
         id: "e8",
         source: "investigate",
         target: "approve",
-        style: { stroke: tookReviewPath ? "#f59e0b" : "#94a3b8" },
+        style: { stroke: tookReviewPath ? "#d97706" : "#94a3b8" },
       },
       {
         id: "e9",
@@ -335,20 +335,20 @@ export function Pipeline() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
-            Pipeline View
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Verification Pipeline
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {recordId
               ? "Live step-by-step trace for one document. Click any node for details."
-              : "Overview across all uploaded documents and processing stages."}
+              : "Processing overview across all uploaded invoices and verification stages."}
           </p>
         </div>
 
         {recordId && (
           <Link
             to="/pipeline"
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-teal-700 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
             ← Back to Pipeline Overview
           </Link>
@@ -359,16 +359,16 @@ export function Pipeline() {
       {recordId && (
         <div className="space-y-4">
           {detailQuery.data && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center gap-3">
-                <span className="font-semibold text-zinc-900 dark:text-white">
+                <span className="font-semibold text-slate-900 dark:text-white">
                   {detailQuery.data.filename}
                 </span>
                 <StatusBadge status={detailQuery.data.status} />
               </div>
               <Link
                 to={`/review/${recordId}`}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline dark:text-teal-400"
               >
                 <span>Open in Review</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -378,7 +378,7 @@ export function Pipeline() {
 
           <div className="grid gap-4 lg:grid-cols-12">
             {/* Desktop Interactive Flow Chart */}
-            <div className="hidden h-[400px] overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113] md:block lg:col-span-8">
+            <div className="hidden h-[400px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 md:block lg:col-span-8">
               <ReactFlow
                 nodes={flowNodes}
                 edges={flowEdges}
@@ -397,9 +397,9 @@ export function Pipeline() {
                   key={st.id}
                   type="button"
                   onClick={() => setSelectedStageId(st.id)}
-                  className="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left dark:border-zinc-800 dark:bg-[#111113]"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-left dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <span className="text-sm font-medium text-zinc-900 dark:text-white">
+                  <span className="text-sm font-medium text-slate-900 dark:text-white">
                     {st.label}
                   </span>
                   <StatusBadge status={st.status} />
@@ -408,37 +408,39 @@ export function Pipeline() {
             </div>
 
             {/* Side Panel */}
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113] lg:col-span-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Stage Details
               </h2>
               {selectedStage ? (
                 <div className="mt-3 space-y-3 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-zinc-900 dark:text-white">
+                    <span className="font-bold text-slate-900 dark:text-white">
                       {selectedStage.label}
                     </span>
                     <StatusBadge status={selectedStage.status} />
                   </div>
-                  <div className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                  <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
                     <div>
                       <strong>Duration:</strong>{" "}
-                      {selectedStage.durationMs !== null
-                        ? `${selectedStage.durationMs} ms`
-                        : "—"}
+                      <span className="tabular-nums">
+                        {selectedStage.durationMs !== null
+                          ? `${selectedStage.durationMs} ms`
+                          : "—"}
+                      </span>
                     </div>
                     <div>
-                      <strong>Model used:</strong>{" "}
+                      <strong>Engine:</strong>{" "}
                       {selectedStage.modelId ||
                         (selectedStage.id === "extract"
                           ? detailQuery.data?.reader1_model_id || "Primary reader"
                           : selectedStage.id === "second_read"
                             ? detailQuery.data?.reader2_model_id || "Second reader"
-                            : "Deterministic code")}
+                            : "Deterministic rules")}
                     </div>
                     {selectedStage.id === "investigate" &&
                       detailQuery.data?.investigation_summary && (
-                        <div className="mt-2 rounded-lg bg-zinc-50 p-2.5 dark:bg-zinc-800">
+                        <div className="mt-2 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800">
                           <strong>Summary:</strong>{" "}
                           {detailQuery.data.investigation_summary}
                         </div>
@@ -446,9 +448,8 @@ export function Pipeline() {
                   </div>
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                  Click any node on the flow chart to inspect timing, status, and
-                  model details.
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  Click any node on the flow chart to inspect timing and status details.
                 </p>
               )}
             </div>
@@ -462,41 +463,41 @@ export function Pipeline() {
           {overviewQuery.data && (
             <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-                    <Layers className="h-4 w-4 text-indigo-500" />
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <Layers className="h-4 w-4 text-teal-700 dark:text-teal-400" />
                     <span>Total Documents</span>
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-zinc-900 dark:text-white">
+                  <div className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
                     {overviewQuery.data.total_records}
                   </div>
                 </div>
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-                    <Activity className="h-4 w-4 text-emerald-500" />
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <Activity className="h-4 w-4 text-emerald-600" />
                     <span>Approved (Auto + Human)</span>
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-emerald-600">
+                  <div className="mt-2 text-2xl font-bold tabular-nums text-emerald-600">
                     {(overviewQuery.data.by_status.auto_approved || 0) +
                       (overviewQuery.data.by_status.approved || 0)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
                     <Clock className="h-4 w-4 text-rose-500" />
-                    <span>Waiting for Human Review</span>
+                    <span>Waiting for Review</span>
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-rose-600">
+                  <div className="mt-2 text-2xl font-bold tabular-nums text-rose-600">
                     {(overviewQuery.data.by_status.needs_review || 0) +
                       (overviewQuery.data.by_status.needs_review_note || 0) +
                       (overviewQuery.data.by_status.blocked || 0)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="text-xs font-medium text-zinc-500">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500">
                     Rejected / Failed
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-zinc-700 dark:text-zinc-300">
+                  <div className="mt-2 text-2xl font-bold tabular-nums text-slate-700 dark:text-slate-300">
                     {(overviewQuery.data.by_status.rejected || 0) +
                       (overviewQuery.data.by_status.failed || 0)}
                   </div>
@@ -505,23 +506,23 @@ export function Pipeline() {
 
               {/* Average Step Latency */}
               {overviewQuery.data.steps.length > 0 && (
-                <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                     Stage Performance
                   </h2>
                   <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
                     {overviewQuery.data.steps.map((st) => (
                       <div
                         key={st.step}
-                        className="rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-800"
+                        className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40"
                       >
-                        <div className="font-semibold capitalize text-zinc-900 dark:text-white">
+                        <div className="font-semibold capitalize text-slate-900 dark:text-white">
                           {st.step.replace(/_/g, " ")}
                         </div>
-                        <div className="mt-1 text-zinc-500">
+                        <div className="mt-1 tabular-nums text-slate-500">
                           Finished: {st.finished} • Failed: {st.failed}
                         </div>
-                        <div className="mt-0.5 font-medium text-indigo-600 dark:text-indigo-400">
+                        <div className="mt-0.5 font-medium tabular-nums text-teal-700 dark:text-teal-400">
                           Avg:{" "}
                           {st.avg_duration_ms !== null
                             ? `${st.avg_duration_ms} ms`
@@ -536,25 +537,25 @@ export function Pipeline() {
           )}
 
           {/* Recent Documents List to Inspect */}
-          <div className="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-            <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
-                Select a Document to View Its Flow Chart
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Select an Invoice to View Its Verification Trace
               </h2>
             </div>
-            <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {(recentQuery.data?.items || []).map((rec) => (
                 <Link
                   key={rec.id}
                   to={`/pipeline/${rec.id}`}
-                  className="flex items-center justify-between px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                  className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40"
                 >
                   <div>
-                    <div className="text-sm font-medium text-zinc-900 dark:text-white">
+                    <div className="text-sm font-medium text-slate-900 dark:text-white">
                       {rec.filename}
                     </div>
-                    <div className="text-xs text-zinc-500">
-                      {rec.vendor || "Unknown vendor"} •{" "}
+                    <div className="text-xs text-slate-500">
+                      {rec.vendor || "Unknown supplier"} •{" "}
                       {new Date(rec.created_at).toLocaleString()}
                     </div>
                   </div>
@@ -562,7 +563,7 @@ export function Pipeline() {
                 </Link>
               ))}
               {(recentQuery.data?.items || []).length === 0 && (
-                <div className="p-8 text-center text-sm text-zinc-500">
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                   No documents uploaded yet. Upload a file in the Inbox first.
                 </div>
               )}

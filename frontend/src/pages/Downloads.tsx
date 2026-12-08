@@ -87,12 +87,12 @@ export function Downloads() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
-          Downloads &amp; Evidence Packs
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Exports &amp; Evidence Packs
         </h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Export verified records, spreadsheets, and audit-ready evidence packs.
-          All text cells are formula-injection safe.
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          Export verified invoice ledgers, spreadsheets, and audit-ready evidence packs.
+          All text cells are formula-safe.
         </p>
       </div>
 
@@ -108,14 +108,14 @@ export function Downloads() {
           type="button"
           onClick={handleExportCsv}
           disabled={records.length === 0}
-          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#111113]"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
         >
-          <FileSpreadsheet className="h-6 w-6 text-emerald-600" />
-          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
+          <FileSpreadsheet className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
             Export CSV
           </div>
-          <div className="mt-1 text-xs text-zinc-500">
-            Formula-safe spreadsheet rows ({records.length})
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Spreadsheet-ready rows ({records.length})
           </div>
         </button>
 
@@ -123,14 +123,14 @@ export function Downloads() {
           type="button"
           onClick={handleExportJson}
           disabled={records.length === 0}
-          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 disabled:opacity-50 dark:border-zinc-800 dark:bg-[#111113]"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
         >
-          <Download className="h-6 w-6 text-indigo-600" />
-          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
+          <Download className="h-6 w-6 text-teal-700 dark:text-teal-400" />
+          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
             Export JSON
           </div>
-          <div className="mt-1 text-xs text-zinc-500">
-            Structured data with metadata ({records.length})
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Structured ledger data ({records.length})
           </div>
         </button>
 
@@ -138,16 +138,16 @@ export function Downloads() {
           type="button"
           onClick={() =>
             setNotice(
-              "Multi-sheet Excel workbook (.xlsx) generator connects with the Downloads backend phase."
+              "Multi-sheet Excel (.xlsx) downloads are coming soon — use Export CSV above for immediate spreadsheet use."
             )
           }
-          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 dark:border-zinc-800 dark:bg-[#111113]"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
         >
-          <FileSpreadsheet className="h-6 w-6 text-sky-600" />
-          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
-            Records Excel (.xlsx)
+          <FileSpreadsheet className="h-6 w-6 text-sky-600 dark:text-sky-400" />
+          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+            Excel Workbook (.xlsx)
           </div>
-          <div className="mt-1 text-xs text-zinc-500">
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Sheets: Records, Flags, Decisions, Summary
           </div>
         </button>
@@ -156,45 +156,45 @@ export function Downloads() {
           type="button"
           onClick={() =>
             setNotice(
-              "Full KPI & Charts PDF report generator connects with the Downloads backend phase."
+              "Executive PDF report downloads are coming soon — CSV and JSON exports are ready above."
             )
           }
-          className="flex flex-col items-start rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm hover:border-indigo-300 dark:border-zinc-800 dark:bg-[#111113]"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
         >
-          <FileText className="h-6 w-6 text-rose-600" />
-          <div className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
+          <FileText className="h-6 w-6 text-rose-600 dark:text-rose-400" />
+          <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
             Executive Report PDF
           </div>
-          <div className="mt-1 text-xs text-zinc-500">
-            KPI summary, charts, and attention items
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Summary metrics, charts, and review items
           </div>
         </button>
       </div>
 
       {/* Per-Record Evidence Packs */}
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-        <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
-            Per-Record Evidence Packs
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Per-Invoice Evidence Packs
           </h2>
         </div>
         {records.length === 0 ? (
-          <div className="p-8 text-center text-sm text-zinc-500">
-            No records available to export yet.
+          <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            No invoices available to export yet.
           </div>
         ) : (
-          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {records.map((rec) => (
               <div
                 key={rec.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
               >
                 <div>
-                  <div className="text-sm font-medium text-zinc-900 dark:text-white">
+                  <div className="text-sm font-medium text-slate-900 dark:text-white">
                     {rec.filename}
                   </div>
-                  <div className="text-xs text-zinc-500">
-                    {rec.vendor || "Unknown vendor"} •{" "}
+                  <div className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                    {rec.vendor || "Unknown supplier"} •{" "}
                     {rec.total ? `${rec.currency || ""} ${rec.total}` : "—"}
                   </div>
                 </div>
@@ -204,10 +204,10 @@ export function Downloads() {
                     type="button"
                     onClick={() =>
                       setNotice(
-                        `PDF Evidence Pack for ${rec.filename} will be generated via the ReportLab export endpoint.`
+                        `PDF Evidence Pack for ${rec.filename} is coming soon.`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-700 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>Evidence PDF</span>

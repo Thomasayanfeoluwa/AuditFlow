@@ -58,6 +58,13 @@ export function DecisionBar({
   const missingReason = reasonRequiredForApprove && !reason.trim();
   const canApprove = !disabled && !isSubmitting && !hardBlocked && !missingReason;
 
+  const triggerModify = () => {
+    const text = instruction.trim();
+    if (!hasEdits && !text) return;
+    onModify(text, reason.trim());
+    setInstruction("");
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -78,6 +85,7 @@ export function DecisionBar({
       } else if (key === "m" && (hasEdits || instruction.trim())) {
         e.preventDefault();
         onModify(instruction.trim(), reason.trim());
+        setInstruction("");
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -94,14 +102,14 @@ export function DecisionBar({
   ]);
 
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       {/* Instruction box for Modify */}
       <div>
         <label
           htmlFor="modify-instruction"
-          className="block text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300"
+          className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
         >
-          Ask the assistant or explain changes (Optional for Modify)
+          Re-check Instruction (Submitted via Modify)
         </label>
         <textarea
           id="modify-instruction"
@@ -109,8 +117,8 @@ export function DecisionBar({
           disabled={disabled || isSubmitting}
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
-          placeholder="Tell the assistant what to check or change (e.g. 'Check the invoice date on page 2')..."
-          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-[#09090b] dark:text-white"
+          placeholder="Optional: tell the verification assistant what to re-check (e.g. 'Check the invoice date on page 2'), then click Modify (M)..."
+          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-teal-500"
         />
       </div>
 
@@ -118,7 +126,7 @@ export function DecisionBar({
       <div>
         <label
           htmlFor="decision-reason"
-          className="block text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300"
+          className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
         >
           Reason / Reviewer Note{" "}
           {reasonRequiredForApprove && (
@@ -140,7 +148,7 @@ export function DecisionBar({
                 ? "Explain why you are approving this note..."
                 : "Optional note for the audit log..."
           }
-          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-[#09090b] dark:text-white"
+          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-teal-500"
         />
       </div>
 
@@ -178,7 +186,7 @@ export function DecisionBar({
               id="reject-reason-select"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:outline-none dark:border-rose-800 dark:bg-[#111113] dark:text-white"
+              className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-rose-800 dark:bg-slate-900 dark:text-white"
             >
               {REJECT_REASONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -200,7 +208,7 @@ export function DecisionBar({
             <button
               type="button"
               onClick={() => setShowRejectBox(false)}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
               Cancel
             </button>
@@ -231,12 +239,12 @@ export function DecisionBar({
             disabled={
               disabled || isSubmitting || (!hasEdits && !instruction.trim())
             }
-            onClick={() => onModify(instruction.trim(), reason.trim())}
+            onClick={triggerModify}
             title="Modify and re-check (Shortcut: M)"
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
-            <RefreshCw className="h-4 w-4" />
-            <span>Modify (M)</span>
+            <RefreshCw className={`h-4 w-4 ${isSubmitting ? "animate-spin" : ""}`} />
+            <span>{isSubmitting ? "Checking..." : "Modify (M)"}</span>
           </button>
 
           <button
@@ -244,7 +252,7 @@ export function DecisionBar({
             disabled={disabled || isSubmitting}
             onClick={() => setShowRejectBox((v) => !v)}
             title="Reject (Shortcut: R)"
-            className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-800 dark:bg-[#111113] dark:text-rose-400 dark:hover:bg-rose-950/40"
+            className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
           >
             <Ban className="h-4 w-4" />
             <span>Reject (R)</span>
@@ -257,13 +265,13 @@ export function DecisionBar({
             <button
               type="button"
               onClick={() => setShowExportMenu((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export options</span>
             </button>
             {showExportMenu && (
-              <div className="absolute bottom-full right-0 z-20 mb-1 w-40 rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
+              <div className="absolute bottom-full right-0 z-20 mb-1 w-40 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                 {["PDF", "Excel", "CSV", "JSON"].map((fmt) => (
                   <button
                     key={fmt}
@@ -272,7 +280,7 @@ export function DecisionBar({
                       setShowExportMenu(false);
                       onExportNavigate(fmt.toLowerCase());
                     }}
-                    className="block w-full px-3 py-1.5 text-left text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                    className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     Export as {fmt}
                   </button>
