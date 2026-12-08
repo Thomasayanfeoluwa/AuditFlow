@@ -42,14 +42,6 @@ export interface TeamUser {
   created_at: string;
 }
 
-export interface ConnectorInfo {
-  connector_type: "slack" | "sheets" | "excel" | "word" | "xero";
-  enabled: boolean;
-  configured: boolean;
-  config: Record<string, unknown>;
-  updated_at: string | null;
-}
-
 export interface FlagItem {
   rule_id: string;
   field?: string | null;
@@ -196,6 +188,25 @@ export interface BatchDetail extends BatchSummary {
     total?: string | null;
     currency?: string | null;
   }>;
+}
+
+export type ConnectorType =
+  | "slack"
+  | "sheets"
+  | "excel"
+  | "word"
+  | "xero"
+  | "quickbooks"
+  | "microsoft"
+  | "dropbox"
+  | "inbound_email";
+
+export interface ConnectorInfo {
+  connector_type: ConnectorType;
+  enabled: boolean;
+  configured: boolean;
+  config: Record<string, unknown>;
+  updated_at: string | null;
 }
 
 export class ApiError extends Error {
@@ -419,6 +430,68 @@ export async function pushRecordToXero(
   return request<ConnectorActionResult>(`/records/${recordId}/push/xero`, {
     method: "POST",
   });
+}
+
+export type OAuthConnectorProvider =
+  | "slack"
+  | "sheets"
+  | "xero"
+  | "quickbooks"
+  | "microsoft"
+  | "dropbox";
+
+export async function startConnectorOAuth(
+  provider: OAuthConnectorProvider
+): Promise<{ authorize_url: string; redirect_uri: string }> {
+  return request<{ authorize_url: string; redirect_uri: string }>(
+    `/connect/${provider}`
+  );
+}
+
+export async function disconnectConnector(
+  connectorType: ConnectorType
+): Promise<ConnectorInfo> {
+  return request<ConnectorInfo>(`/connectors/${connectorType}`, {
+    method: "DELETE",
+  });
+}
+
+export interface ConnectorSyncResult {
+  ok: boolean;
+  queued_count?: number;
+  skipped_count?: number;
+  queued?: Array<{ record_id?: string; filename: string }>;
+  skipped?: Array<{ filename: string; reason?: string }>;
+  errors?: string[];
+  message?: string;
+}
+
+export async function syncConnector(
+  provider: "microsoft" | "dropbox",
+  source = "all"
+): Promise<ConnectorSyncResult> {
+  const qs = source !== "all" ? `?source=${source}` : "";
+  return request<ConnectorSyncResult>(`/connectors/${provider}/sync${qs}`, {
+    method: "POST",
+  });
+}
+
+export async function activateInboundEmail(
+  regenerate = false
+): Promise<ConnectorInfo> {
+  const qs = regenerate ? "?regenerate=true" : "";
+  return request<ConnectorInfo>(`/connectors/inbound_email/activate${qs}`, {
+    method: "POST",
+  });
+}
+
+export async function pushRecordToQuickBooks(
+  recordId: string
+): Promise<ConnectorActionResult> {
+  return request<ConnectorActionResult>(
+    `/records/${recordId}/push/quickbooks`,
+    { method: "POST" }
+  );
 }
 
 export async function fetchRecords(params?: {

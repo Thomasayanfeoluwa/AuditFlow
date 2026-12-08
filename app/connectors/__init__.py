@@ -9,6 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.connectors.base import APPROVED_RECORD_STATUSES, ConnectorResult
 from app.connectors.excel import send_to_excel
+from app.connectors.quickbooks import (
+    push_record_to_quickbooks,
+    resolve_quickbooks_config,
+)
 from app.connectors.sheets import send_to_sheets
 from app.connectors.slack import send_slack_notification
 from app.connectors.xero import push_record_to_xero, resolve_xero_config
@@ -112,6 +116,26 @@ def deliver_approved_record(
                 ok=False, status="failed", connector_name="xero", error_message=str(exc)
             )
 
+    # 3b. QuickBooks Online (ONLY when auto_push is explicitly enabled; OFF by default)
+    qb_enabled, qb_cfg = resolve_quickbooks_config(db, record.company_id)
+    if qb_enabled and bool(qb_cfg.get("auto_push", False)):
+        try:
+            results["quickbooks"] = push_record_to_quickbooks(
+                db,
+                record,
+                actor=actor,
+                fast_retry_for_tests=fast_retry_for_tests,
+                transport=transport,
+            )
+        except Exception as exc:
+            logger.warning("QuickBooks auto-push error for %s: %s", record.id, exc)
+            results["quickbooks"] = ConnectorResult(
+                ok=False,
+                status="failed",
+                connector_name="quickbooks",
+                error_message=str(exc),
+            )
+
     # 4. Slack saved notification
     results["slack"] = notify_record_status(
         db,
@@ -147,8 +171,20 @@ def deliver_approved_record(
             transport=transport,
         )
 
+    elif name in ("xero", "quickbooks") and res.response_payload.get(
+            "needs_attention"
+        ):
+            other_total = (
+                res.response_payload.get("xero_total")
+                if name == "xero"
+                else res.response_payload.get("quickbooks_total")
+            )
+            alert_reasons.append(
+                f"{name} total mismatch "
+                f"(ours={res.response_payload.get('our_total')}, "
+                f"{name}={other_total})"
+            )
     return results
-
 
 def retry_connector_log(
     db: Session,
@@ -200,6 +236,16 @@ def retry_connector_log(
             fast_retry_for_tests=fast_retry_for_tests,
             transport=transport,
         )
+
+    if cname == "quickbooks":
+        return push_record_to_quickbooks(
+            db,
+            record,
+            actor=actor,
+            fast_retry_for_tests=fast_retry_for_tests,
+            transport=transport,
+        )
+
     if cname == "slack" or cname.startswith("slack:"):
         event_kind = "saved" if cname == "slack" else cname.split(":", 1)[1]
         return send_slack_notification(

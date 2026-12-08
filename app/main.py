@@ -1,12 +1,8 @@
 """HTTP routes only. Business logic lives in the modules under app/."""
 
 import asyncio
-import base64
-import hashlib
-import hmac
 import json
 import logging
-import time
 import uuid
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -56,8 +52,22 @@ from app.connectors import (
     notify_record_status,
     retry_connector_log,
 )
+from app.connectors.crypto import decrypt_config, encrypt_config, mask_config
+from app.connectors.dropbox import verify_dropbox_connection
 from app.connectors.excel import verify_excel_workbook
-from app.connectors.sheets import verify_sheets_webhook
+from app.connectors.inbound_email import verify_inbound_email_status
+from app.connectors.microsoft import verify_microsoft_connection
+from app.connectors.oauth import (
+    OAuthStateError,
+    disconnect_company_connector,
+    render_oauth_popup_html,
+    save_oauth_connection,
+    sign_oauth_state,
+    verify_oauth_state,
+)
+from app.connectors.quickbooks import verify_quickbooks_connection
+from app.connectors.routes import router as connectors_router
+from app.connectors.sheets import verify_sheets_connection
 from app.connectors.slack import verify_slack_webhook
 from app.connectors.word import export_word_report, verify_word_template
 from app.connectors.xero import (
@@ -111,8 +121,19 @@ app.add_middleware(
 )
 
 app.include_router(ingest_router)
+app.include_router(connectors_router)
 
-_ALLOWED_CONNECTORS = ("slack", "sheets", "excel", "word", "xero")
+_ALLOWED_CONNECTORS = (
+    "slack",
+    "sheets",
+    "excel",
+    "word",
+    "xero",
+    "quickbooks",
+    "microsoft",
+    "dropbox",
+    "inbound_email",
+)
 _SECRET_CONFIG_KEYS = {
     "webhook_url",
     "shared_token",
@@ -213,14 +234,7 @@ def _assert_record_access(
 
 
 def _mask_connector_config(config: dict[str, Any]) -> dict[str, Any]:
-    masked: dict[str, Any] = {}
-    for k, v in config.items():
-        if k in _SECRET_CONFIG_KEYS and isinstance(v, str) and v:
-            tail = v[-4:] if len(v) > 4 else ""
-            masked[k] = f"••••{tail}"
-        else:
-            masked[k] = v
-    return masked
+    return mask_config(config)
 
 
 def _serialize_record_summary(rec: Record, doc: Document | None) -> dict[str, Any]:
@@ -504,18 +518,18 @@ def update_connector(
                 company_id=company_uuid,
                 connector_type=connector_type,
                 enabled=body.enabled,
-                config=body.config,
+                config=encrypt_config(body.config),
             )
             db.add(row)
         else:
-            # Preserve existing secret values if masked placeholder was sent back
-            merged = dict(row.config or {})
+            # Decrypt existing config, keep secrets if masked placeholder sent, then re-encrypt
+            merged = decrypt_config(row.config)
             for k, v in body.config.items():
                 if isinstance(v, str) and v.startswith("••••"):
                     continue
                 merged[k] = v
             row.enabled = body.enabled
-            row.config = merged
+            row.config = encrypt_config(merged)
 
         db.add(
             AuditEvent(
@@ -536,40 +550,42 @@ def update_connector(
         }
 
 
+@app.delete("/connectors/{connector_type}")
+def disconnect_connector(
+    connector_type: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    if connector_type not in _ALLOWED_CONNECTORS:
+        raise HTTPException(status_code=400, detail="Unsupported connector type")
+    if not admin.company_id:
+        raise HTTPException(status_code=400, detail="Admin has no company workspace")
+
+    company_uuid = uuid.UUID(admin.company_id)
+    with SessionLocal() as db:
+        disconnect_company_connector(
+            db,
+            company_id=company_uuid,
+            connector_type=connector_type,
+            actor=admin.email,
+        )
+        return {
+            "connector_type": connector_type,
+            "enabled": False,
+            "configured": False,
+            "config": {},
+            "updated_at": None,
+        }
+
+
 def _sign_xero_state(company_id: str, actor_email: str) -> str:
-    payload = json.dumps(
-        {
-            "company_id": company_id,
-            "actor": actor_email,
-            "exp": int(time.time()) + 600,
-        },
-        separators=(",", ":"),
-    ).encode("utf-8")
-    b64 = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
-    sig = hmac.new(
-        settings.auth_secret.encode("utf-8"),
-        b64.encode("ascii"),
-        hashlib.sha256,
-    ).hexdigest()
-    return f"{b64}.{sig}"
+    return sign_oauth_state(company_id, actor_email, "xero")
 
 
 def _verify_xero_state(state: str) -> dict[str, Any]:
-    if "." not in state:
-        raise HTTPException(status_code=400, detail="Invalid OAuth state")
-    b64, sig = state.rsplit(".", 1)
-    expected = hmac.new(
-        settings.auth_secret.encode("utf-8"),
-        b64.encode("ascii"),
-        hashlib.sha256,
-    ).hexdigest()
-    if not hmac.compare_digest(sig, expected):
-        raise HTTPException(status_code=400, detail="Invalid OAuth state signature")
-    pad = "=" * (-len(b64) % 4)
-    data = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
-    if int(data.get("exp", 0)) < int(time.time()):
-        raise HTTPException(status_code=400, detail="OAuth state expired")
-    return data
+    try:
+        return verify_oauth_state(state, expected_provider="xero")
+    except OAuthStateError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/connectors/{connector_type}/test")
@@ -600,27 +616,37 @@ def test_connector(
                 ),
             }
 
-        cfg = dict(row.config or {})
+        cfg = decrypt_config(row.config)
         result: dict[str, Any]
         if connector_type == "slack":
             url = str(cfg.get("webhook_url") or "").strip()
             if live:
                 result = verify_slack_webhook(url)
             elif url.startswith(("https://", "http://")):
-                result = {"ok": True, "message": "Slack configuration saved and verified."}
-            else:
-                result = {"ok": False, "message": "Slack webhook_url must start with https://"}
-        elif connector_type == "sheets":
-            url = str(cfg.get("webhook_url") or "").strip()
-            tok = str(cfg.get("shared_token") or "").strip()
-            if live:
-                result = verify_sheets_webhook(url, tok)
-            elif url.startswith(("https://", "http://")) and tok:
-                result = {"ok": True, "message": "Google Sheets configuration saved and verified."}
+                result = {
+                    "ok": True,
+                    "message": "Slack configuration saved and verified.",
+                }
             else:
                 result = {
                     "ok": False,
-                    "message": "Google Sheets requires both webhook_url and shared_token.",
+                    "message": "Slack is not connected yet. Click Connect.",
+                }
+        elif connector_type == "sheets":
+            url = str(cfg.get("webhook_url") or "").strip()
+            tok = str(cfg.get("shared_token") or "").strip()
+            has_oauth = bool(cfg.get("access_token") or cfg.get("refresh_token"))
+            if live:
+                result = verify_sheets_connection(db, company_uuid)
+            elif has_oauth or (url.startswith(("https://", "http://")) and tok):
+                result = {
+                    "ok": True,
+                    "message": "Google Sheets configuration saved and verified.",
+                }
+            else:
+                result = {
+                    "ok": False,
+                    "message": "Google Sheets is not connected yet. Click Connect.",
                 }
         elif connector_type == "excel":
             wb_path = str(cfg.get("workbook_path") or settings.excel_path).strip()
@@ -628,19 +654,53 @@ def test_connector(
         elif connector_type == "word":
             tpl = str(cfg.get("template_path") or "").strip()
             result = verify_word_template(tpl)
-        else:  # xero
+        elif connector_type == "xero":
             if live:
                 result = verify_xero_connection(db, company_uuid)
-            elif cfg.get("client_id") and cfg.get("client_secret"):
+            elif cfg.get("access_token") or (
+                cfg.get("client_id") and cfg.get("client_secret")
+            ):
                 result = {
                     "ok": True,
-                    "message": "Xero client credentials saved. Use Connect Xero to authorize Demo Company.",
+                    "message": "Xero connection saved.",
                 }
             else:
                 result = {
                     "ok": False,
-                    "message": "Xero client_id and client_secret are required.",
+                    "message": "Xero is not connected yet. Click Connect.",
                 }
+        elif connector_type == "quickbooks":
+            if live:
+                result = verify_quickbooks_connection(db, company_uuid)
+            elif cfg.get("access_token") and cfg.get("realm_id"):
+                result = {"ok": True, "message": "QuickBooks Online connected."}
+            else:
+                result = {
+                    "ok": False,
+                    "message": "QuickBooks Online is not connected yet. Click Connect.",
+                }
+        elif connector_type == "microsoft":
+            if live:
+                result = verify_microsoft_connection(db, company_uuid)
+            elif cfg.get("access_token") or cfg.get("refresh_token"):
+                result = {"ok": True, "message": "Microsoft 365 connected."}
+            else:
+                result = {
+                    "ok": False,
+                    "message": "Microsoft 365 is not connected yet. Click Connect.",
+                }
+        elif connector_type == "dropbox":
+            if live:
+                result = verify_dropbox_connection(db, company_uuid)
+            elif cfg.get("access_token") or cfg.get("refresh_token"):
+                result = {"ok": True, "message": "Dropbox connected."}
+            else:
+                result = {
+                    "ok": False,
+                    "message": "Dropbox is not connected yet. Click Connect.",
+                }
+        else:  # inbound_email
+            result = verify_inbound_email_status(db, company_uuid)
 
         db.add(
             AuditEvent(
@@ -869,52 +929,37 @@ def _handle_xero_callback(code: str, state: str) -> HTMLResponse:
             redirect_uri=redirect_uri,
         )
 
-        row = db.scalar(
-            select(CompanyConnector).where(
-                CompanyConnector.company_id == company_uuid,
-                CompanyConnector.connector_type == "xero",
-            )
+        updates = {
+            **{
+                k: v
+                for k, v in cfg.items()
+                if k in ("account_code", "tax_type", "auto_push", "redirect_uri")
+            },
+            **tokens,
+        }
+        save_oauth_connection(
+            db,
+            company_id=company_uuid,
+            connector_type="xero",
+            actor=actor,
+            updates=updates,
+            event_type="xero.connected",
+            audit_payload={
+                "tenant_id": tokens.get("tenant_id"),
+                "tenant_name": tokens.get("tenant_name"),
+            },
         )
-        if row is None:
-            row = CompanyConnector(
-                company_id=company_uuid,
-                connector_type="xero",
-                enabled=True,
-                config={**cfg, **tokens},
-            )
-            db.add(row)
-        else:
-            merged = dict(row.config or {})
-            merged.update(tokens)
-            row.enabled = True
-            row.config = merged
-
-        db.add(
-            AuditEvent(
-                company_id=company_uuid,
-                event_type="xero.connected",
-                actor=actor,
-                payload={
-                    "tenant_id": tokens.get("tenant_id"),
-                    "tenant_name": tokens.get("tenant_name"),
-                },
-            )
-        )
-        db.commit()
 
     tenant_id = tokens.get("tenant_id") or ""
     tenant_name = tokens.get("tenant_name") or "Xero Organisation"
     return HTMLResponse(
-        content=(
-            "<html><body style='font-family:sans-serif;padding:2rem;'>"
-            "<h2>Xero Connected!</h2>"
-            f"<p><strong>Organisation:</strong> {tenant_name}</p>"
-            f"<p><strong>Tenant ID:</strong> <code>{tenant_id}</code></p>"
-            "<p>Tokens are saved safely in AuditFlow. You can close this window.</p>"
-            "</body></html>"
+        content=render_oauth_popup_html(
+            provider="xero",
+            title="Xero Connected!",
+            subtitle=f"Organisation: {tenant_name} (Tenant ID: {tenant_id})",
+            ok=True,
         )
     )
-
 
 @app.get("/connect/xero/callback")
 def xero_oauth_callback(code: str, state: str):

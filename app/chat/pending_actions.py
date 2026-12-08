@@ -15,6 +15,9 @@ import app.hitl.decision as decision_mod
 from app.auth import Role, User, check_and_increment_usage
 from app.config import settings
 from app.connectors import deliver_approved_record, notify_record_status
+from app.connectors.dropbox import sync_dropbox_invoices
+from app.connectors.microsoft import sync_microsoft_invoices
+from app.connectors.quickbooks import push_record_to_quickbooks
 from app.connectors.xero import push_record_to_xero
 from app.db.models import AuditEvent, Document, PendingAction, Record
 from app.graph.build import build_graph_persistent
@@ -40,6 +43,8 @@ ACTION_MIN_ROLE: dict[str, Role] = {
     "modify_record": Role.reviewer,
     "start_processing": Role.uploader,
     "push_to_xero": Role.admin,
+    "push_to_quickbooks": Role.admin,
+    "sync_connector_inbox": Role.reviewer,
 }
 
 _ACTION_TITLES: dict[str, str] = {
@@ -48,6 +53,8 @@ _ACTION_TITLES: dict[str, str] = {
     "modify_record": "Proposed Action: Modify & Re-check Invoice",
     "start_processing": "Proposed Action: Process Attached File",
     "push_to_xero": "Proposed Action: Push Draft Bill to Xero",
+    "push_to_quickbooks": "Proposed Action: Push Draft Bill to QuickBooks",
+    "sync_connector_inbox": "Proposed Action: Sync Invoices from Connected Source",
 }
 
 
@@ -87,7 +94,10 @@ def _describe_action(action_type: str, arguments: dict[str, Any]) -> str:
         return " ".join(parts)
     if action_type == "reject_record":
         reason = arguments.get("reason") or "other"
-        return f"Reject invoice {inv_label} (reason: {reason}). No external deliveries will run."
+        return (
+            f"Reject invoice {inv_label} (reason: {reason}). "
+            "No external deliveries will run."
+        )
     if action_type == "modify_record":
         instr = arguments.get("instruction") or ""
         edits = arguments.get("edits") or {}
@@ -97,13 +107,28 @@ def _describe_action(action_type: str, arguments: dict[str, Any]) -> str:
         return f"Start the extraction and validation pipeline for '{fname}'."
     if action_type == "push_to_xero":
         return f"Push approved invoice {inv_label} as a draft bill to Xero."
+    if action_type == "push_to_quickbooks":
+        return (
+            f"Push approved invoice {inv_label} as a draft bill to QuickBooks Online."
+        )
+    if action_type == "sync_connector_inbox":
+        provider = str(arguments.get("provider") or "connected source")
+        return (
+            f"Pull new invoice files from {provider} into AuditFlow for "
+            "extraction & checks."
+        )
     return f"Execute {action_type}."
 
 
 def format_action_card(row: PendingAction) -> dict[str, Any]:
     """Serialize a PendingAction into the UI ActionCard shape."""
     args = row.arguments or {}
-    target = args.get("invoice_number") or args.get("record_id") or args.get("filename")
+    target = (
+        args.get("invoice_number")
+        or args.get("record_id")
+        or args.get("filename")
+        or args.get("provider")
+    )
     return {
         "id": str(row.id),
         "action_type": row.action_type,
@@ -137,6 +162,7 @@ def create_pending_action(
         "modify_record",
         "start_processing",
         "push_to_xero",
+        "push_to_quickbooks",
     ):
         raw_rec_id = clean_args.get("record_id")
         try:
@@ -160,12 +186,13 @@ def create_pending_action(
                 raise HTTPException(status_code=403, detail="Access denied to this record")
             if doc is not None and "filename" not in clean_args:
                 clean_args["filename"] = doc.filename
-        elif action_type == "push_to_xero":
+        elif action_type in ("push_to_xero", "push_to_quickbooks"):
+            target_label = "Xero" if action_type == "push_to_xero" else "QuickBooks"
             if rec.status not in ("approved", "auto_approved"):
                 raise HTTPException(
                     status_code=409,
                     detail=(
-                        "Only approved invoices can be pushed to Xero "
+                        f"Only approved invoices can be pushed to {target_label} "
                         f"(current status: {rec.status})."
                     ),
                 )
@@ -187,6 +214,14 @@ def create_pending_action(
                 clean_args["note"] = clean_args.get("reason")
                 reason = "other"
             clean_args["reason"] = reason
+    elif action_type == "sync_connector_inbox":
+        provider = str(clean_args.get("provider") or "").strip().lower()
+        if provider not in ("microsoft", "dropbox"):
+            raise HTTPException(
+                status_code=400,
+                detail="sync_connector_inbox requires provider 'microsoft' or 'dropbox'.",
+            )
+        clean_args["provider"] = provider
 
     now = datetime.now(UTC)
     expires_at = now + timedelta(minutes=settings.pending_action_ttl_minutes)
@@ -310,7 +345,10 @@ def confirm_pending_action(
         if rec.status not in ("approved", "auto_approved"):
             raise HTTPException(
                 status_code=409,
-                detail=f"Record must be approved before pushing to Xero (status: {rec.status}).",
+                detail=(
+                    "Record must be approved before pushing to Xero "
+                    f"(status: {rec.status})."
+                ),
             )
 
         res = push_record_to_xero(db, rec, actor=user.email)
@@ -342,6 +380,96 @@ def confirm_pending_action(
             "action": format_action_card(row),
             "record_id": str(rec.id),
             "xero": res.response_payload,
+        }
+
+    if row.action_type == "push_to_quickbooks":
+        rec_uuid = uuid.UUID(str(args["record_id"]))
+        rec = db.get(Record, rec_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Record not found")
+        if user.company_id and rec.company_id != uuid.UUID(user.company_id):
+            raise HTTPException(status_code=403, detail="Access denied")
+        if rec.status not in ("approved", "auto_approved"):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Record must be approved before pushing to QuickBooks "
+                    f"(status: {rec.status})."
+                ),
+            )
+
+        res = push_record_to_quickbooks(db, rec, actor=user.email)
+        if not res.ok:
+            raise HTTPException(
+                status_code=400,
+                detail=res.error_message or "Failed to push bill to QuickBooks.",
+            )
+
+        row.status = "confirmed"
+        row.confirmed_at = datetime.now(UTC)
+        db.add(
+            AuditEvent(
+                company_id=row.company_id,
+                record_id=rec.id,
+                event_type="chat.action_confirmed",
+                actor=user.email,
+                payload={
+                    "action_id": str(row.id),
+                    "action_type": row.action_type,
+                    "quickbooks_bill_id": res.external_id,
+                },
+            )
+        )
+        db.commit()
+        db.refresh(row)
+        return {
+            "status": "confirmed",
+            "action": format_action_card(row),
+            "record_id": str(rec.id),
+            "quickbooks": res.response_payload,
+        }
+
+    if row.action_type == "sync_connector_inbox":
+        provider = str(args.get("provider") or "").strip().lower()
+        comp_uuid = uuid.UUID(user.company_id) if user.company_id else row.company_id
+        if provider == "microsoft":
+            sync_res = sync_microsoft_invoices(
+                db, comp_uuid, actor=user.email, background_tasks=background_tasks
+            )
+        elif provider == "dropbox":
+            sync_res = sync_dropbox_invoices(
+                db, comp_uuid, actor=user.email, background_tasks=background_tasks
+            )
+        else:
+            raise HTTPException(status_code=400, detail=f"Unsupported provider: {provider}")
+
+        if not sync_res.get("ok"):
+            raise HTTPException(
+                status_code=400,
+                detail=sync_res.get("message") or f"Failed to sync {provider}.",
+            )
+
+        row.status = "confirmed"
+        row.confirmed_at = datetime.now(UTC)
+        db.add(
+            AuditEvent(
+                company_id=row.company_id,
+                event_type="chat.action_confirmed",
+                actor=user.email,
+                payload={
+                    "action_id": str(row.id),
+                    "action_type": row.action_type,
+                    "provider": provider,
+                    "queued_count": sync_res.get("queued_count", 0),
+                },
+            )
+        )
+        db.commit()
+        db.refresh(row)
+        return {
+            "status": "confirmed",
+            "action": format_action_card(row),
+            "sync": sync_res,
         }
 
     if row.action_type == "start_processing":

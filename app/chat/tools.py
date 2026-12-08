@@ -7,8 +7,10 @@ import re
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,6 +18,17 @@ from sqlalchemy.orm import Session
 from app.auth import Role, User
 from app.chat.pending_actions import create_pending_action, format_action_card
 from app.config import settings
+from app.connectors.crypto import decrypt_config
+from app.connectors.dropbox import list_dropbox_files
+from app.connectors.excel import resolve_excel_path
+from app.connectors.microsoft import list_microsoft_sources
+from app.connectors.quickbooks import find_quickbooks_bill
+from app.connectors.sheets import (
+    GOOGLE_SHEETS_API_BASE,
+    _ensure_valid_sheets_token,
+    resolve_sheets_config,
+)
+from app.connectors.xero import find_xero_bill
 from app.db.models import (
     AgentStep,
     Chunk,
@@ -37,6 +50,8 @@ READ_TOOL_NAMES = {
     "explain_flags",
     "get_metrics",
     "connector_status",
+    "lookup_accounting_bill",
+    "list_connector_sources",
     "generate_chart",
     "export_pdf",
     "export_excel",
@@ -48,6 +63,8 @@ ACTION_TOOL_NAMES = {
     "modify_record",
     "start_processing",
     "push_to_xero",
+    "push_to_quickbooks",
+    "sync_connector_inbox",
 }
 
 # Provider-agnostic tool schemas (converted to Gemini / OpenAI tool specs in agent.py)
@@ -267,6 +284,86 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
                 "record_id": {"type": "string", "description": "Record UUID."},
                 "invoice_number": {"type": "string", "description": "Invoice number."},
             },
+        },
+    },
+    {
+        "name": "lookup_accounting_bill",
+        "description": (
+            "Read-only lookup checking connected Xero and/or QuickBooks Online "
+            "to see if an invoice/bill already exists."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "invoice_number": {
+                    "type": "string",
+                    "description": "Supplier invoice number to search.",
+                },
+                "vendor": {
+                    "type": "string",
+                    "description": "Optional supplier/vendor name.",
+                },
+                "provider": {
+                    "type": "string",
+                    "description": "One of: all, xero, quickbooks (default all).",
+                },
+            },
+            "required": ["invoice_number"],
+        },
+    },
+    {
+        "name": "list_connector_sources",
+        "description": (
+            "Read live status, files, or recent items from connected apps: "
+            "Microsoft 365 (Outlook/OneDrive), Dropbox, Slack channel messages, "
+            "Google Sheets rows, Excel rows, and Inbound Email."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "provider": {
+                    "type": "string",
+                    "description": (
+                        "Optional: all, microsoft, dropbox, slack, sheets, "
+                        "excel, inbound_email (default all)."
+                    ),
+                },
+                "max_items": {
+                    "type": "integer",
+                    "description": "Max items per source (default 10).",
+                },
+            },
+        },
+    },
+    {
+        "name": "push_to_quickbooks",
+        "description": (
+            "Propose pushing an approved invoice as a DRAFT bill to QuickBooks Online. "
+            "Admin role required. Creates a confirmation card; never pushes directly."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "record_id": {"type": "string", "description": "Record UUID."},
+                "invoice_number": {"type": "string", "description": "Invoice number."},
+            },
+        },
+    },
+    {
+        "name": "sync_connector_inbox",
+        "description": (
+            "Propose pulling new invoice files from Microsoft 365 (OneDrive/Outlook) "
+            "or Dropbox into AuditFlow. Creates a confirmation card; never syncs directly."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "provider": {
+                    "type": "string",
+                    "description": "Source to sync: microsoft or dropbox.",
+                },
+            },
+            "required": ["provider"],
         },
     },
 ]
@@ -688,17 +785,43 @@ def _tool_connector_status(db: Session, user: User, **_: Any) -> dict[str, Any]:
         select(CompanyConnector).where(CompanyConnector.company_id == comp)
     ).all()
     by_type = {r.connector_type: r for r in rows}
-    return {
-        "status": "ok",
-        "connectors": [
+    all_types = (
+        "slack",
+        "sheets",
+        "excel",
+        "word",
+        "xero",
+        "quickbooks",
+        "microsoft",
+        "dropbox",
+        "inbound_email",
+    )
+    out = []
+    for ctype in all_types:
+        row = by_type.get(ctype)
+        cfg = decrypt_config(row.config) if row else {}
+        meta = {
+            k: cfg[k]
+            for k in (
+                "team_name",
+                "channel",
+                "spreadsheet_url",
+                "tenant_name",
+                "realm_id",
+                "account_email",
+                "inbound_address",
+            )
+            if cfg.get(k)
+        }
+        out.append(
             {
                 "connector_type": ctype,
-                "enabled": bool(by_type[ctype].enabled) if ctype in by_type else False,
-                "configured": bool(by_type[ctype].config) if ctype in by_type else False,
+                "enabled": bool(row.enabled) if row else False,
+                "configured": bool(row and row.config),
+                "details": meta,
             }
-            for ctype in ("slack", "sheets", "excel", "word", "xero")
-        ],
-    }
+        )
+    return {"status": "ok", "connectors": out}
 
 
 def _tool_not_available(feature_name: str, phase: str) -> dict[str, Any]:
@@ -792,7 +915,6 @@ def _tool_start_processing(
         "pending_action": format_action_card(pending),
     }
 
-
 def _tool_push_to_xero(
     db: Session,
     user: User,
@@ -846,6 +968,270 @@ def _tool_push_to_xero(
         "pending_action": format_action_card(pending),
     }
 
+def _tool_lookup_accounting_bill(
+    db: Session,
+    user: User,
+    *,
+    invoice_number: str,
+    vendor: str | None = None,
+    provider: str = "all",
+    **_: Any,
+) -> dict[str, Any]:
+    if user.role == Role.uploader:
+        return {
+            "status": "forbidden",
+            "error": "Accounting lookups require Reviewer or Admin role.",
+        }
+    comp = _company_uuid(user)
+    target = (provider or "all").strip().lower()
+    results: dict[str, Any] = {}
+    if target in ("all", "xero"):
+        results["xero"] = find_xero_bill(
+            db, comp, invoice_number=invoice_number, vendor=vendor
+        )
+    if target in ("all", "quickbooks"):
+        results["quickbooks"] = find_quickbooks_bill(
+            db, comp, invoice_number=invoice_number, vendor=vendor
+        )
+    return {"status": "ok", "invoice_number": invoice_number, "results": results}
+
+
+def _read_slack_channel_preview(
+    db: Session, comp: uuid.UUID | None, max_items: int
+) -> dict[str, Any]:
+    if comp is None:
+        return {"status": "not_connected"}
+    row = db.scalar(
+        select(CompanyConnector).where(
+            CompanyConnector.company_id == comp,
+            CompanyConnector.connector_type == "slack",
+        )
+    )
+    if row is None or not row.enabled:
+        return {"status": "not_connected"}
+    cfg = decrypt_config(row.config)
+    token = str(cfg.get("access_token") or "").strip()
+    channel_id = str(cfg.get("channel_id") or "").strip()
+    if not token or not channel_id:
+        return {
+            "status": "webhook_only",
+            "channel": cfg.get("channel"),
+            "note": "Slack webhook is active for alerts; reconnect via 1-Click OAuth to read channel history.",
+        }
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                "https://slack.com/api/conversations.history",
+                headers={"Authorization": f"Bearer {token}"},
+                params={"channel": channel_id, "limit": max_items},
+            )
+        data = resp.json() or {}
+        if not data.get("ok"):
+            return {"status": "error", "error": str(data.get("error") or "slack_error")}
+        msgs = [
+            {
+                "ts": m.get("ts"),
+                "text": str(m.get("text") or "")[:180],
+                "files": [f.get("name") for f in (m.get("files") or [])],
+                "untrusted_data": True,
+            }
+            for m in (data.get("messages") or [])[:max_items]
+        ]
+        return {"status": "ok", "channel": cfg.get("channel"), "messages": msgs}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+def _read_sheets_preview(
+    db: Session, comp: uuid.UUID | None, max_items: int
+) -> dict[str, Any]:
+    enabled, cfg = resolve_sheets_config(db, comp)
+    if not enabled:
+        return {"status": "not_connected"}
+    if not (cfg.get("access_token") or cfg.get("refresh_token")):
+        return {"status": "apps_script_mode", "note": "Apps Script webhook mode is write-only."}
+    sid = str(cfg.get("spreadsheet_id") or "").strip()
+    title = str(cfg.get("sheet_title") or "Invoices").strip()
+    if not sid:
+        return {"status": "ok", "note": "Connected; ledger will be created on first invoice."}
+    try:
+        token = _ensure_valid_sheets_token(db, comp, cfg)
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                f"{GOOGLE_SHEETS_API_BASE}/{sid}/values/{title}!A1:K{max_items + 1}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        rows = (resp.json() or {}).get("values") or [] if resp.status_code == 200 else []
+        return {
+            "status": "ok",
+            "spreadsheet_url": cfg.get("spreadsheet_url"),
+            "rows": rows,
+            "untrusted_data": True,
+        }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+def _read_excel_preview(
+    db: Session, comp: uuid.UUID | None, max_items: int
+) -> dict[str, Any]:
+    enabled, wb_path = resolve_excel_path(db, comp)
+    if not enabled:
+        return {"status": "not_connected"}
+    path = Path(wb_path)
+    if not path.exists():
+        return {"status": "ok", "workbook_path": wb_path, "rows": []}
+    try:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(path, read_only=True, data_only=True)
+        ws = wb["Invoices"] if "Invoices" in wb.sheetnames else wb.active
+        all_rows = [[str(c or "")[:80] for c in r] for r in ws.iter_rows(values_only=True)]
+        wb.close()
+        header = all_rows[:1]
+        tail = all_rows[1:][-max_items:]
+        return {"status": "ok", "workbook_path": wb_path, "rows": header + tail}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+def _tool_list_connector_sources(
+    db: Session,
+    user: User,
+    *,
+    provider: str = "all",
+    max_items: int = 10,
+    **_: Any,
+) -> dict[str, Any]:
+    if user.role == Role.uploader:
+        return {
+            "status": "forbidden",
+            "error": "Reading external connectors requires Reviewer or Admin role.",
+        }
+    comp = _company_uuid(user)
+    cap = max(1, min(int(max_items or 10), 25))
+    target = (provider or "all").strip().lower()
+    sources: dict[str, Any] = {}
+
+    if target in ("all", "microsoft"):
+        sources["microsoft"] = list_microsoft_sources(db, comp, max_items=cap)
+    if target in ("all", "dropbox"):
+        sources["dropbox"] = list_dropbox_files(db, comp, max_items=cap)
+    if target in ("all", "slack"):
+        sources["slack"] = _read_slack_channel_preview(db, comp, cap)
+    if target in ("all", "sheets"):
+        sources["sheets"] = _read_sheets_preview(db, comp, cap)
+    if target in ("all", "excel"):
+        sources["excel"] = _read_excel_preview(db, comp, cap)
+    if target in ("all", "inbound_email"):
+        row = (
+            db.scalar(
+                select(CompanyConnector).where(
+                    CompanyConnector.company_id == comp,
+                    CompanyConnector.connector_type == "inbound_email",
+                )
+            )
+            if comp
+            else None
+        )
+        addr = str((row.config or {}).get("inbound_address") or "") if row else ""
+        sources["inbound_email"] = {
+            "status": "ok" if (row and row.enabled and addr) else "not_connected",
+            "inbound_address": addr if (row and row.enabled) else None,
+        }
+    return {"status": "ok", "sources": sources}
+
+
+def _tool_push_to_quickbooks(
+    db: Session,
+    user: User,
+    *,
+    thread_id: uuid.UUID | None,
+    record_id: str | None = None,
+    invoice_number: str | None = None,
+    **_: Any,
+) -> dict[str, Any]:
+    rec, _, err = _resolve_record(
+        db, user, record_id=record_id, invoice_number=invoice_number
+    )
+    if err or rec is None:
+        return {"status": "not_found", "error": err or "Record not found"}
+
+    if rec.status not in ("approved", "auto_approved"):
+        return {
+            "status": "error",
+            "error": (
+                "Only approved invoices can be pushed to QuickBooks "
+                f"(current status: {rec.status})."
+            ),
+        }
+
+    args: dict[str, Any] = {
+        "record_id": str(rec.id),
+        "invoice_number": rec.invoice_number,
+        "vendor": rec.vendor,
+        "currency": rec.currency,
+        "total": str(rec.total) if rec.total is not None else None,
+    }
+    try:
+        pending = create_pending_action(
+            db,
+            user=user,
+            thread_id=thread_id,
+            action_type="push_to_quickbooks",
+            arguments=args,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return {"status": "forbidden", "error": str(exc.detail)}
+        return {"status": "error", "error": str(exc.detail)}
+
+    return {
+        "status": "pending_confirmation",
+        "message": (
+            "Confirmation card created to push a DRAFT bill to QuickBooks. "
+            "Do NOT say it has been pushed; tell the user to click Confirm."
+        ),
+        "pending_action": format_action_card(pending),
+    }
+
+
+def _tool_sync_connector_inbox(
+    db: Session,
+    user: User,
+    *,
+    thread_id: uuid.UUID | None,
+    provider: str,
+    **_: Any,
+) -> dict[str, Any]:
+    clean_provider = (provider or "").strip().lower()
+    if clean_provider not in ("microsoft", "dropbox"):
+        return {
+            "status": "error",
+            "error": "sync_connector_inbox supports 'microsoft' or 'dropbox'.",
+        }
+    try:
+        pending = create_pending_action(
+            db,
+            user=user,
+            thread_id=thread_id,
+            action_type="sync_connector_inbox",
+            arguments={"provider": clean_provider},
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return {"status": "forbidden", "error": str(exc.detail)}
+        return {"status": "error", "error": str(exc.detail)}
+
+    return {
+        "status": "pending_confirmation",
+        "message": (
+            f"Confirmation card created to sync invoices from {clean_provider}. "
+            "Tell the user to click Confirm."
+        ),
+        "pending_action": format_action_card(pending),
+    }
+
 
 _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "search_documents": lambda db, user, tid, **kw: _tool_search_documents(db, user, **kw),
@@ -871,6 +1257,18 @@ _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
         db, user, thread_id=tid, **kw
     ),
     "push_to_xero": lambda db, user, tid, **kw: _tool_push_to_xero(
+        db, user, thread_id=tid, **kw
+    ),
+    "lookup_accounting_bill": lambda db, user, tid, **kw: _tool_lookup_accounting_bill(
+        db, user, **kw
+    ),
+    "list_connector_sources": lambda db, user, tid, **kw: _tool_list_connector_sources(
+        db, user, **kw
+    ),
+    "push_to_quickbooks": lambda db, user, tid, **kw: _tool_push_to_quickbooks(
+        db, user, thread_id=tid, **kw
+    ),
+    "sync_connector_inbox": lambda db, user, tid, **kw: _tool_sync_connector_inbox(
         db, user, thread_id=tid, **kw
     ),
 }
