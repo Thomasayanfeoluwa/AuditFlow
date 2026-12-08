@@ -43,7 +43,7 @@ class Settings(BaseSettings):
 
     modify_max_rounds: int = 5
 
-    # Connectors (Phase 10)
+    # Connectors
     slack_webhook_url: str = ""
     sheet_webhook_url: str = ""
     sheet_webhook_token: str = ""
@@ -56,6 +56,48 @@ class Settings(BaseSettings):
     xero_account_code: str = ""
     xero_tax_type: str = ""
     xero_auto_push: bool = False
+
+    # 1-Click OAuth & Encryption at Rest (All Connectors)
+    slack_webhook_url: str = ""
+
+    sheet_webhook_url: str = ""
+    sheet_webhook_token: str = ""
+
+    excel_path: str = "output/invoices.xlsx"
+
+    word_template_path: str = ""
+
+    xero_client_id: str = ""
+    xero_client_secret: str = ""
+    xero_tenant_id: str = ""
+    xero_redirect_uri: str = "http://localhost:8000/connect/xero/callback"
+    xero_account_code: str = ""
+    xero_tax_type: str = ""
+    xero_auto_push: bool = False
+
+    connector_encryption_key: str = ""
+    oauth_redirect_base_url: str = "http://localhost:8000"
+
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
+    quickbooks_client_id: str = ""
+    quickbooks_client_secret: str = ""
+    quickbooks_environment: str = "sandbox"  # sandbox | production
+
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    microsoft_tenant_id: str = "common"  # common | organizations | <tenant-guid>
+
+    dropbox_app_key: str = ""
+    dropbox_app_secret: str = ""
+
+    resend_api_key: str = ""
+    resend_webhook_secret: str = ""
+    resend_inbound_domain: str = "auditflow.resend.app"
 
     # Web access, Auth & Usage Caps
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

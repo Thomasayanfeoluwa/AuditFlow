@@ -29,6 +29,7 @@ from tenacity import (
     wait_none,
 )
 
+from app.connectors.crypto import decrypt_config, encrypt_config
 from app.db.models import AuditEvent, CompanyConnector, ConnectorLog, Record
 
 logger = logging.getLogger("app.connectors.base")
@@ -75,7 +76,7 @@ def get_company_connector(
     company_id: uuid.UUID | None,
     connector_type: str,
 ) -> tuple[bool, dict[str, Any]]:
-    """Return `(enabled, config_dict)` for a company's connector from DB."""
+    """Return `(enabled, decrypted_config_dict)` for a company's connector from DB."""
     if company_id is None:
         return False, {}
 
@@ -87,7 +88,30 @@ def get_company_connector(
     )
     if row is None:
         return False, {}
-    return bool(row.enabled), dict(row.config or {})
+    return bool(row.enabled), decrypt_config(row.config)
+
+
+def persist_connector_updates(
+    db: Session,
+    company_id: uuid.UUID | None,
+    connector_type: str,
+    updates: dict[str, Any],
+) -> None:
+    """Merge plaintext updates (such as refreshed tokens) and encrypt secrets at rest."""
+    if company_id is None:
+        return
+    row = db.scalar(
+        select(CompanyConnector).where(
+            CompanyConnector.company_id == company_id,
+            CompanyConnector.connector_type == connector_type,
+        )
+    )
+    if row is None:
+        return
+    plain = decrypt_config(row.config)
+    plain.update(updates)
+    row.config = encrypt_config(plain)
+    db.commit()
 
 
 def already_delivered(
