@@ -11,14 +11,14 @@ import {
 import { fetchPipelineOverview } from "../api/client";
 
 const CHART_CATALOG = [
-  { group: "Business", name: "Spend by vendor (Horizontal bar)", min: "3 vendors" },
-  { group: "Business", name: "Spend over time (Line)", min: "3 months" },
-  { group: "Business", name: "Subtotal vs tax by month (Stacked bar)", min: "3 months" },
-  { group: "Business", name: "Invoice total distribution (Histogram)", min: "20 records" },
-  { group: "Quality", name: "Tax vs subtotal (Scatter)", min: "20 records" },
-  { group: "Quality", name: "Status mix (Donut)", min: "10 records" },
-  { group: "Quality", name: "Flags by rule (Bar)", min: "1 flag" },
-  { group: "System", name: "Time to approval (Histogram)", min: "10 reviewed" },
+  { group: "Spend", name: "Spend by supplier (Horizontal bar)", min: "3 suppliers" },
+  { group: "Spend", name: "Spend over time (Monthly line)", min: "3 months" },
+  { group: "Spend", name: "Subtotal vs tax by month (Stacked bar)", min: "3 months" },
+  { group: "Spend", name: "Invoice total distribution (Histogram)", min: "20 invoices" },
+  { group: "Controls", name: "Tax vs subtotal (Scatter)", min: "20 invoices" },
+  { group: "Controls", name: "Approval status mix (Donut)", min: "10 invoices" },
+  { group: "Controls", name: "Flags by rule (Bar)", min: "1 flag" },
+  { group: "Operations", name: "Time to approval (Histogram)", min: "10 reviewed" },
 ];
 
 export function Dashboard() {
@@ -43,11 +43,11 @@ export function Dashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
-            Dashboard &amp; Analytics
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Financial Overview &amp; Controls
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Live quality metrics, AI reader health, and approved spend charts.
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Invoice volume, approval speed, verification health, and spend analytics.
           </p>
         </div>
 
@@ -56,147 +56,165 @@ export function Dashboard() {
           onClick={() =>
             setPlotNotice(
               total < 3
-                ? "Needs at least 3 approved invoices per currency before drawing charts."
-                : "Chart generator is ready — full matplotlib plots connect in the Analytics phase."
+                ? "Needs at least 3 approved invoices per currency before generating charts."
+                : "Chart generation will appear here once analytics reports are activated."
             )
           }
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+          className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
         >
           <BarChart3 className="h-4 w-4" />
-          <span>Generate plots</span>
+          <span>Generate Reports</span>
         </button>
       </div>
 
       {plotNotice && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-medium text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300">
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900 dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-300">
           {plotNotice}
         </div>
       )}
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="text-xs font-medium text-zinc-500">Total Processed</div>
-          <div className="mt-2 text-3xl font-bold text-zinc-900 dark:text-white">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Total Documents
+          </div>
+          <div className="mt-2 text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
             {total}
           </div>
-          <div className="mt-1 text-xs text-zinc-500">All uploaded documents</div>
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            All uploaded bills &amp; invoices
+          </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             <span>Auto-Approve Rate</span>
-            <TrendingUp className="h-4 w-4 text-emerald-500" />
+            <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="mt-2 text-3xl font-bold text-emerald-600">
+          <div className="mt-2 text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {autoRate}%
           </div>
-          <div className="mt-1 text-xs text-zinc-500">
-            {autoCount} passed without edits
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {autoCount} passed all checks automatically
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
-            <span>Total Approved</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <span>Approved Bills</span>
+            <CheckCircle2 className="h-4 w-4 text-teal-700 dark:text-teal-400" />
           </div>
-          <div className="mt-2 text-3xl font-bold text-zinc-900 dark:text-white">
+          <div className="mt-2 text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
             {approvedCount}
           </div>
-          <div className="mt-1 text-xs text-zinc-500">Auto + human approved</div>
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Auto-approved + human approved
+          </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             <span>Awaiting Review</span>
-            <Activity className="h-4 w-4 text-rose-500" />
+            <Activity className="h-4 w-4 text-rose-600 dark:text-rose-400" />
           </div>
-          <div className="mt-2 text-3xl font-bold text-rose-600">
+          <div className="mt-2 text-3xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
             {reviewCount}
           </div>
-          <div className="mt-1 text-xs text-zinc-500">Flagged or blocked</div>
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Flagged or held for verification
+          </div>
         </div>
       </div>
 
-      {/* Model Health & Connectors */}
+      {/* Verification Health & Connected Integrations */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2">
-            <Cpu className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-            <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
-              Model Health
+            <Cpu className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Verification Engines
             </h2>
           </div>
           <div className="mt-4 space-y-3 text-sm">
-            <div className="flex items-center justify-between rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800/60">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
               <div>
-                <div className="font-medium text-zinc-900 dark:text-white">
-                  Reader 1 (Gemini Vision)
+                <div className="font-medium text-slate-900 dark:text-white">
+                  Primary Document Reader
                 </div>
-                <div className="text-xs text-zinc-500">Primary extraction</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Reads PDFs, scans, and spreadsheets
+                </div>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" /> Healthy
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800/60">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
               <div>
-                <div className="font-medium text-zinc-900 dark:text-white">
-                  Reader 2 (gpt-oss-120b)
+                <div className="font-medium text-slate-900 dark:text-white">
+                  Independent Cross-Check
                 </div>
-                <div className="text-xs text-zinc-500">
-                  Independent blind checker + fallbacks
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Verifies totals and quotes blindly
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" /> Healthy
               </span>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2">
-            <Plug className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
-              Connector Status
+            <Plug className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Connected Channels
             </h2>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-            {["Slack", "Google Sheets", "Excel", "Word", "Xero Demo"].map((c) => (
+            {[
+              "Slack",
+              "Google Sheets",
+              "Excel Workbook",
+              "Word Reports",
+              "Xero Accounting",
+            ].map((c) => (
               <div
                 key={c}
-                className="flex items-center justify-between rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-800"
+                className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/50"
               >
-                <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                <span className="font-medium text-slate-800 dark:text-slate-200">
                   {c}
                 </span>
-                <span className="text-zinc-500">Standby</span>
+                <span className="text-slate-500 dark:text-slate-400">Ready</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Supported Chart Catalog */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
-          Supported Analytics Catalog (Approved Records Only — Currencies Never Mixed)
+      {/* Report Catalog */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          Financial &amp; Audit Reports (Approved Invoices Only — Separated by Currency)
         </h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {CHART_CATALOG.map((ch) => (
             <div
               key={ch.name}
-              className="rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-800"
+              className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40"
             >
-              <div className="text-[10px] font-semibold uppercase text-indigo-600 dark:text-indigo-400">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
                 {ch.group}
               </div>
-              <div className="mt-1 font-medium text-zinc-900 dark:text-white">
+              <div className="mt-1 font-medium text-slate-900 dark:text-white">
                 {ch.name}
               </div>
-              <div className="mt-1 text-zinc-500">Minimum: {ch.min}</div>
+              <div className="mt-1 text-slate-500 dark:text-slate-400">
+                Requires: {ch.min}
+              </div>
             </div>
           ))}
         </div>

@@ -76,7 +76,7 @@ const CONNECTOR_META: Record<
   },
   excel: {
     title: "Excel Workbook",
-    desc: "Appends formula-safe rows keyed by record ID.",
+    desc: "Appends formula-safe rows keyed by invoice reference.",
     fields: [
       {
         key: "workbook_path",
@@ -97,8 +97,8 @@ const CONNECTOR_META: Record<
     ],
   },
   xero: {
-    title: "Xero Accounting (Demo Company)",
-    desc: "Creates DRAFT bills (ACCPAY) and checks totals. Auto-push is OFF by default.",
+    title: "Xero Accounting",
+    desc: "Creates DRAFT bills (ACCPAY) and verifies totals. Auto-push is OFF by default.",
     fields: [
       {
         key: "client_id",
@@ -289,7 +289,7 @@ export function Settings({ user }: SettingsProps) {
       window.open(res.authorize_url, "_blank", "noopener,noreferrer");
       setConnFeedback({
         type: "success",
-        text: "Xero authorization opened in a new tab. Approve Demo Company there, then click Refresh.",
+        text: "Xero authorization opened in a new tab. Approve your organization there, then click Refresh.",
       });
     } catch (err) {
       setConnFeedback({
@@ -326,23 +326,23 @@ export function Settings({ user }: SettingsProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           Workspace Settings
         </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Create team accounts, link your company plugins, and view system controls.
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          Manage team roles, accounting integrations, and verification controls.
         </p>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
         {(
           [
             { key: "team", label: "Team & Roles", Icon: Users },
-            { key: "plugins", label: "Plugins & Connectors", Icon: Plug },
-            { key: "system", label: "AI Models & Limits", Icon: Shield },
+            { key: "plugins", label: "Integrations & Logs", Icon: Plug },
+            { key: "system", label: "Controls & Limits", Icon: Shield },
             ...(user.is_creator
-              ? [{ key: "creator" as const, label: "Platform Signups", Icon: Crown }]
+              ? [{ key: "creator" as const, label: "Workspaces", Icon: Crown }]
               : []),
           ] as const
         ).map(({ key, label, Icon }) => (
@@ -352,8 +352,8 @@ export function Settings({ user }: SettingsProps) {
             onClick={() => setTab(key)}
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               tab === key
-                ? "border-zinc-900 text-zinc-900 dark:border-white dark:text-white"
-                : "border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                ? "border-teal-700 text-teal-800 dark:border-teal-400 dark:text-teal-400"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
             <Icon className="h-4 w-4" />
@@ -365,19 +365,18 @@ export function Settings({ user }: SettingsProps) {
       {/* TAB 1: TEAM & ROLES */}
       {tab === "team" && (
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Create Staff Member Form */}
           <form
             onSubmit={handleCreateUser}
-            className="space-y-4 rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113] lg:col-span-5"
+            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
           >
             <div className="flex items-center gap-2">
-              <UserPlus className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+              <UserPlus className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Add Team Member
               </h2>
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Assign Admin, Reviewer, or Uploader roles inside your workspace.
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Assign Admin, Reviewer, or Uploader permissions inside your workspace.
             </p>
 
             {teamFeedback && (
@@ -398,7 +397,7 @@ export function Settings({ user }: SettingsProps) {
             )}
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Full Name
               </label>
               <input
@@ -408,12 +407,12 @@ export function Settings({ user }: SettingsProps) {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g. Daniel Mensah"
-                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Work Email
               </label>
               <input
@@ -422,12 +421,12 @@ export function Settings({ user }: SettingsProps) {
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="staff@company.com"
-                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Password (min 8 chars)
               </label>
               <input
@@ -437,64 +436,63 @@ export function Settings({ user }: SettingsProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Assigned Role
               </label>
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as Role)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               >
                 <option value="uploader">Uploader — Upload &amp; track own files</option>
                 <option value="reviewer">Reviewer — Review all uploads &amp; approve</option>
-                <option value="admin">Admin — Full control, audit &amp; plugins</option>
+                <option value="admin">Admin — Full control, audit &amp; integrations</option>
               </select>
             </div>
 
             <button
               type="submit"
               disabled={teamBusy}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               {teamBusy && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>Create Account</span>
             </button>
           </form>
 
-          {/* Team Roster Table */}
-          <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113] lg:col-span-7">
-            <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
+            <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Workspace Members
               </h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-400">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                   <tr>
-                    <th className="px-4 py-3 font-medium">Member</th>
-                    <th className="px-4 py-3 font-medium">Role</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 text-right font-medium">Manage</th>
+                    <th className="px-4 py-3 font-semibold">Member</th>
+                    <th className="px-4 py-3 font-semibold">Role</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 text-right font-semibold">Manage</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {(usersQuery.data || []).map((u) => (
                     <tr key={u.id}>
                       <td className="px-4 py-3">
-                        <div className="font-medium text-zinc-900 dark:text-white">
+                        <div className="font-medium text-slate-900 dark:text-white">
                           {u.name}
                         </div>
-                        <div className="text-xs text-zinc-500">{u.email}</div>
+                        <div className="text-xs text-slate-500">{u.email}</div>
                       </td>
                       <td className="px-4 py-3">
                         {u.is_creator || u.id === user.id ? (
-                          <span className="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold uppercase text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                          <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-semibold uppercase text-teal-800 dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-300">
                             {u.role}
                           </span>
                         ) : (
@@ -504,7 +502,7 @@ export function Settings({ user }: SettingsProps) {
                             onChange={(e) =>
                               handleToggleUser(u.id, { role: e.target.value as Role })
                             }
-                            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-[#09090b] dark:text-zinc-200"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                           >
                             <option value="uploader">Uploader</option>
                             <option value="reviewer">Reviewer</option>
@@ -517,7 +515,7 @@ export function Settings({ user }: SettingsProps) {
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                             u.is_active
                               ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                              : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
+                              : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-400"
                           }`}
                         >
                           {u.is_active ? "Active" : "Disabled"}
@@ -530,7 +528,7 @@ export function Settings({ user }: SettingsProps) {
                             onClick={() =>
                               handleToggleUser(u.id, { is_active: !u.is_active })
                             }
-                            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                           >
                             {u.is_active ? "Disable" : "Enable"}
                           </button>
@@ -545,7 +543,7 @@ export function Settings({ user }: SettingsProps) {
         </div>
       )}
 
-      {/* TAB 2: SELF-SERVICE PLUGINS & CONNECTORS */}
+      {/* TAB 2: INTEGRATIONS & DELIVERY LOGS */}
       {tab === "plugins" && (
         <div className="space-y-6">
           {connFeedback && (
@@ -566,8 +564,8 @@ export function Settings({ user }: SettingsProps) {
           )}
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
-              Connected Plugins
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Accounting &amp; Team Integrations
             </h2>
             <button
               type="button"
@@ -575,7 +573,7 @@ export function Settings({ user }: SettingsProps) {
                 void connectorsQuery.refetch();
                 void connectorLogsQuery.refetch();
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -600,14 +598,14 @@ export function Settings({ user }: SettingsProps) {
               return (
                 <div
                   key={c.connector_type}
-                  className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]"
+                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                         {meta.title}
                       </h3>
-                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {meta.desc}
                       </p>
                       {xeroTenant && (
@@ -620,7 +618,7 @@ export function Settings({ user }: SettingsProps) {
                       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         c.enabled
                           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                       }`}
                     >
                       {c.enabled ? "Connected" : "Not linked"}
@@ -632,15 +630,15 @@ export function Settings({ user }: SettingsProps) {
                       <button
                         type="button"
                         onClick={() => openConnectorEditor(c)}
-                        className="rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                        className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                       >
-                        {c.configured ? "Edit Plugin" : "Connect Plugin"}
+                        {c.configured ? "Edit Settings" : "Connect"}
                       </button>
                       <button
                         type="button"
                         disabled={connBusy}
                         onClick={() => handleTestConnector(c.connector_type)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                       >
                         Test
                       </button>
@@ -649,7 +647,7 @@ export function Settings({ user }: SettingsProps) {
                           type="button"
                           disabled={connBusy}
                           onClick={handleConnectXero}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           <span>
@@ -659,24 +657,24 @@ export function Settings({ user }: SettingsProps) {
                       )}
                     </div>
                   ) : (
-                    <div className="mt-4 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                      <label className="flex items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                    <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                      <label className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200">
                         <input
                           type="checkbox"
                           checked={connEnabled}
                           onChange={(e) => setConnEnabled(e.target.checked)}
-                          className="rounded border-zinc-300"
+                          className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
                         />
-                        <span>Enable this plugin for approved invoices</span>
+                        <span>Enable this integration for approved invoices</span>
                       </label>
 
                       {c.connector_type === "xero" && (
-                        <label className="flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                           <input
                             type="checkbox"
                             checked={xeroAutoPush}
                             onChange={(e) => setXeroAutoPush(e.target.checked)}
-                            className="rounded border-zinc-300"
+                            className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
                           />
                           <span>
                             Auto-push approved invoices to Xero (OFF by default)
@@ -686,7 +684,7 @@ export function Settings({ user }: SettingsProps) {
 
                       {meta.fields.map((f) => (
                         <div key={f.key}>
-                          <label className="block text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                             {f.label}
                           </label>
                           <input
@@ -699,7 +697,7 @@ export function Settings({ user }: SettingsProps) {
                               }))
                             }
                             placeholder={f.placeholder}
-                            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-[#09090b] dark:text-white"
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                           />
                         </div>
                       ))}
@@ -709,14 +707,14 @@ export function Settings({ user }: SettingsProps) {
                           type="button"
                           disabled={connBusy}
                           onClick={() => handleSaveConnector(c.connector_type)}
-                          className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingConnector(null)}
-                          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:text-slate-300"
                         >
                           Cancel
                         </button>
@@ -729,46 +727,46 @@ export function Settings({ user }: SettingsProps) {
           </div>
 
           {/* Connector Delivery Log & Retry */}
-          <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-            <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
               <div>
-                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
-                  Connector Delivery Log
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Delivery Log
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Every delivery attempt across Slack, Google Sheets, Excel, Word, and Xero.
                 </p>
               </div>
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs tabular-nums text-slate-500">
                 {connectorLogsQuery.data?.total ?? 0} total
               </span>
             </div>
 
             {(connectorLogsQuery.data?.items || []).length === 0 ? (
-              <div className="px-5 py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                No connector deliveries recorded yet. Approve an invoice or push to Xero to see logs here.
+              <div className="px-5 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                No deliveries recorded yet. Approve an invoice or push to Xero to view logs here.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-zinc-200 bg-zinc-50 uppercase text-zinc-500 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-400">
+                  <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                     <tr>
-                      <th className="px-4 py-2.5 font-medium">Connector</th>
-                      <th className="px-4 py-2.5 font-medium">Status</th>
-                      <th className="px-4 py-2.5 font-medium">Attempt</th>
-                      <th className="px-4 py-2.5 font-medium">Details / Error</th>
-                      <th className="px-4 py-2.5 font-medium">When</th>
-                      <th className="px-4 py-2.5 text-right font-medium">Action</th>
+                      <th className="px-4 py-2.5 font-semibold">Integration</th>
+                      <th className="px-4 py-2.5 font-semibold">Status</th>
+                      <th className="px-4 py-2.5 font-semibold">Attempt</th>
+                      <th className="px-4 py-2.5 font-semibold">Details / Error</th>
+                      <th className="px-4 py-2.5 font-semibold">When</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {(connectorLogsQuery.data?.items || []).map((log) => {
                       const needsAttn = Boolean(
                         log.response_payload?.needs_attention
                       );
                       return (
                         <tr key={log.id}>
-                          <td className="px-4 py-2.5 font-semibold text-zinc-900 dark:text-white">
+                          <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">
                             {log.connector_name}
                           </td>
                           <td className="px-4 py-2.5">
@@ -789,16 +787,16 @@ export function Settings({ user }: SettingsProps) {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-400">
+                          <td className="px-4 py-2.5 tabular-nums text-slate-600 dark:text-slate-400">
                             #{log.attempt}
                           </td>
-                          <td className="max-w-xs truncate px-4 py-2.5 text-zinc-600 dark:text-zinc-300">
+                          <td className="max-w-xs truncate px-4 py-2.5 text-slate-600 dark:text-slate-300">
                             {log.error_message ||
                               (log.response_payload?.external_id
                                 ? `External ID: ${String(log.response_payload.external_id)}`
                                 : "Delivered")}
                           </td>
-                          <td className="px-4 py-2.5 text-zinc-500">
+                          <td className="px-4 py-2.5 text-slate-500">
                             {new Date(log.created_at).toLocaleString()}
                           </td>
                           <td className="px-4 py-2.5 text-right">
@@ -807,7 +805,7 @@ export function Settings({ user }: SettingsProps) {
                                 type="button"
                                 disabled={retryingLogId === log.id}
                                 onClick={() => handleRetryLog(log.id)}
-                                className="inline-flex items-center gap-1 rounded-md border border-zinc-300 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                               >
                                 <RotateCw
                                   className={`h-3 w-3 ${
@@ -829,69 +827,69 @@ export function Settings({ user }: SettingsProps) {
         </div>
       )}
 
-      {/* TAB 3: AI MODELS & LIMITS */}
+      {/* TAB 3: CONTROLS & LIMITS */}
       {tab === "system" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
-                AI Model Configuration
+              <Cpu className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Verification Engines
               </h2>
             </div>
             <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <dt className="text-zinc-500">Reader 1 (Extractor)</dt>
-                <dd className="font-mono font-semibold text-zinc-900 dark:text-white">
+                <dt className="text-slate-500">Primary Reader</dt>
+                <dd className="font-mono font-semibold text-slate-900 dark:text-white">
                   gemini-3.5-flash-lite (Vision)
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-zinc-500">Reader 2 (Independent Check)</dt>
-                <dd className="font-mono font-semibold text-zinc-900 dark:text-white">
-                  openai/gpt-oss-120b (Groq + fallbacks)
+                <dt className="text-slate-500">Independent Cross-Check</dt>
+                <dd className="font-mono font-semibold text-slate-900 dark:text-white">
+                  openai/gpt-oss-120b
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-zinc-500">Investigator Agent</dt>
-                <dd className="font-mono font-semibold text-zinc-900 dark:text-white">
-                  Read-only tools enabled
+                <dt className="text-slate-500">Rule Verification</dt>
+                <dd className="font-mono font-semibold text-slate-900 dark:text-white">
+                  R1–R15 Deterministic Checks
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-amber-500" />
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+              <Shield className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Safety &amp; Usage Limits
               </h2>
             </div>
             <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <dt className="text-zinc-500">Max File Size &amp; Pages</dt>
-                <dd className="font-semibold text-zinc-900 dark:text-white">
+                <dt className="text-slate-500">Max File Size &amp; Pages</dt>
+                <dd className="font-semibold text-slate-900 dark:text-white">
                   25 MB per file (up to 100 PDF pages)
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-zinc-500">Workspace Tier</dt>
-                <dd className="font-semibold text-zinc-900 dark:text-white">
+                <dt className="text-slate-500">Workspace Plan</dt>
+                <dd className="font-semibold text-slate-900 dark:text-white">
                   {user.usage?.is_unrestricted
-                    ? "Creator (Unrestricted)"
-                    : `Free Tier (${user.usage?.usage_count ?? 0} / ${user.usage?.usage_limit ?? 3} upload actions)`}
+                    ? "Unlimited"
+                    : `Standard (${user.usage?.usage_count ?? 0} / ${user.usage?.usage_limit ?? 3} upload actions)`}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-zinc-500">Max Investigator Tool Calls</dt>
-                <dd className="font-semibold text-zinc-900 dark:text-white">
+                <dt className="text-slate-500">Lookup Tool Cap</dt>
+                <dd className="font-semibold text-slate-900 dark:text-white">
                   5 calls / 30s timeout
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-zinc-500">Max Modify Rounds</dt>
-                <dd className="font-semibold text-zinc-900 dark:text-white">
+                <dt className="text-slate-500">Max Modify Rounds</dt>
+                <dd className="font-semibold text-slate-900 dark:text-white">
                   5 rounds before Admin escalation
                 </dd>
               </div>
@@ -900,23 +898,22 @@ export function Settings({ user }: SettingsProps) {
         </div>
       )}
 
-      {/* TAB 4: CREATOR-ONLY PLATFORM SIGNUPS & SANDBOX OVERVIEW */}
+      {/* TAB 4: CREATOR WORKSPACES */}
       {tab === "creator" && user.is_creator && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs text-teal-900 dark:border-teal-900/60 dark:bg-teal-950/30 dark:text-teal-200">
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 shrink-0" />
               <span>
-                Aggregate signup and usage telemetry only. Visitor invoices,
-                documents, and chat messages stay strictly isolated from your
-                workspace.
+                Aggregate workspace telemetry only. Company invoices, documents,
+                and chat messages stay strictly isolated from your workspace.
               </span>
             </div>
             <button
               type="button"
               onClick={() => void creatorQuery.refetch()}
               disabled={creatorQuery.isFetching}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-300"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${creatorQuery.isFetching ? "animate-spin" : ""}`}
@@ -926,7 +923,7 @@ export function Settings({ user }: SettingsProps) {
           </div>
 
           {creatorQuery.isLoading && (
-            <div className="flex items-center gap-2 text-sm text-zinc-500">
+            <div className="flex items-center gap-2 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" />
               <span>Loading workspace telemetry...</span>
             </div>
@@ -936,44 +933,44 @@ export function Settings({ user }: SettingsProps) {
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
               {creatorQuery.error instanceof Error
                 ? creatorQuery.error.message
-                : "Could not load creator overview."}
+                : "Could not load workspace overview."}
             </div>
           )}
 
           {creatorQuery.data && (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Registered Companies
                   </div>
-                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
                     {creatorQuery.data.summary.registered_companies}
                   </div>
                 </div>
-                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    Sandbox Trials
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Guest Workspaces
                   </div>
-                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
                     {creatorQuery.data.summary.sandbox_workspaces}
                   </div>
                 </div>
-                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Total User Accounts
                   </div>
-                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
                     {creatorQuery.data.summary.total_users}
                   </div>
                 </div>
-                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
-                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    Visitor Uploads / Chat Turns
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Uploads / Chat Turns
                   </div>
-                  <div className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
                     {creatorQuery.data.summary.total_uploads_used}
-                    <span className="ml-2 text-xs font-normal text-zinc-500">
+                    <span className="ml-2 text-xs font-normal text-slate-500">
                       ({creatorQuery.data.summary.total_records_count} recs ·{" "}
                       {creatorQuery.data.summary.total_chat_messages} msgs)
                     </span>
@@ -982,38 +979,43 @@ export function Settings({ user }: SettingsProps) {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {(["all", "registered", "sandbox", "creator"] as const).map(
-                  (f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setWorkspaceFilter(f)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition ${
-                        workspaceFilter === f
-                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                          : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  )
-                )}
+                {(
+                  [
+                    { key: "all", label: "All" },
+                    { key: "registered", label: "Registered" },
+                    { key: "sandbox", label: "Guest" },
+                    { key: "creator", label: "Primary" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setWorkspaceFilter(f.key)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      workspaceFilter === f.key
+                        ? "bg-teal-700 text-white dark:bg-teal-600"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-400">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                       <tr>
-                        <th className="px-4 py-3 font-medium">Workspace</th>
-                        <th className="px-4 py-3 font-medium">Type</th>
-                        <th className="px-4 py-3 font-medium">Usage</th>
-                        <th className="px-4 py-3 font-medium">Counts</th>
-                        <th className="px-4 py-3 font-medium">Accounts</th>
-                        <th className="px-4 py-3 font-medium">Created</th>
+                        <th className="px-4 py-3 font-semibold">Workspace</th>
+                        <th className="px-4 py-3 font-semibold">Type</th>
+                        <th className="px-4 py-3 font-semibold">Usage</th>
+                        <th className="px-4 py-3 font-semibold">Counts</th>
+                        <th className="px-4 py-3 font-semibold">Accounts</th>
+                        <th className="px-4 py-3 font-semibold">Created</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {creatorQuery.data.workspaces
                         .filter(
                           (w) =>
@@ -1022,7 +1024,7 @@ export function Settings({ user }: SettingsProps) {
                         )
                         .map((w) => (
                           <tr key={w.id} className="align-top">
-                            <td className="px-4 py-3 font-medium text-zinc-900 dark:text-white">
+                            <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
                               {w.name}
                             </td>
                             <td className="px-4 py-3">
@@ -1032,18 +1034,20 @@ export function Settings({ user }: SettingsProps) {
                                     ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                     : w.workspace_type === "sandbox"
                                       ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                                      : "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                      : "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
                                 }`}
                               >
-                                {w.workspace_type}
+                                {w.workspace_type === "sandbox"
+                                  ? "Guest"
+                                  : w.workspace_type}
                               </span>
                             </td>
-                            <td className="px-4 py-3 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                            <td className="px-4 py-3 text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">
                               {w.usage_limit === null
-                                ? `${w.usage_count} (Unrestricted)`
+                                ? `${w.usage_count} (Unlimited)`
                                 : `${w.usage_count} / ${w.usage_limit}`}
                             </td>
-                            <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                            <td className="px-4 py-3 text-xs tabular-nums text-slate-600 dark:text-slate-400">
                               <div>{w.record_count} records</div>
                               <div>
                                 {w.chat_thread_count} threads ·{" "}
@@ -1057,17 +1061,17 @@ export function Settings({ user }: SettingsProps) {
                                     key={u.id}
                                     className="flex flex-wrap items-center gap-1.5"
                                   >
-                                    <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                                    <span className="font-medium text-slate-800 dark:text-slate-200">
                                       {u.email}
                                     </span>
-                                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-400">
                                       {u.role}
                                     </span>
                                   </div>
                                 ))}
                               </div>
                             </td>
-                            <td className="px-4 py-3 text-xs text-zinc-500">
+                            <td className="px-4 py-3 text-xs text-slate-500">
                               {new Date(w.created_at).toLocaleString()}
                             </td>
                           </tr>
