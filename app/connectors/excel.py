@@ -82,6 +82,8 @@ def resolve_excel_path(
     if company_id is not None:
         enabled, cfg = get_company_connector(db, company_id, "excel")
         path = str(cfg.get("workbook_path") or "").strip()
+        if enabled and not path:
+            path = settings.excel_path.strip() or "output/invoices.xlsx"
         if enabled or cfg:
             return enabled, path
 

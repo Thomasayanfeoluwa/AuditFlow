@@ -17,7 +17,6 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -26,10 +25,11 @@ from app.connectors.base import (
     PermanentConnectorError,
     deliver_with_guardrails,
     get_company_connector,
+    persist_connector_updates,
     raise_for_http_status,
     record_to_payload,
 )
-from app.db.models import Company, CompanyConnector, Record
+from app.db.models import Company, Record
 
 XERO_AUTH_URL = "https://login.xero.com/identity/connect/authorize"
 XERO_TOKEN_URL = "https://identity.xero.com/connect/token"
@@ -192,19 +192,7 @@ def _persist_tokens(
     company_id: uuid.UUID | None,
     tokens: dict[str, Any],
 ) -> None:
-    if company_id is None:
-        return
-    row = db.scalar(
-        select(CompanyConnector).where(
-            CompanyConnector.company_id == company_id,
-            CompanyConnector.connector_type == "xero",
-        )
-    )
-    if row is not None:
-        merged = dict(row.config or {})
-        merged.update(tokens)
-        row.config = merged
-        db.commit()
+    persist_connector_updates(db, company_id, "xero", tokens)
 
 
 def _ensure_valid_credentials(

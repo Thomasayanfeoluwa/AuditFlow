@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import uuid
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 from sqlalchemy.orm import Session
@@ -25,6 +26,12 @@ from app.connectors.base import (
     record_to_payload,
 )
 from app.db.models import Company, Record
+
+SLACK_AUTH_URL = "https://slack.com/oauth/v2/authorize"
+SLACK_TOKEN_URL = "https://slack.com/api/oauth.v2.access"
+SLACK_SCOPES = (
+    "incoming-webhook,channels:read,channels:history,files:read,users:read"
+)
 
 
 def _safe_text(value: Any, max_len: int = 160) -> str:
@@ -233,3 +240,63 @@ def verify_slack_webhook(
         return {"ok": True, "message": "Slack test alert sent successfully."}
     except Exception as exc:
         return {"ok": False, "message": f"Slack test failed: {exc}"}
+
+def build_slack_authorize_url(
+    client_id: str,
+    redirect_uri: str,
+    *,
+    state: str,
+) -> str:
+    """Build Slack OAuth v2 consent URL with incoming-webhook + channel read scopes."""
+    params = urlencode(
+        {
+            "client_id": client_id.strip(),
+            "scope": SLACK_SCOPES,
+            "redirect_uri": redirect_uri.strip(),
+            "state": state,
+        }
+    )
+    return f"{SLACK_AUTH_URL}?{params}"
+
+
+def exchange_slack_code(
+    *,
+    client_id: str,
+    client_secret: str,
+    code: str,
+    redirect_uri: str,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, Any]:
+    """Exchange Slack OAuth v2 code for incoming webhook URL and bot token."""
+    client_kwargs: dict[str, Any] = {"timeout": 15.0}
+    if transport is not None:
+        client_kwargs["transport"] = transport
+
+    with httpx.Client(**client_kwargs) as client:
+        resp = client.post(
+            SLACK_TOKEN_URL,
+            data={
+                "client_id": client_id.strip(),
+                "client_secret": client_secret.strip(),
+                "code": code,
+                "redirect_uri": redirect_uri.strip(),
+            },
+        )
+    raise_for_http_status(resp, "Slack OAuth")
+    data = resp.json() or {}
+    if not data.get("ok"):
+        raise PermanentConnectorError(
+            f"Slack OAuth failed: {data.get('error') or 'unknown_error'}"
+        )
+
+    webhook = data.get("incoming_webhook") or {}
+    team = data.get("team") or {}
+    return {
+        "webhook_url": str(webhook.get("url") or "").strip(),
+        "channel": str(webhook.get("channel") or "").strip(),
+        "channel_id": str(webhook.get("channel_id") or "").strip(),
+        "access_token": str(data.get("access_token") or "").strip(),
+        "team_id": str(team.get("id") or "").strip(),
+        "team_name": str(team.get("name") or "").strip(),
+        "auth_mode": "oauth",
+    }

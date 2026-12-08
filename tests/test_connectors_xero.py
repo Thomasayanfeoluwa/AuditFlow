@@ -11,6 +11,7 @@ from decimal import Decimal
 import httpx
 from sqlalchemy import select
 
+from app.connectors.crypto import decrypt_secret, is_encrypted
 from app.connectors.xero import (
     XERO_SCOPES,
     build_xero_authorize_url,
@@ -256,7 +257,8 @@ def test_xero_refreshes_expired_token_and_readonly_lookup():
                 CompanyConnector.connector_type == "xero",
             )
         )
-        assert conn_row.config["refresh_token"] == "rotated-refresh-2"
+        assert is_encrypted(conn_row.config["refresh_token"])
+        assert decrypt_secret(conn_row.config["refresh_token"]) == "rotated-refresh-2"
 
         verify = verify_xero_connection(db, comp_id, transport=transport)
         assert verify["ok"] is True
