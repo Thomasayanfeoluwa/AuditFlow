@@ -1387,10 +1387,16 @@ def list_audit_events(
         stmt = select(AuditEvent)
         count_stmt = select(func.count(AuditEvent.id))
 
-        if admin.company_id:
+        # Company admins are scoped strictly to their own company; creator sees all
+        if admin.company_id and not getattr(admin, "is_creator", False):
             comp_uuid = uuid.UUID(admin.company_id)
             stmt = stmt.where(AuditEvent.company_id == comp_uuid)
             count_stmt = count_stmt.where(AuditEvent.company_id == comp_uuid)
+
+        # Chat feedback is strictly private to the platform creator
+        if not getattr(admin, "is_creator", False):
+            stmt = stmt.where(AuditEvent.event_type != "chat.feedback")
+            count_stmt = count_stmt.where(AuditEvent.event_type != "chat.feedback")
 
         if record_id:
             try:
