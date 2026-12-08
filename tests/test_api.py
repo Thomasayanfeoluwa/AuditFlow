@@ -338,3 +338,38 @@ def test_pending_events_overview_and_audit(client, monkeypatch):
     )
     assert aud.status_code == 200
     assert aud.json()["total"] >= 1
+
+def test_chat_feedback_audit_creator_only(client):
+    a_hdr, _, _ = _create_company_and_staff(client)
+    me_a = client.get("/me", headers=a_hdr).json()
+    comp_uuid = uuid.UUID(me_a["company_id"])
+
+    # Seed a chat.feedback audit event for this company
+    with SessionLocal() as db:
+        db.add(
+            AuditEvent(
+                company_id=comp_uuid,
+                event_type="chat.feedback",
+                actor="staff@corp.demo",
+                payload={"vote": "up", "thread_id": "t-1", "message_id": "m-1"},
+            )
+        )
+        db.commit()
+
+    # Normal Company Admin is strictly blocked from seeing chat.feedback
+    res_adm = client.get("/audit?event_type=chat.feedback", headers=a_hdr)
+    assert res_adm.status_code == 200
+    assert res_adm.json()["total"] == 0
+
+    # Creator account CAN see chat.feedback
+    c_tok = client.post(
+        "/signin",
+        json={
+            "email": settings.creator_email,
+            "password": settings.creator_password,
+        },
+    ).json()["access_token"]
+    c_hdr = {"Authorization": f"Bearer {c_tok}"}
+    res_creator = client.get("/audit?event_type=chat.feedback", headers=c_hdr)
+    assert res_creator.status_code == 200
+    assert res_creator.json()["total"] >= 1
