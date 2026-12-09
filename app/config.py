@@ -150,5 +150,9 @@ class Settings(BaseSettings):
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
 
+    # Downloads
+    export_max_rows: int = 50000
+    export_link_ttl_minutes: int = 15
+
 
 settings = Settings()

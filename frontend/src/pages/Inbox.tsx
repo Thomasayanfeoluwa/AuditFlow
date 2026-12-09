@@ -3,16 +3,20 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Download,
   FileImage,
   FileSpreadsheet,
   FileText,
   GitBranch,
   Layers,
+  Loader2,
   UploadCloud,
 } from "lucide-react";
 import {
+  downloadBatchExport,
   fetchBatchDetail,
   fetchRecords,
+  triggerBlobDownload,
   uploadBatch,
   uploadSingleFile,
   User,
@@ -60,6 +64,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
+  const [exportingBatchFmt, setExportingBatchFmt] = useState<string | null>(null);
 
   const isLimitReached =
     !user.usage?.is_unrestricted &&
@@ -126,6 +131,21 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
     }
   };
 
+  const handleBatchExport = async (fmt: "csv" | "xlsx" | "json") => {
+    if (!batchQuery.data?.id) return;
+    setExportingBatchFmt(fmt);
+    setUploadError(null);
+    try {
+      const { blob, filename } = await downloadBatchExport(batchQuery.data.id, fmt);
+      triggerBlobDownload(blob, filename);
+      setUploadNotice(`Exported approved batch records (${filename}).`);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Batch export failed.");
+    } finally {
+      setExportingBatchFmt(null);
+    }
+  };
+
   const records = recordsQuery.data?.items || [];
   const isReviewer = user.role === "reviewer" || user.role === "admin";
 
@@ -168,7 +188,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
         className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
           dragOver
             ? "border-blue-700 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/30"
-            : "border-slate-300 bg-white dark:border-[#262C3A] dark:bg-[#12151C]"
+            : "border-slate-300 bg-white dark:border-[#1E3352] dark:bg-[#0B192E]"
         } ${isLimitReached ? "opacity-60" : ""}`}
       >
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400">
@@ -217,7 +237,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
 
       {/* Active Batch Summary Card */}
       {batchQuery.data && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-blue-700 dark:text-blue-400" />
@@ -228,13 +248,13 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
             <StatusBadge status={batchQuery.data.status} />
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#222733] dark:bg-[#0E1117]/60">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
               <div className="text-slate-500">Auto-approved</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-emerald-600">
                 {batchQuery.data.counts.auto_approved || 0}
               </div>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#222733] dark:bg-[#0E1117]/60">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
               <div className="text-slate-500">Needs review</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-rose-600">
                 {(batchQuery.data.counts.needs_review || 0) +
@@ -242,13 +262,13 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
                   (batchQuery.data.counts.blocked || 0)}
               </div>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#222733] dark:bg-[#0E1117]/60">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
               <div className="text-slate-500">Approved</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                 {batchQuery.data.counts.approved || 0}
               </div>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#222733] dark:bg-[#0E1117]/60">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
               <div className="text-slate-500">In progress</div>
               <div className="mt-0.5 text-lg font-bold tabular-nums text-sky-600">
                 {(batchQuery.data.counts.pending || 0) +
@@ -256,6 +276,34 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
               </div>
             </div>
           </div>
+          {user.role !== "uploader" &&
+            (batchQuery.data.counts.approved || 0) +
+              (batchQuery.data.counts.auto_approved || 0) >
+              0 && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs dark:border-[#1E3352]">
+                <span className="font-medium text-slate-600 dark:text-slate-400">
+                  Export approved records in this batch:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(["csv", "xlsx", "json"] as const).map((fmt) => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      disabled={exportingBatchFmt !== null}
+                      onClick={() => handleBatchExport(fmt)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold uppercase text-slate-700 hover:border-blue-600 hover:text-blue-700 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200"
+                    >
+                      {exportingBatchFmt === fmt ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Download className="h-3 w-3" />
+                      )}
+                      <span>{fmt}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
         </div>
       )}
 
@@ -269,7 +317,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               statusFilter === tab.key
                 ? "bg-blue-700 text-white shadow-sm dark:bg-blue-600"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-[#222733] dark:bg-[#12151C] dark:text-slate-300 dark:hover:bg-slate-800"
+                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300 dark:hover:bg-slate-800"
             }`}
           >
             {tab.label}
@@ -278,7 +326,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
       </div>
 
       {/* Document Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
         {recordsQuery.isLoading ? (
           <div className="space-y-3 p-6">
             {[1, 2, 3].map((n) => (
@@ -317,7 +365,7 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#1E3352] dark:bg-[#071324]/60 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Document</th>
                   <th className="px-4 py-3 font-semibold">Supplier</th>
@@ -364,14 +412,14 @@ export function Inbox({ user, onRefreshUser }: InboxProps) {
                         {isReviewer ? (
                           <Link
                             to={`/review/${rec.id}`}
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-700 hover:text-blue-800 dark:border-[#262C3A] dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-700 hover:text-blue-800 dark:border-[#1E3352] dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500"
                           >
                             Review
                           </Link>
                         ) : (
                           <Link
                             to={`/pipeline/${rec.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-700 hover:text-blue-800 dark:border-[#262C3A] dark:bg-slate-800 dark:text-slate-200"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-700 hover:text-blue-800 dark:border-[#1E3352] dark:bg-slate-800 dark:text-slate-200"
                           >
                             <GitBranch className="h-3.5 w-3.5" />
                             Track

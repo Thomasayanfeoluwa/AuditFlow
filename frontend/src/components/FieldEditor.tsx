@@ -144,7 +144,7 @@ export function FieldEditor({
         </div>
       )}
 
-      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-[#222733] dark:bg-[#12151C]">
+      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-[#1E3352] dark:bg-[#0B192E]">
         {FIELD_DEFS.map(({ key, label, placeholder, type, isAmount }) => {
           const fieldFlags = flags.filter((f) => f.field === key);
           const hasHard = fieldFlags.some((f) => f.severity === "hard");
@@ -167,7 +167,7 @@ export function FieldEditor({
             ? "border-rose-400 focus:border-rose-500 ring-1 ring-rose-300 dark:border-rose-700 dark:ring-rose-800"
             : hasSoft
               ? "border-amber-400 focus:border-amber-500 dark:border-amber-700"
-              : "border-slate-300 focus:border-blue-700 dark:border-[#262C3A] dark:focus:border-blue-500";
+              : "border-slate-300 focus:border-blue-700 dark:border-[#1E3352] dark:focus:border-blue-500";
 
           return (
             <div key={key} className={`p-4 ${rowBorder}`}>
@@ -209,7 +209,7 @@ export function FieldEditor({
                 value={values[key]}
                 onChange={(e) => onChange(key, e.target.value)}
                 placeholder={placeholder}
-                className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none disabled:bg-slate-100 dark:bg-[#0E1117] dark:text-white dark:disabled:bg-slate-800 ${isAmount ? "tabular-nums" : ""} ${inputBorder}`}
+                className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none disabled:bg-slate-100 dark:bg-[#071324] dark:text-white dark:disabled:bg-slate-800 ${isAmount ? "tabular-nums" : ""} ${inputBorder}`}
               />
 
               {/* Plain-English flag messages for this field */}
@@ -266,8 +266,8 @@ export function FieldEditor({
 
       {/* Line Items Table + Automatic Sum Check */}
       {lineItems.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-[#222733]">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-[#1E3352]">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
               Line Items ({lineItems.length})
             </h3>
@@ -285,7 +285,7 @@ export function FieldEditor({
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 dark:bg-[#0E1117]/60 dark:text-slate-400">
+              <thead className="bg-slate-50 text-slate-500 dark:bg-[#071324]/60 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-2 font-semibold">Description</th>
                   <th className="px-4 py-2 text-right font-semibold">Qty</th>

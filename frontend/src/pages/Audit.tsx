@@ -53,7 +53,7 @@ export function Audit() {
       </div>
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C] sm:grid-cols-3">
+      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E] sm:grid-cols-3">
         <div>
           <label
             htmlFor="audit-actor"
@@ -72,7 +72,7 @@ export function Audit() {
                 setActor(e.target.value);
               }}
               placeholder="e.g. finance@company.com"
-              className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
+              className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-blue-500"
             />
           </div>
         </div>
@@ -91,7 +91,7 @@ export function Audit() {
               setOffset(0);
               setEventType(e.target.value);
             }}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-blue-500"
           >
             {EVENT_TYPES.map((et) => (
               <option key={et.value} value={et.value}>
@@ -117,13 +117,13 @@ export function Audit() {
               setRecordId(e.target.value);
             }}
             placeholder="Filter by record UUID..."
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-blue-500"
           />
         </div>
       </div>
 
       {/* Audit Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
         {auditQuery.isLoading ? (
           <div className="space-y-3 p-6">
             {[1, 2, 3].map((n) => (
@@ -147,7 +147,7 @@ export function Audit() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
+              <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-[#1E3352] dark:bg-[#071324]/60 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-3 font-semibold">When</th>
                   <th className="px-4 py-3 font-semibold">Event</th>
@@ -195,7 +195,7 @@ export function Audit() {
 
         {/* Pagination */}
         {total > limit && (
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-[#222733] dark:text-slate-400">
+          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-[#1E3352] dark:text-slate-400">
             <span>
               Showing {offset + 1}–{Math.min(offset + limit, total)} of {total}
             </span>
@@ -204,7 +204,7 @@ export function Audit() {
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset((o) => Math.max(0, o - limit))}
-                className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40 dark:border-[#262C3A]"
+                className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40 dark:border-[#1E3352]"
               >
                 Previous
               </button>
@@ -212,7 +212,7 @@ export function Audit() {
                 type="button"
                 disabled={offset + limit >= total}
                 onClick={() => setOffset((o) => o + limit)}
-                className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40 dark:border-[#262C3A]"
+                className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40 dark:border-[#1E3352]"
               >
                 Next
               </button>

@@ -6,6 +6,7 @@ import logging
 import re
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -32,14 +33,20 @@ from app.connectors.sheets import (
 from app.connectors.xero import find_xero_bill
 from app.db.models import (
     AgentStep,
+    AuditEvent,
     Chunk,
     CompanyConnector,
     Document,
+    Export,
     LineItem,
     Record,
     Review,
 )
+from app.exports.excel import build_records_excel_bytes
+from app.exports.pdf import build_record_pdf_bytes, build_report_pdf_bytes
+from app.exports.router import _query_filtered_records, _sign_export_token
 from app.retrieval.hybrid import search_hybrid
+from app.storage import get_storage
 
 logger = logging.getLogger("app.chat.tools")
 
@@ -200,37 +207,43 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
     },
     {
         "name": "export_pdf",
-        "description": "Export a PDF evidence pack or report (enabled in Phase 11B).",
+        "description": (
+            "Generate a downloadable PDF Evidence Pack for one invoice (by record_id "
+            "or invoice_number), or an Executive Report PDF when no record is specified. "
+            "Reviewer or Admin role required."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
                 "record_id": {"type": "string", "description": "Optional record UUID."},
+                "invoice_number": {
+                    "type": "string",
+                    "description": "Optional invoice number, e.g. INV-1003.",
+                },
+                "status_filter": {
+                    "type": "string",
+                    "description": "Optional status filter for executive report.",
+                },
             },
         },
     },
     {
         "name": "export_excel",
-        "description": "Export filtered records to Excel (enabled in Phase 11B).",
-        "parameters": {"type": "object", "properties": {}},
-    },
-    {
-        "name": "approve_record",
         "description": (
-            "Propose approving an invoice awaiting review. Creates a confirmation card; "
-            "never executes without the user clicking Confirm."
+            "Export filtered invoice records to a multi-sheet formula-safe Excel "
+            "workbook (Records, Flags, Decisions, Summary). Reviewer or Admin required."
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "record_id": {"type": "string", "description": "Record UUID."},
-                "invoice_number": {"type": "string", "description": "Invoice number."},
-                "reason": {
+                "status_filter": {
                     "type": "string",
-                    "description": "Written reason (required when soft flags or R7 exist).",
+                    "description": "Optional status filter, e.g. approved.",
                 },
-                "edits": {
-                    "type": "object",
-                    "description": "Optional field corrections before approving.",
+                "vendor": {"type": "string", "description": "Optional vendor filter."},
+                "currency": {
+                    "type": "string",
+                    "description": "Optional 3-letter currency filter.",
                 },
             },
         },
@@ -1293,6 +1306,165 @@ def _tool_generate_chart(
         "currencies_detected": res.get("currencies_detected", []),
     }
 
+def _tool_export_pdf(
+    db: Session,
+    user: User,
+    *,
+    record_id: str | None = None,
+    invoice_number: str | None = None,
+    status_filter: str | None = None,
+    **_: Any,
+) -> dict[str, Any]:
+    if user.role == Role.uploader:
+        return {
+            "status": "forbidden",
+            "error": "PDF exports require Reviewer or Admin role.",
+        }
+
+    comp_uuid = _company_uuid(user)
+    if record_id or invoice_number:
+        rec, _, err = _resolve_record(
+            db, user, record_id=record_id, invoice_number=invoice_number
+        )
+        if err or rec is None:
+            return {"status": "not_found", "error": err or "Record not found"}
+        raw = build_record_pdf_bytes(db, rec)
+        etype = "record_pdf"
+        rec_count = 1
+        fname = f"evidence_{(rec.invoice_number or str(rec.id)[:8])}.pdf"
+        filters: dict[str, Any] = {"record_id": str(rec.id)}
+        target_rec_id = rec.id
+        direct_endpoint = f"/records/{rec.id}/export.pdf"
+    else:
+        filters = {"status_filter": status_filter} if status_filter else {}
+        records = _query_filtered_records(
+            db, company_id=comp_uuid, status_filter=status_filter
+        )
+        plots = generate_all_eligible_charts(db, comp_uuid)
+        chart_paths = [
+            g["file_path"] for g in plots.get("generated", []) if g.get("file_path")
+        ]
+        raw = build_report_pdf_bytes(records, chart_paths=chart_paths, filters=filters)
+        etype = "report_pdf"
+        rec_count = len(records)
+        fname = f"executive_report_{datetime.now(UTC).strftime('%Y%m%d')}.pdf"
+        target_rec_id = None
+        direct_endpoint = "/report.pdf"
+
+    storage_key = get_storage().save(fname, raw)
+    stored_filters = dict(filters)
+    if comp_uuid is not None:
+        stored_filters["_company_id"] = str(comp_uuid)
+
+    exp_row = Export(
+        user_id=user.email,
+        export_type=etype,
+        filters=stored_filters,
+        record_count=rec_count,
+        file_path=storage_key,
+        status="completed",
+        completed_at=datetime.now(UTC),
+    )
+    db.add(exp_row)
+    db.add(
+        AuditEvent(
+            company_id=comp_uuid,
+            record_id=target_rec_id,
+            event_type="export.downloaded",
+            actor=user.email,
+            payload={"export_type": etype, "record_count": rec_count, "source": "chat"},
+        )
+    )
+    db.commit()
+    db.refresh(exp_row)
+
+    token = _sign_export_token(
+        str(exp_row.id), user.company_id, settings.export_link_ttl_minutes
+    )
+    return {
+        "status": "ok",
+        "export_id": str(exp_row.id),
+        "export_type": etype,
+        "record_count": rec_count,
+        "download_url": f"/exports/{exp_row.id}/download?token={token}",
+        "direct_endpoint": direct_endpoint,
+        "expires_in_minutes": settings.export_link_ttl_minutes,
+        "message": f"Generated {etype} ({rec_count} record(s)).",
+    }
+
+
+def _tool_export_excel(
+    db: Session,
+    user: User,
+    *,
+    status_filter: str | None = None,
+    vendor: str | None = None,
+    currency: str | None = None,
+    **_: Any,
+) -> dict[str, Any]:
+    if user.role == Role.uploader:
+        return {
+            "status": "forbidden",
+            "error": "Excel exports require Reviewer or Admin role.",
+        }
+
+    comp_uuid = _company_uuid(user)
+    filters = {
+        k: v
+        for k, v in {
+            "status_filter": status_filter,
+            "vendor": vendor,
+            "currency": currency,
+        }.items()
+        if v
+    }
+    records = _query_filtered_records(db, company_id=comp_uuid, **filters)
+    raw = build_records_excel_bytes(records, filters=filters)
+    fname = f"auditflow_records_{datetime.now(UTC).strftime('%Y%m%d')}.xlsx"
+    storage_key = get_storage().save(fname, raw)
+
+    stored_filters = dict(filters)
+    if comp_uuid is not None:
+        stored_filters["_company_id"] = str(comp_uuid)
+
+    exp_row = Export(
+        user_id=user.email,
+        export_type="records_xlsx",
+        filters=stored_filters,
+        record_count=len(records),
+        file_path=storage_key,
+        status="completed",
+        completed_at=datetime.now(UTC),
+    )
+    db.add(exp_row)
+    db.add(
+        AuditEvent(
+            company_id=comp_uuid,
+            event_type="export.downloaded",
+            actor=user.email,
+            payload={
+                "export_type": "records_xlsx",
+                "record_count": len(records),
+                "source": "chat",
+            },
+        )
+    )
+    db.commit()
+    db.refresh(exp_row)
+
+    token = _sign_export_token(
+        str(exp_row.id), user.company_id, settings.export_link_ttl_minutes
+    )
+    return {
+        "status": "ok",
+        "export_id": str(exp_row.id),
+        "export_type": "records_xlsx",
+        "record_count": len(records),
+        "download_url": f"/exports/{exp_row.id}/download?token={token}",
+        "direct_endpoint": "/records/export.xlsx",
+        "expires_in_minutes": settings.export_link_ttl_minutes,
+        "message": f"Generated Excel workbook with {len(records)} record(s).",
+    }
 
 _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "search_documents": lambda db, user, tid, **kw: _tool_search_documents(db, user, **kw),
@@ -1305,8 +1477,8 @@ _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "generate_chart": lambda db, user, tid, **kw: _tool_generate_chart(
         db, user, **kw
     ),
-    "export_pdf": lambda db, user, tid, **kw: _tool_not_available("PDF export", "Phase 11B"),
-    "export_excel": lambda db, user, tid, **kw: _tool_not_available("Excel export", "Phase 11B"),
+    "export_pdf": lambda db, user, tid, **kw: _tool_export_pdf(db, user, **kw),
+    "export_excel": lambda db, user, tid, **kw: _tool_export_excel(db, user, **kw),
     "approve_record": lambda db, user, tid, **kw: _propose_decision_action(
         db, user, thread_id=tid, action_type="approve_record", **kw
     ),

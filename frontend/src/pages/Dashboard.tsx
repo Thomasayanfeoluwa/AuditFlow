@@ -149,7 +149,7 @@ export function Dashboard() {
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Total Documents
           </div>
@@ -161,7 +161,7 @@ export function Dashboard() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             <span>Auto-Approve Rate</span>
             <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -174,7 +174,7 @@ export function Dashboard() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             <span>Approved Bills</span>
             <CheckCircle2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -187,7 +187,7 @@ export function Dashboard() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             <span>Awaiting Review</span>
             <Activity className="h-4 w-4 text-rose-600 dark:text-rose-400" />
@@ -211,16 +211,16 @@ export function Dashboard() {
             {plotsData.generated.map((chart) => (
               <div
                 key={`${chart.chart_key}-${chart.currency || "ALL"}-${chart.filename}`}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]"
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-[#222733]">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-[#1E3352]">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:bg-blue-500/10 dark:text-blue-400">
                         {chart.group}
                       </span>
                       {chart.currency && (
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-[#171B24] dark:text-slate-300">
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-[#10223D] dark:text-slate-300">
                           {chart.currency}
                         </span>
                       )}
@@ -233,7 +233,7 @@ export function Dashboard() {
                   <a
                     href={chart.base64_image}
                     download={chart.filename}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#262C3A] dark:bg-[#171B24] dark:text-slate-200 dark:hover:bg-[#1E2330]"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200 dark:hover:bg-[#162D4F]"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>PNG</span>
@@ -254,7 +254,7 @@ export function Dashboard() {
 
       {/* Skipped Charts Notice */}
       {plotsData && plotsData.skipped.length > 0 && (
-        <details className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-[#222733] dark:bg-[#12151C]">
+        <details className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-[#1E3352] dark:bg-[#0B192E]">
           <summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-300">
             {plotsData.skipped.length} chart check
             {plotsData.skipped.length === 1 ? "" : "s"} skipped (minimum data requirements not yet met)
@@ -263,7 +263,7 @@ export function Dashboard() {
             {plotsData.skipped.map((s, idx) => (
               <div
                 key={`${s.chart_key}-${s.currency}-${idx}`}
-                className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-[#222733] dark:bg-[#0E1117]"
+                className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-[#1E3352] dark:bg-[#071324]"
               >
                 <div className="font-semibold text-slate-800 dark:text-slate-200">
                   {s.chart_key.replace(/_/g, " ")} ({s.currency})
@@ -279,7 +279,7 @@ export function Dashboard() {
 
       {/* Verification Health & Connected Integrations */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="flex items-center gap-2">
             <Cpu className="h-5 w-5 text-blue-600 dark:text-blue-400" />
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -287,7 +287,7 @@ export function Dashboard() {
             </h2>
           </div>
           <div className="mt-4 space-y-3 text-sm">
-            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 p-3 dark:border-[#222733] dark:bg-[#0E1117]/60">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 p-3 dark:border-[#1E3352] dark:bg-[#071324]/60">
               <div>
                 <div className="font-medium text-slate-900 dark:text-white">
                   Primary Document Reader
@@ -300,7 +300,7 @@ export function Dashboard() {
                 <CheckCircle2 className="h-4 w-4" /> Healthy
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 p-3 dark:border-[#222733] dark:bg-[#0E1117]/60">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 p-3 dark:border-[#1E3352] dark:bg-[#071324]/60">
               <div>
                 <div className="font-medium text-slate-900 dark:text-white">
                   Independent Cross-Check
@@ -316,7 +316,7 @@ export function Dashboard() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Plug className="h-5 w-5 text-blue-600 dark:text-blue-400" />
@@ -339,9 +339,9 @@ export function Dashboard() {
               Workspace integrations are managed by your company Admin in Settings.
             </p>
           ) : connectorsQuery.isLoading ? (
-            <div className="mt-4 h-24 animate-pulse rounded-lg bg-slate-100 dark:bg-[#0E1117]" />
+            <div className="mt-4 h-24 animate-pulse rounded-lg bg-slate-100 dark:bg-[#071324]" />
           ) : enabledConnectors.length === 0 ? (
-            <div className="mt-4 rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500 dark:border-[#222733] dark:text-slate-400">
+            <div className="mt-4 rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500 dark:border-[#1E3352] dark:text-slate-400">
               No channels connected yet.{" "}
               <Link
                 to="/settings"
@@ -356,7 +356,7 @@ export function Dashboard() {
               {enabledConnectors.map((c) => (
                 <div
                   key={c.connector_type}
-                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-[#222733] dark:bg-[#0E1117]/50"
+                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-[#1E3352] dark:bg-[#071324]/50"
                 >
                   <span className="truncate font-medium text-slate-800 dark:text-slate-200">
                     {CONNECTOR_LABELS[c.connector_type] || c.connector_type}
@@ -372,7 +372,7 @@ export function Dashboard() {
       </div>
 
       {/* Live Report Catalog (13 Charts) */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -391,7 +391,7 @@ export function Dashboard() {
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   groupFilter === grp
                     ? "bg-blue-600 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-[#171B24] dark:text-slate-300 dark:hover:bg-[#1E2330]"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-[#10223D] dark:text-slate-300 dark:hover:bg-[#162D4F]"
                 }`}
               >
                 {grp}
@@ -401,13 +401,13 @@ export function Dashboard() {
         </div>
 
         {catalogQuery.isLoading ? (
-          <div className="mt-4 h-32 animate-pulse rounded-lg bg-slate-100 dark:bg-[#0E1117]" />
+          <div className="mt-4 h-32 animate-pulse rounded-lg bg-slate-100 dark:bg-[#071324]" />
         ) : (
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {filteredCatalog.map((ch) => (
               <div
                 key={ch.key}
-                className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs dark:border-[#222733] dark:bg-[#0E1117]/40"
+                className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs dark:border-[#1E3352] dark:bg-[#071324]/40"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">

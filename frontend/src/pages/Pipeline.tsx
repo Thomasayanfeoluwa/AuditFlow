@@ -348,7 +348,7 @@ export function Pipeline() {
         {recordId && (
           <Link
             to="/pipeline"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-700 hover:text-blue-800 dark:border-[#262C3A] dark:bg-[#12151C] dark:text-slate-200"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-700 hover:text-blue-800 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-200"
           >
             ← Back to Pipeline Overview
           </Link>
@@ -359,7 +359,7 @@ export function Pipeline() {
       {recordId && (
         <div className="space-y-4">
           {detailQuery.data && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
               <div className="flex items-center gap-3">
                 <span className="font-semibold text-slate-900 dark:text-white">
                   {detailQuery.data.filename}
@@ -378,7 +378,7 @@ export function Pipeline() {
 
           <div className="grid gap-4 lg:grid-cols-12">
             {/* Desktop Interactive Flow Chart */}
-            <div className="hidden h-[400px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C] md:block lg:col-span-8">
+            <div className="hidden h-[400px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E] md:block lg:col-span-8">
               <ReactFlow
                 nodes={flowNodes}
                 edges={flowEdges}
@@ -397,7 +397,7 @@ export function Pipeline() {
                   key={st.id}
                   type="button"
                   onClick={() => setSelectedStageId(st.id)}
-                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-left dark:border-[#222733] dark:bg-[#12151C]"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-left dark:border-[#1E3352] dark:bg-[#0B192E]"
                 >
                   <span className="text-sm font-medium text-slate-900 dark:text-white">
                     {st.label}
@@ -408,7 +408,7 @@ export function Pipeline() {
             </div>
 
             {/* Side Panel */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C] lg:col-span-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E] lg:col-span-4">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Stage Details
               </h2>
@@ -463,7 +463,7 @@ export function Pipeline() {
           {overviewQuery.data && (
             <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
                     <Layers className="h-4 w-4 text-blue-700 dark:text-blue-400" />
                     <span>Total Documents</span>
@@ -472,7 +472,7 @@ export function Pipeline() {
                     {overviewQuery.data.total_records}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
                     <Activity className="h-4 w-4 text-emerald-600" />
                     <span>Approved (Auto + Human)</span>
@@ -482,7 +482,7 @@ export function Pipeline() {
                       (overviewQuery.data.by_status.approved || 0)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
                     <Clock className="h-4 w-4 text-rose-500" />
                     <span>Waiting for Review</span>
@@ -493,7 +493,7 @@ export function Pipeline() {
                       (overviewQuery.data.by_status.blocked || 0)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="text-xs font-medium text-slate-500">
                     Rejected / Failed
                   </div>
@@ -506,7 +506,7 @@ export function Pipeline() {
 
               {/* Average Step Latency */}
               {overviewQuery.data.steps.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                     Stage Performance
                   </h2>
@@ -514,7 +514,7 @@ export function Pipeline() {
                     {overviewQuery.data.steps.map((st) => (
                       <div
                         key={st.step}
-                        className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs dark:border-[#222733] dark:bg-[#0E1117]/40"
+                        className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs dark:border-[#1E3352] dark:bg-[#071324]/40"
                       >
                         <div className="font-semibold capitalize text-slate-900 dark:text-white">
                           {st.step.replace(/_/g, " ")}
@@ -537,8 +537,8 @@ export function Pipeline() {
           )}
 
           {/* Recent Documents List to Inspect */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
-            <div className="border-b border-slate-200 px-4 py-3 dark:border-[#222733]">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
+            <div className="border-b border-slate-200 px-4 py-3 dark:border-[#1E3352]">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Select an Invoice to View Its Verification Trace
               </h2>
