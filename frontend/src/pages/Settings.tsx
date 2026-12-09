@@ -23,10 +23,12 @@ import {
   ConnectorType,
   createTeamUser,
   disconnectConnector,
+  fetchComposioStatus,
   fetchConnectorLogs,
   fetchConnectors,
   fetchCreatorOverview,
   fetchUsers,
+  OAuthConnectorProvider,
   retryConnectorLogEntry,
   Role,
   startConnectorOAuth,
@@ -52,7 +54,8 @@ interface IntegrationDisplayItem {
   category: "accounting" | "communication" | "storage" | "email";
   desc: string;
   isOAuth?: boolean;
-  oauthProvider?: "slack" | "sheets" | "xero" | "quickbooks" | "microsoft" | "dropbox";
+  oauthProvider?: OAuthConnectorProvider;
+  composioProvider?: OAuthConnectorProvider;
   canSync?: boolean;
   syncSource?: "outlook" | "onedrive" | "sharepoint" | "dropbox";
   isEmailForwarding?: boolean;
@@ -69,6 +72,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     desc: "Post invoice review alerts, approval summaries, and delivery alerts to your finance channel.",
     isOAuth: true,
     oauthProvider: "slack",
+    composioProvider: "slack",
   },
   {
     key: "sheets",
@@ -79,6 +83,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     desc: "Appends formula-safe rows into your 'AuditFlow Ledger' sheet via Sheets API v4.",
     isOAuth: true,
     oauthProvider: "sheets",
+    composioProvider: "sheets",
   },
   {
     key: "excel",
@@ -105,6 +110,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     desc: "Creates DRAFT bills (ACCPAY) and verifies totals. Granular 2026 OAuth scopes.",
     isOAuth: true,
     oauthProvider: "xero",
+    composioProvider: "xero",
   },
   {
     key: "quickbooks",
@@ -115,30 +121,29 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     desc: "Finds/creates suppliers, checks duplicate bills, and verifies draft totals.",
     isOAuth: true,
     oauthProvider: "quickbooks",
+    composioProvider: "quickbooks",
   },
   {
     key: "ms_outlook",
-    backendType: "microsoft",
+    backendType: "outlook",
     brand: "outlook",
     title: "Microsoft Outlook",
-    category: "storage",
-    desc: "Ingests invoice attachments received in your Outlook inbox (Mail.Read). Read-only.",
+    category: "email",
+    desc: "Ingests invoice attachments received in your Outlook inbox. Read-only.",
     isOAuth: true,
-    oauthProvider: "microsoft",
-    canSync: true,
-    syncSource: "outlook",
+    oauthProvider: "outlook",
+    composioProvider: "outlook",
   },
   {
     key: "ms_onedrive",
-    backendType: "microsoft",
+    backendType: "onedrive",
     brand: "onedrive",
     title: "Microsoft OneDrive",
     category: "storage",
     desc: "Syncs invoice PDFs, spreadsheets, and images from your OneDrive audit folders.",
     isOAuth: true,
-    oauthProvider: "microsoft",
-    canSync: true,
-    syncSource: "onedrive",
+    oauthProvider: "onedrive",
+    composioProvider: "onedrive",
   },
   {
     key: "ms_sharepoint",
@@ -161,38 +166,97 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     desc: "Syncs invoice PDFs and spreadsheets from your designated company Dropbox folder.",
     isOAuth: true,
     oauthProvider: "dropbox",
+    composioProvider: "dropbox",
     canSync: true,
     syncSource: "dropbox",
   },
   {
     key: "gmail",
-    backendType: "inbound_email",
+    backendType: "gmail",
     brand: "gmail",
-    title: "Gmail Auto-Forwarding",
+    title: "Gmail",
     category: "email",
-    desc: "Forward bills from Gmail directly into AuditFlow using your dedicated workspace address.",
-    isEmailForwarding: true,
-    emailProvider: "Gmail",
+    desc: "Pull invoice attachments directly from Gmail via Composio Managed Auth.",
+    isOAuth: true,
+    oauthProvider: "gmail",
+    composioProvider: "gmail",
   },
   {
-    key: "yahoo",
-    backendType: "inbound_email",
-    brand: "yahoo",
-    title: "Yahoo Mail Forwarding",
-    category: "email",
-    desc: "Forward bills from Yahoo Mail into AuditFlow. Never sends outbound emails.",
-    isEmailForwarding: true,
-    emailProvider: "Yahoo Mail",
+    key: "google_drive",
+    backendType: "google_drive",
+    brand: "google_drive",
+    title: "Google Drive",
+    category: "storage",
+    desc: "Sync invoice PDFs from your Google Drive audit folders and archive approved bills.",
+    isOAuth: true,
+    oauthProvider: "google_drive",
+    composioProvider: "google_drive",
   },
   {
-    key: "zoho",
-    backendType: "inbound_email",
-    brand: "zoho",
-    title: "Zoho Mail Forwarding",
-    category: "email",
-    desc: "Set up auto-forwarding from Zoho Mail to push supplier invoices straight to Inbox.",
-    isEmailForwarding: true,
-    emailProvider: "Zoho Mail",
+    key: "box",
+    backendType: "box",
+    brand: "box",
+    title: "Box",
+    category: "storage",
+    desc: "Connect Box enterprise folders to ingest vendor invoices automatically.",
+    isOAuth: true,
+    oauthProvider: "box",
+    composioProvider: "box",
+  },
+  {
+    key: "zoho_books",
+    backendType: "zoho_books",
+    brand: "zoho_books",
+    title: "Zoho Books",
+    category: "accounting",
+    desc: "Push approved bills and sync vendor records with Zoho Books.",
+    isOAuth: true,
+    oauthProvider: "zoho_books",
+    composioProvider: "zoho_books",
+  },
+  {
+    key: "freshbooks",
+    backendType: "freshbooks",
+    brand: "freshbooks",
+    title: "FreshBooks",
+    category: "accounting",
+    desc: "Create expenses and draft bills in FreshBooks from verified invoices.",
+    isOAuth: true,
+    oauthProvider: "freshbooks",
+    composioProvider: "freshbooks",
+  },
+  {
+    key: "teams",
+    backendType: "teams",
+    brand: "teams",
+    title: "Microsoft Teams",
+    category: "communication",
+    desc: "Send invoice review alerts and approval summaries to finance Teams channels.",
+    isOAuth: true,
+    oauthProvider: "teams",
+    composioProvider: "teams",
+  },
+  {
+    key: "notion",
+    backendType: "notion",
+    brand: "notion",
+    title: "Notion",
+    category: "communication",
+    desc: "Log verified invoice summaries and audit notes into your Notion workspace.",
+    isOAuth: true,
+    oauthProvider: "notion",
+    composioProvider: "notion",
+  },
+  {
+    key: "airtable",
+    backendType: "airtable",
+    brand: "airtable",
+    title: "Airtable",
+    category: "accounting",
+    desc: "Sync extracted invoice line items and approval statuses to Airtable bases.",
+    isOAuth: true,
+    oauthProvider: "airtable",
+    composioProvider: "airtable",
   },
 ];
 
@@ -228,6 +292,12 @@ export function Settings({ user }: SettingsProps) {
   const connectorsQuery = useQuery({
     queryKey: ["company-connectors"],
     queryFn: fetchConnectors,
+  });
+
+  const composioStatusQuery = useQuery({
+    queryKey: ["composio-status"],
+    queryFn: fetchComposioStatus,
+    enabled: tab === "plugins",
   });
 
   const connectorLogsQuery = useQuery({
@@ -324,7 +394,11 @@ export function Settings({ user }: SettingsProps) {
     setBusyCardKey(item.key);
     setConnFeedback(null);
     try {
-      const res = await startConnectorOAuth(item.oauthProvider);
+      const useComposio = Boolean(
+        item.composioProvider &&
+          composioStatusQuery.data?.providers?.[item.composioProvider]
+      );
+      const res = await startConnectorOAuth(item.oauthProvider, useComposio);
       const popup = window.open(
         res.authorize_url,
         "auditflow_oauth",
@@ -502,7 +576,7 @@ export function Settings({ user }: SettingsProps) {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-[#222733]">
         {(
           [
             { key: "team", label: "Team & Roles", Icon: Users },
@@ -519,7 +593,7 @@ export function Settings({ user }: SettingsProps) {
             onClick={() => setTab(key)}
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               tab === key
-                ? "border-teal-700 text-teal-800 dark:border-teal-400 dark:text-teal-400"
+                ? "border-blue-700 text-blue-800 dark:border-blue-400 dark:text-blue-400"
                 : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
@@ -534,10 +608,10 @@ export function Settings({ user }: SettingsProps) {
         <div className="grid gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleCreateUser}
-            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
+            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C] lg:col-span-5"
           >
             <div className="flex items-center gap-2">
-              <UserPlus className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+              <UserPlus className="h-5 w-5 text-blue-700 dark:text-blue-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Add Team Member
               </h2>
@@ -574,7 +648,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g. Daniel Mensah"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
               />
             </div>
 
@@ -588,7 +662,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="staff@company.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
               />
             </div>
 
@@ -603,7 +677,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
               />
             </div>
 
@@ -614,7 +688,7 @@ export function Settings({ user }: SettingsProps) {
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as Role)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
               >
                 <option value="uploader">Uploader — Upload &amp; track own files</option>
                 <option value="reviewer">Reviewer — Review all uploads &amp; approve</option>
@@ -625,22 +699,22 @@ export function Settings({ user }: SettingsProps) {
             <button
               type="submit"
               disabled={teamBusy}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               {teamBusy && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>Create Account</span>
             </button>
           </form>
 
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
-            <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C] lg:col-span-7">
+            <div className="border-b border-slate-200 px-5 py-4 dark:border-[#222733]">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Workspace Members
               </h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Member</th>
                     <th className="px-4 py-3 font-semibold">Role</th>
@@ -659,7 +733,7 @@ export function Settings({ user }: SettingsProps) {
                       </td>
                       <td className="px-4 py-3">
                         {u.is_creator || u.id === user.id ? (
-                          <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-semibold uppercase text-teal-800 dark:border-teal-900 dark:bg-teal-950/60 dark:text-teal-300">
+                          <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold uppercase text-blue-800 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300">
                             {u.role}
                           </span>
                         ) : (
@@ -669,7 +743,7 @@ export function Settings({ user }: SettingsProps) {
                             onChange={(e) =>
                               handleToggleUser(u.id, { role: e.target.value as Role })
                             }
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-slate-200"
                           >
                             <option value="uploader">Uploader</option>
                             <option value="reviewer">Reviewer</option>
@@ -695,7 +769,7 @@ export function Settings({ user }: SettingsProps) {
                             onClick={() =>
                               handleToggleUser(u.id, { is_active: !u.is_active })
                             }
-                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#262C3A] dark:text-slate-300 dark:hover:bg-slate-800"
                           >
                             {u.is_active ? "Disable" : "Enable"}
                           </button>
@@ -745,7 +819,7 @@ export function Settings({ user }: SettingsProps) {
                 void connectorsQuery.refetch();
                 void connectorLogsQuery.refetch();
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#262C3A] dark:bg-[#12151C] dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -781,12 +855,14 @@ export function Settings({ user }: SettingsProps) {
                 connectionDetail = `Account: ${String(cfg.account_email)}`;
               } else if (item.backendType === "inbound_email" && cfg.inbound_address) {
                 connectionDetail = String(cfg.inbound_address);
+              } else if (cfg.auth_method === "composio") {
+                connectionDetail = "Connected via Composio";
               }
 
               return (
                 <div
                   key={item.key}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-slate-300 dark:border-[#222733] dark:bg-[#12151C] dark:hover:border-slate-700"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
@@ -810,14 +886,14 @@ export function Settings({ user }: SettingsProps) {
                     </p>
 
                     {connectionDetail && (
-                      <div className="mt-2 text-[11px] font-medium text-teal-800 dark:text-teal-300">
+                      <div className="mt-2 text-[11px] font-medium text-blue-800 dark:text-blue-300">
                         {connectionDetail}
                       </div>
                     )}
 
                     {/* Email Forwarding helper box */}
                     {item.isEmailForwarding && isEnabled && Boolean(cfg.inbound_address) && (
-                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-[#222733] dark:bg-[#0E1117]">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                           Forwarding Address
                         </div>
@@ -830,7 +906,7 @@ export function Settings({ user }: SettingsProps) {
                             onClick={() =>
                               handleCopy(String(cfg.inbound_address), item.key)
                             }
-                            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#262C3A] dark:bg-[#12151C] dark:text-slate-300"
                           >
                             {copiedKey === item.key ? (
                               <Check className="h-3 w-3 text-emerald-600" />
@@ -848,14 +924,14 @@ export function Settings({ user }: SettingsProps) {
                   </div>
 
                   {/* Actions Bar */}
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-[#222733]/80">
                     {!isEnabled ? (
                       item.isOAuth ? (
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleConnectOAuth(item)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                         >
                           {isBusy ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -869,7 +945,7 @@ export function Settings({ user }: SettingsProps) {
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleActivateEmail(item.key)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                         >
                           {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                           <span>Activate Address</span>
@@ -879,7 +955,7 @@ export function Settings({ user }: SettingsProps) {
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleEnableBuiltin(item.backendType, item.key)}
-                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+                          className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                         >
                           {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                           <span>Enable</span>
@@ -892,7 +968,7 @@ export function Settings({ user }: SettingsProps) {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleSync(item)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
                           >
                             {isBusy ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -907,7 +983,7 @@ export function Settings({ user }: SettingsProps) {
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleTest(item.backendType, item.key)}
-                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#262C3A] dark:text-slate-300 dark:hover:bg-slate-800"
                         >
                           Test
                         </button>
@@ -917,7 +993,7 @@ export function Settings({ user }: SettingsProps) {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleActivateEmail(item.key, true)}
-                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
+                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-[#262C3A] dark:text-slate-300"
                           >
                             Regenerate
                           </button>
@@ -941,8 +1017,8 @@ export function Settings({ user }: SettingsProps) {
           </div>
 
           {/* Delivery Log Section */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-[#222733]">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Delivery Log
@@ -963,7 +1039,7 @@ export function Settings({ user }: SettingsProps) {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                  <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
                     <tr>
                       <th className="px-4 py-2.5 font-semibold">Integration</th>
                       <th className="px-4 py-2.5 font-semibold">Status</th>
@@ -1019,7 +1095,7 @@ export function Settings({ user }: SettingsProps) {
                                 type="button"
                                 disabled={retryingLogId === log.id}
                                 onClick={() => handleRetryLog(log.id)}
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#262C3A] dark:text-slate-200 dark:hover:bg-slate-800"
                               >
                                 <RotateCw
                                   className={`h-3 w-3 ${
@@ -1044,9 +1120,9 @@ export function Settings({ user }: SettingsProps) {
       {/* TAB 3: CONTROLS & LIMITS */}
       {tab === "system" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
             <div className="flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+              <Cpu className="h-5 w-5 text-blue-700 dark:text-blue-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Verification Engines
               </h2>
@@ -1073,7 +1149,7 @@ export function Settings({ user }: SettingsProps) {
             </dl>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1115,7 +1191,7 @@ export function Settings({ user }: SettingsProps) {
       {/* TAB 4: CREATOR WORKSPACES */}
       {tab === "creator" && user.is_creator && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs text-teal-900 dark:border-teal-900/60 dark:bg-teal-950/30 dark:text-teal-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 shrink-0" />
               <span>
@@ -1127,7 +1203,7 @@ export function Settings({ user }: SettingsProps) {
               type="button"
               onClick={() => void creatorQuery.refetch()}
               disabled={creatorQuery.isFetching}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:bg-[#12151C] dark:text-blue-300"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${creatorQuery.isFetching ? "animate-spin" : ""}`}
@@ -1154,7 +1230,7 @@ export function Settings({ user }: SettingsProps) {
           {creatorQuery.data && (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Registered Companies
                   </div>
@@ -1162,7 +1238,7 @@ export function Settings({ user }: SettingsProps) {
                     {creatorQuery.data.summary.registered_companies}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Guest Workspaces
                   </div>
@@ -1170,7 +1246,7 @@ export function Settings({ user }: SettingsProps) {
                     {creatorQuery.data.summary.sandbox_workspaces}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Total User Accounts
                   </div>
@@ -1178,7 +1254,7 @@ export function Settings({ user }: SettingsProps) {
                     {creatorQuery.data.summary.total_users}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Uploads / Chat Turns
                   </div>
@@ -1207,8 +1283,8 @@ export function Settings({ user }: SettingsProps) {
                     onClick={() => setWorkspaceFilter(f.key)}
                     className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                       workspaceFilter === f.key
-                        ? "bg-teal-700 text-white dark:bg-teal-600"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                        ? "bg-blue-700 text-white dark:bg-blue-600"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#222733] dark:bg-[#12151C] dark:text-slate-300"
                     }`}
                   >
                     {f.label}
@@ -1216,10 +1292,10 @@ export function Settings({ user }: SettingsProps) {
                 ))}
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Workspace</th>
                         <th className="px-4 py-3 font-semibold">Type</th>
@@ -1248,7 +1324,7 @@ export function Settings({ user }: SettingsProps) {
                                     ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                     : w.workspace_type === "sandbox"
                                       ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                                      : "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                      : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
                                 }`}
                               >
                                 {w.workspace_type === "sandbox"

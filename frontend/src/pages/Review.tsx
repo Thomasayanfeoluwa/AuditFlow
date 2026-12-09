@@ -335,7 +335,7 @@ export function Review({ user }: ReviewProps) {
 
   if (!activeId) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
         <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600 dark:text-emerald-400" />
         <h2 className="mt-3 text-lg font-semibold text-slate-900 dark:text-white">
           No invoices waiting in the review queue
@@ -345,7 +345,7 @@ export function Review({ user }: ReviewProps) {
         </p>
         <Link
           to="/inbox"
-          className="mt-4 inline-block rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+          className="mt-4 inline-block rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
         >
           Go to Inbox
         </Link>
@@ -371,12 +371,9 @@ export function Review({ user }: ReviewProps) {
             {detail?.filename || "Review Invoice"}
           </h1>
           {detail && <StatusBadge status={detail.status} />}
-          {detail && (
+          {detail && detail.decision_rounds > 0 && (
             <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-              Version {detail.version}
-              {detail.decision_rounds > 0
-                ? ` • Modify round ${detail.decision_rounds}`
-                : ""}
+              Modify round {detail.decision_rounds}
             </span>
           )}
         </div>
@@ -384,13 +381,13 @@ export function Review({ user }: ReviewProps) {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to={`/chat?recordId=${activeId}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Ask about this invoice</span>
           </Link>
 
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-[#222733] dark:bg-[#12151C]">
             <button
               type="button"
               disabled={!prevId}
@@ -456,7 +453,7 @@ export function Review({ user }: ReviewProps) {
                   value={answerText}
                   onChange={(e) => setAnswerText(e.target.value)}
                   placeholder="Type your answer..."
-                  className="min-w-[240px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-amber-700 dark:bg-slate-900 dark:text-white"
+                  className="min-w-[240px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-amber-700 dark:bg-[#12151C] dark:text-white"
                 />
                 <button
                   type="submit"
@@ -473,7 +470,7 @@ export function Review({ user }: ReviewProps) {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div className="flex border-b border-slate-200 dark:border-[#222733]">
         {(
           [
             { key: "details", label: "Details & Form", Icon: CheckCircle2 },
@@ -487,7 +484,7 @@ export function Review({ user }: ReviewProps) {
             onClick={() => setActiveTab(key)}
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === key
-                ? "border-teal-700 text-teal-800 dark:border-teal-400 dark:text-teal-400"
+                ? "border-blue-700 text-blue-800 dark:border-blue-400 dark:text-blue-400"
                 : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
@@ -514,7 +511,7 @@ export function Review({ user }: ReviewProps) {
           {/* Right: Form, Flags, Investigator Notes, Decision Bar */}
           <div className="space-y-4 lg:col-span-6">
             {detail.flags.length > 0 && (
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
                   Safety Checks ({detail.flags.length} flag
                   {detail.flags.length === 1 ? "" : "s"})
@@ -547,8 +544,8 @@ export function Review({ user }: ReviewProps) {
             )}
 
             {(detail.investigation_summary || detail.agent_steps.length > 0) && (
-              <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 shadow-sm dark:border-teal-900 dark:bg-teal-950/20">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-teal-800 dark:text-teal-300">
+              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 shadow-sm dark:border-blue-900 dark:bg-blue-950/20">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-blue-800 dark:text-blue-300">
                   <Bot className="h-4 w-4" />
                   <span>Verification Findings</span>
                 </div>
@@ -567,7 +564,7 @@ export function Review({ user }: ReviewProps) {
                       return (
                         <div
                           key={step.id}
-                          className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300"
+                          className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 dark:bg-[#12151C] dark:text-slate-300"
                         >
                           <span className="font-semibold text-slate-800 dark:text-white">
                             Step {step.step_number}: {formatted.title}
@@ -609,7 +606,7 @@ export function Review({ user }: ReviewProps) {
                 onExportNavigate={() => navigate("/downloads")}
               />
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 dark:border-[#222733] dark:bg-[#12151C] dark:text-slate-400">
                 <span>
                   This invoice is{" "}
                   <strong className="uppercase">
@@ -623,7 +620,7 @@ export function Review({ user }: ReviewProps) {
                       type="button"
                       disabled={pushingXero}
                       onClick={handlePushXero}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
                       {pushingXero ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -653,14 +650,14 @@ export function Review({ user }: ReviewProps) {
           </div>
         </div>
       ) : activeTab === "pipeline" ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
               Recorded Steps for This Document
             </h2>
             <Link
               to={`/pipeline/${detail.id}`}
-              className="text-xs font-semibold text-teal-700 hover:underline dark:text-teal-400"
+              className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
             >
               Open Full Interactive Flow Chart →
             </Link>
@@ -674,7 +671,7 @@ export function Review({ user }: ReviewProps) {
               {(eventsQuery.data || []).map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm dark:border-slate-800"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm dark:border-[#222733]"
                 >
                   <div className="flex items-center gap-3">
                     <span className="font-semibold capitalize text-slate-900 dark:text-white">
@@ -694,7 +691,7 @@ export function Review({ user }: ReviewProps) {
           )}
         </div>
       ) : (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
             Decisions &amp; Audit History
           </h2>
@@ -705,7 +702,7 @@ export function Review({ user }: ReviewProps) {
               {detail.audit_events.map((a) => (
                 <div
                   key={a.id}
-                  className="rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800"
+                  className="rounded-lg border border-slate-200 p-3 text-xs dark:border-[#222733]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900 dark:text-white">

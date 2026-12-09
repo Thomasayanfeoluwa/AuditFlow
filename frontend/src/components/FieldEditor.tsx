@@ -126,9 +126,9 @@ export function FieldEditor({
   return (
     <div className="space-y-4">
       {!disabled && applicableReader2Fields.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs dark:border-teal-900 dark:bg-teal-950/30">
-          <div className="flex items-center gap-2 font-medium text-teal-900 dark:text-teal-200">
-            <Sparkles className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs dark:border-blue-900 dark:bg-blue-950/30">
+          <div className="flex items-center gap-2 font-medium text-blue-900 dark:text-blue-200">
+            <Sparkles className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-400" />
             <span>
               Reader 2 has {applicableReader2Fields.length} suggested value
               {applicableReader2Fields.length === 1 ? "" : "s"} ready to review.
@@ -137,14 +137,14 @@ export function FieldEditor({
           <button
             type="button"
             onClick={handleApplyAllReader2}
-            className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+            className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
           >
             Apply All Reader 2 Values
           </button>
         </div>
       )}
 
-      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-[#222733] dark:bg-[#12151C]">
         {FIELD_DEFS.map(({ key, label, placeholder, type, isAmount }) => {
           const fieldFlags = flags.filter((f) => f.field === key);
           const hasHard = fieldFlags.some((f) => f.severity === "hard");
@@ -167,7 +167,7 @@ export function FieldEditor({
             ? "border-rose-400 focus:border-rose-500 ring-1 ring-rose-300 dark:border-rose-700 dark:ring-rose-800"
             : hasSoft
               ? "border-amber-400 focus:border-amber-500 dark:border-amber-700"
-              : "border-slate-300 focus:border-teal-700 dark:border-slate-700 dark:focus:border-teal-500";
+              : "border-slate-300 focus:border-blue-700 dark:border-[#262C3A] dark:focus:border-blue-500";
 
           return (
             <div key={key} className={`p-4 ${rowBorder}`}>
@@ -178,7 +178,7 @@ export function FieldEditor({
                 >
                   {label}
                   {isEdited && (
-                    <span className="ml-2 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 dark:bg-teal-900/60 dark:text-teal-300">
+                    <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
                       Edited
                     </span>
                   )}
@@ -209,7 +209,7 @@ export function FieldEditor({
                 value={values[key]}
                 onChange={(e) => onChange(key, e.target.value)}
                 placeholder={placeholder}
-                className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none disabled:bg-slate-100 dark:bg-slate-950 dark:text-white dark:disabled:bg-slate-800 ${isAmount ? "tabular-nums" : ""} ${inputBorder}`}
+                className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none disabled:bg-slate-100 dark:bg-[#0E1117] dark:text-white dark:disabled:bg-slate-800 ${isAmount ? "tabular-nums" : ""} ${inputBorder}`}
               />
 
               {/* Plain-English flag messages for this field */}
@@ -244,7 +244,7 @@ export function FieldEditor({
                       <button
                         type="button"
                         onClick={() => onChange(key, r2Editable)}
-                        className="rounded border border-teal-300 bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+                        className="rounded border border-blue-300 bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
                       >
                         Use
                       </button>
@@ -266,8 +266,8 @@ export function FieldEditor({
 
       {/* Line Items Table + Automatic Sum Check */}
       {lineItems.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-[#222733]">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
               Line Items ({lineItems.length})
             </h3>
@@ -285,7 +285,7 @@ export function FieldEditor({
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950/60 dark:text-slate-400">
+              <thead className="bg-slate-50 text-slate-500 dark:bg-[#0E1117]/60 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-2 font-semibold">Description</th>
                   <th className="px-4 py-2 text-right font-semibold">Qty</th>

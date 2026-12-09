@@ -11,7 +11,14 @@ export type ConnectorBrandKey =
   | "dropbox"
   | "gmail"
   | "yahoo"
-  | "zoho";
+  | "zoho"
+  | "google_drive"
+  | "box"
+  | "notion"
+  | "airtable"
+  | "zoho_books"
+  | "freshbooks"
+  | "teams";
 
 interface ConnectorLogoProps {
   brand: ConnectorBrandKey;
@@ -26,7 +33,7 @@ export function ConnectorLogo({
     case "slack":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-slate-700 dark:bg-slate-800`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <path
@@ -185,7 +192,7 @@ export function ConnectorLogo({
     case "sharepoint":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 p-1.5 dark:border-teal-900/60 dark:bg-teal-950/40`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 p-1.5 dark:border-blue-900/60 dark:bg-blue-950/40`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <circle cx="14.5" cy="8.5" r="5.5" fill="#036C70" />
@@ -218,7 +225,7 @@ export function ConnectorLogo({
     case "gmail":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-slate-700 dark:bg-slate-800`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <path
@@ -262,7 +269,7 @@ export function ConnectorLogo({
     case "zoho":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-slate-700 dark:bg-slate-800`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <rect x="2" y="5" width="20" height="14" rx="2.5" fill="#226DB4" />
@@ -279,6 +286,77 @@ export function ConnectorLogo({
               d="M3.5 7.5L12 13l8.5-5.5"
             />
           </svg>
+        </div>
+      );
+
+    case "google_drive":
+      return (
+        <div
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
+        >
+          <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
+            <path fill="#0066DA" d="M8.5 3L2 14.2l3.3 5.8L11.8 8.8z" />
+            <path fill="#00AC47" d="M15.5 3H8.5l6.5 11.2h7z" />
+            <path fill="#FFBA00" d="M5.3 20h13.4l3.3-5.8H8.6z" />
+          </svg>
+        </div>
+      );
+
+    case "box":
+      return (
+        <div
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-[#0061D5] p-1.5 shadow-xs`}
+        >
+          <span className="text-xs font-extrabold tracking-tight text-white">box</span>
+        </div>
+      );
+
+    case "notion":
+      return (
+        <div
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-[#262C3A] dark:bg-[#12151C]`}
+        >
+          <span className="font-serif text-base font-black text-slate-900 dark:text-white">N</span>
+        </div>
+      );
+
+    case "airtable":
+      return (
+        <div
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 p-2 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/40`}
+        >
+          <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
+            <path fill="#FCB400" d="M12 2L3 6.2 12 10.4 21 6.2z" />
+            <path fill="#18BFFF" d="M3 8.2v8.8l8 3.8v-8.8z" />
+            <path fill="#F82B60" d="M21 8.2l-8 3.8v8.8l8-3.8z" />
+          </svg>
+        </div>
+      );
+
+    case "zoho_books":
+      return (
+        <div
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-[#1D63DC] p-1.5 shadow-xs`}
+        >
+          <span className="text-[11px] font-extrabold text-white">ZB</span>
+        </div>
+      );
+
+    case "freshbooks":
+      return (
+        <div
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-[#0075DD] p-1.5 shadow-xs`}
+        >
+          <span className="text-[11px] font-extrabold text-white">FB</span>
+        </div>
+      );
+
+    case "teams":
+      return (
+        <div
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-[#5059C9] p-1.5 shadow-xs`}
+        >
+          <span className="text-xs font-extrabold text-white">T</span>
         </div>
       );
   }
