@@ -199,7 +199,17 @@ export type ConnectorType =
   | "quickbooks"
   | "microsoft"
   | "dropbox"
-  | "inbound_email";
+  | "inbound_email"
+  | "gmail"
+  | "notion"
+  | "outlook"
+  | "onedrive"
+  | "zoho_books"
+  | "google_drive"
+  | "box"
+  | "freshbooks"
+  | "teams"
+  | "airtable";
 
 export interface ConnectorInfo {
   connector_type: ConnectorType;
@@ -438,14 +448,33 @@ export type OAuthConnectorProvider =
   | "xero"
   | "quickbooks"
   | "microsoft"
-  | "dropbox";
+  | "dropbox"
+  | "gmail"
+  | "notion"
+  | "outlook"
+  | "onedrive"
+  | "zoho_books"
+  | "google_drive"
+  | "box"
+  | "freshbooks"
+  | "teams"
+  | "airtable";
+
+export async function fetchComposioStatus(): Promise<{
+  configured: boolean;
+  providers: Record<string, boolean>;
+}> {
+  return request<{ configured: boolean; providers: Record<string, boolean> }>(
+    "/connectors/composio/status"
+  );
+}
 
 export async function startConnectorOAuth(
-  provider: OAuthConnectorProvider
+  provider: OAuthConnectorProvider,
+  useComposio = false
 ): Promise<{ authorize_url: string; redirect_uri: string }> {
-  return request<{ authorize_url: string; redirect_uri: string }>(
-    `/connect/${provider}`
-  );
+  const path = useComposio ? `/connect/composio/${provider}` : `/connect/${provider}`;
+  return request<{ authorize_url: string; redirect_uri: string }>(path);
 }
 
 export async function disconnectConnector(
@@ -948,4 +977,54 @@ export interface CreatorOverviewResponse {
 
 export async function fetchCreatorOverview(): Promise<CreatorOverviewResponse> {
   return request<CreatorOverviewResponse>("/creator/overview");
+}
+
+// ---------------------------------------------------------------------------
+// Analytics & Charts (/plots)
+// ---------------------------------------------------------------------------
+
+export interface ChartCatalogItem {
+  key: string;
+  name: string;
+  group: string;
+  chart_type: string;
+  description: string;
+  min_data_desc: string;
+  is_currency_specific: boolean;
+}
+
+export interface GeneratedChartItem {
+  chart_key: string;
+  name: string;
+  group: string;
+  title: string;
+  currency: string | null;
+  file_path: string;
+  filename: string;
+  base64_image: string;
+  record_count: number;
+  created_at: string;
+}
+
+export interface SkippedChartItem {
+  chart_key: string;
+  currency: string;
+  reason: string;
+}
+
+export interface GeneratePlotsResponse {
+  ok: boolean;
+  total_generated: number;
+  total_skipped: number;
+  generated: GeneratedChartItem[];
+  skipped: SkippedChartItem[];
+  currencies_detected: string[];
+}
+
+export async function fetchPlotCatalog(): Promise<ChartCatalogItem[]> {
+  return request<ChartCatalogItem[]>("/plots/catalog");
+}
+
+export async function generatePlots(): Promise<GeneratePlotsResponse> {
+  return request<GeneratePlotsResponse>("/plots", { method: "POST" });
 }

@@ -21,6 +21,8 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 
 import app.hitl.decision as decision_mod
+from app.analytics.charts import generate_all_eligible_charts
+from app.analytics.router import router as analytics_router
 from app.auth import (
     Role,
     User,
@@ -122,6 +124,7 @@ app.add_middleware(
 
 app.include_router(ingest_router)
 app.include_router(connectors_router)
+app.include_router(analytics_router)
 
 _ALLOWED_CONNECTORS = (
     "slack",
@@ -133,6 +136,16 @@ _ALLOWED_CONNECTORS = (
     "microsoft",
     "dropbox",
     "inbound_email",
+    "gmail",
+    "notion",
+    "outlook",
+    "onedrive",
+    "zoho_books",
+    "google_drive",
+    "box",
+    "freshbooks",
+    "teams",
+    "airtable",
 )
 _SECRET_CONFIG_KEYS = {
     "webhook_url",
@@ -991,11 +1004,20 @@ def export_docx_report(
         tag = str(company_uuid)[:8] if company_uuid else "all"
         out_path = Path("output") / f"auditflow_report_{tag}_{ts}.docx"
 
+        # Generate eligible charts to embed in the Word report
+        plots_result = generate_all_eligible_charts(db, company_uuid)
+        chart_paths = [
+            g["file_path"]
+            for g in plots_result.get("generated", [])
+            if g.get("file_path")
+        ]
+
         res = export_word_report(
             db,
             company_id=company_uuid,
             output_path=out_path,
             records=records,
+            chart_paths=chart_paths,
             actor=user.email,
         )
         if not res.ok:
