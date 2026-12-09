@@ -26,6 +26,14 @@ from app.chat.tools import CHAT_TOOL_DECLARATIONS, execute_chat_tool
 from app.config import settings
 from app.db.models import AuditEvent, ChatMessage, ChatThread
 from app.graph.build import get_checkpointer
+from app.observability.tracing import (
+    finalize_generation,
+    flush_langfuse,
+    get_langgraph_callback,
+    observe_trace_attributes,
+    record_generation,
+    score_chat_feedback,
+)
 
 logger = logging.getLogger("app.chat.agent")
 
@@ -83,6 +91,11 @@ def _estimate_cost(messages: list[dict[str, Any]], output_text: str) -> float:
     return ((in_chars / 4.0) / 1000.0) * _EST_INPUT_USD_PER_1K + (
         (out_chars / 4.0) / 1000.0
     ) * _EST_OUTPUT_USD_PER_1K
+
+def _safe_int(val: Any) -> int | None:
+    if isinstance(val, int) and not isinstance(val, bool):
+        return val
+    return None
 
 
 def _build_system_instruction(user: User, record_id: str | None) -> str:
@@ -164,35 +177,56 @@ def _call_gemini(
         temperature=0.0,
         tools=_gemini_tools() if tools_enabled else None,
     )
-    resp = client.models.generate_content(
-        model=settings.chat_model or settings.gemini_model,
-        contents=contents,
-        config=cfg,
-    )
+    model_name = settings.chat_model or settings.gemini_model
+    with record_generation(
+        name="chat.gemini",
+        model=model_name,
+        input_data={"messages_count": len(contents), "tools_enabled": tools_enabled},
+        model_parameters={"temperature": 0.0},
+        metadata={"prompt_version": PROMPT_VERSION},
+    ) as gen:
+        try:
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=cfg,
+            )
+            tool_calls: list[ChatToolCall] = []
+            text_parts: list[str] = []
 
-    tool_calls: list[ChatToolCall] = []
-    text_parts: list[str] = []
+            if resp.candidates:
+                parts = resp.candidates[0].content.parts or []
+                for idx, part in enumerate(parts):
+                    fc = getattr(part, "function_call", None)
+                    if fc and getattr(fc, "name", None):
+                        args = dict(fc.args) if fc.args else {}
+                        tool_calls.append(
+                            ChatToolCall(id=f"call_{idx}", name=fc.name, arguments=args)
+                        )
+                    elif getattr(part, "text", None):
+                        text_parts.append(part.text)
+            elif getattr(resp, "text", None):
+                text_parts.append(resp.text)
 
-    if resp.candidates:
-        parts = resp.candidates[0].content.parts or []
-        for idx, part in enumerate(parts):
-            fc = getattr(part, "function_call", None)
-            if fc and getattr(fc, "name", None):
-                args = dict(fc.args) if fc.args else {}
-                tool_calls.append(
-                    ChatToolCall(id=f"call_{idx}", name=fc.name, arguments=args)
-                )
-            elif getattr(part, "text", None):
-                text_parts.append(part.text)
-    elif getattr(resp, "text", None):
-        text_parts.append(resp.text)
-
-    out_text = "\n".join(text_parts).strip()
-    return ChatTurnResult(
-        text=out_text,
-        tool_calls=tool_calls,
-        estimated_cost_usd=_estimate_cost(messages, out_text),
-    )
+            out_text = "\n".join(text_parts).strip()
+            cost = _estimate_cost(messages, out_text)
+            usage = getattr(resp, "usage_metadata", None)
+            finalize_generation(
+                gen,
+                output=out_text[:1200],
+                input_tokens=_safe_int(getattr(usage, "prompt_token_count", None)),
+                output_tokens=_safe_int(getattr(usage, "candidates_token_count", None)),
+                total_tokens=_safe_int(getattr(usage, "total_token_count", None)),
+                cost_usd=cost,
+            )
+            return ChatTurnResult(
+                text=out_text,
+                tool_calls=tool_calls,
+                estimated_cost_usd=cost,
+            )
+        except Exception as exc:
+            finalize_generation(gen, output=None, level="ERROR", status_message=str(exc))
+            raise
 
 
 def _call_openai_compat(
@@ -539,7 +573,10 @@ def run_chat_turn(
 
     cp = get_checkpointer() if use_checkpointer else None
     graph = build_chat_graph(db=db, checkpointer=cp, llm_call=llm_call, on_event=on_event)
-    lg_config = {"configurable": {"thread_id": f"chat:{thread.id}"}}
+    lg_config: dict[str, Any] = {"configurable": {"thread_id": f"chat:{thread.id}"}}
+    cb, _ = get_langgraph_callback(thread_id=str(thread.id))
+    if cb is not None:
+        lg_config["callbacks"] = [cb]
 
     # Load prior conversation from PostgreSQL checkpoint (survives server restarts),
     # falling back to DB message history if no checkpoint exists yet.
@@ -574,7 +611,21 @@ def run_chat_turn(
         "final_answer": "",
     }
 
-    final_state = graph.invoke(initial_state, config=lg_config)
+    try:
+        with observe_trace_attributes(
+            trace_name="chat.turn",
+            session_id=str(thread.id),
+            user_id=user.email,
+            metadata={
+                "thread_id": str(thread.id),
+                "record_id": str(thread.record_id) if thread.record_id else None,
+                "provider": settings.chat_model_provider,
+            },
+            tags=["chat", settings.chat_model_provider],
+        ):
+            final_state = graph.invoke(initial_state, config=lg_config)
+    finally:
+        flush_langfuse()
     final_answer = final_state.get("final_answer") or ""
     citations = final_state.get("citations") or []
     proposed_actions = final_state.get("proposed_actions") or []
@@ -641,24 +692,11 @@ def record_message_feedback(
     )
     db.commit()
 
-    langfuse_sent = False
-    if settings.langfuse_public_key and settings.langfuse_secret_key:
-        try:
-            score_url = f"{settings.langfuse_host.rstrip('/')}/api/public/scores"
-            with httpx.Client(timeout=5.0) as http_client:
-                resp = http_client.post(
-                    score_url,
-                    auth=(settings.langfuse_public_key, settings.langfuse_secret_key),
-                    json={
-                        "name": "chat_user_feedback",
-                        "value": 1.0 if clean_vote == "up" else 0.0,
-                        "comment": f"session:{thread.id} message:{msg.id}",
-                    },
-                )
-                langfuse_sent = resp.is_success
-        except Exception as exc:
-            logger.warning("LangFuse feedback forward skipped: %s", exc)
-
+    langfuse_sent = score_chat_feedback(
+        thread_id=str(thread.id),
+        message_id=str(msg.id),
+        vote=clean_vote,
+    )
     return {
         "message_id": str(msg.id),
         "feedback": clean_vote,

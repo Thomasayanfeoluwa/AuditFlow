@@ -116,6 +116,7 @@ class Settings(BaseSettings):
     composio_auth_config_teams: str = ""
     composio_auth_config_airtable: str = ""
     composio_auth_config_xero: str = ""
+    composio_auth_config_zoho_mail: str = ""
 
     # Web access, Auth & Usage Caps
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

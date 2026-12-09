@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from typing import Any
 
+import httpx
 from composio import Composio
+from composio.exceptions import SDKError
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.connectors.base import PermanentConnectorError
 from app.connectors.oauth import save_oauth_connection
 from app.db.models import CompanyConnector
 
@@ -32,6 +36,48 @@ COMPOSIO_PROVIDERS: dict[str, tuple[str, str, str]] = {
     "teams": ("composio_auth_config_teams", "Microsoft Teams", "microsoft_teams"),
     "airtable": ("composio_auth_config_airtable", "Airtable", "airtable"),
     "xero": ("composio_auth_config_xero", "Xero Accounting", "xero"),
+    "zoho_mail": ("composio_auth_config_zoho_mail", "Zoho Mail", "zoho_mail"),
+}
+
+COMPOSIO_PROVIDER_HOSTS: dict[str, frozenset[str]] = {
+    "gmail": frozenset({"gmail.googleapis.com"}),
+    "notion": frozenset({"api.notion.com"}),
+    "slack": frozenset({"slack.com"}),
+    "sheets": frozenset({"sheets.googleapis.com", "www.googleapis.com"}),
+    "dropbox": frozenset({"api.dropboxapi.com", "content.dropboxapi.com"}),
+    "quickbooks": frozenset(
+        {"quickbooks.api.intuit.com", "sandbox-quickbooks.api.intuit.com"}
+    ),
+    "outlook": frozenset({"graph.microsoft.com"}),
+    "onedrive": frozenset({"graph.microsoft.com"}),
+    "zoho_books": frozenset(
+        {
+            "www.zohoapis.com",
+            "www.zohoapis.eu",
+            "www.zohoapis.in",
+            "www.zohoapis.com.au",
+            "www.zohoapis.jp",
+            "www.zohoapis.ca",
+            "www.zohoapis.sa",
+        }
+    ),
+    "google_drive": frozenset({"www.googleapis.com", "drive.googleapis.com"}),
+    "box": frozenset({"api.box.com", "upload.box.com", "dl.boxcloud.com"}),
+    "freshbooks": frozenset({"api.freshbooks.com"}),
+    "teams": frozenset({"graph.microsoft.com"}),
+    "airtable": frozenset({"api.airtable.com"}),
+    "xero": frozenset({"api.xero.com"}),
+    "zoho_mail": frozenset(
+        {
+            "mail.zoho.com",
+            "mail.zoho.eu",
+            "mail.zoho.in",
+            "mail.zoho.com.au",
+            "mail.zoho.jp",
+            "mail.zoho.ca",
+            "mail.zoho.sa",
+        }
+    ),
 }
 
 
@@ -60,7 +106,7 @@ def is_composio_ready(provider: str) -> bool:
     if not auth_cfg:
         return False
     # Auth Config IDs in Composio start with ac_; ca_ is a connected account ID.
-    return not (provider == "xero" and not auth_cfg.startswith("ac_"))
+    return auth_cfg.startswith("ac_")
 
 
 def create_composio_connect_link(
@@ -102,9 +148,19 @@ def save_composio_connection(
     actor: str,
     connected_account_id: str | None = None,
     status: str = "ACTIVE",
+    realm_id: str | None = None,
 ) -> CompanyConnector:
     """Persist a Composio-backed connection in CompanyConnector."""
+    if provider not in COMPOSIO_PROVIDERS:
+        raise ValueError(f"Unknown Composio provider '{provider}'.")
+    if not connected_account_id or not connected_account_id.startswith("ca_"):
+        raise ValueError("Composio did not return a valid connected account ID.")
+    if status.upper() != "ACTIVE":
+        raise ValueError(f"Composio connection is not active (status: {status}).")
+
     auth_config_id = get_auth_config_id(provider)
+    if not auth_config_id.startswith("ac_"):
+        raise ValueError(f"Composio Auth Config ID for '{provider}' is invalid.")
     updates: dict[str, Any] = {
         "auth_method": "composio",
         "composio_provider": provider,
@@ -114,6 +170,8 @@ def save_composio_connection(
     }
     if connected_account_id:
         updates["connected_account_id"] = connected_account_id
+    if provider == "quickbooks" and realm_id and realm_id.strip():
+        updates["realm_id"] = realm_id.strip()
 
     return save_oauth_connection(
         db,
@@ -146,10 +204,266 @@ def execute_composio_tool(
         dangerously_skip_version_check=True,
     )
     return {
-        "successful": bool(getattr(res, "successful", True)),
+        "successful": bool(getattr(res, "successful", False)),
         "data": getattr(res, "data", None),
         "error": getattr(res, "error", None),
     }
+
+
+def create_composio_proxy_transport(
+    *,
+    company_id: uuid.UUID,
+    provider: str,
+    connector_config: dict[str, Any],
+) -> httpx.BaseTransport:
+    """Route provider HTTP requests through Composio without exposing OAuth tokens."""
+    if provider not in COMPOSIO_PROVIDERS:
+        raise PermanentConnectorError(
+            f"Composio is not mapped for connector '{provider}'."
+        )
+
+    account_id = str(connector_config.get("connected_account_id") or "").strip()
+    expected_user_id = f"company:{company_id}"
+    user_id = str(connector_config.get("composio_user_id") or "").strip()
+    status = str(connector_config.get("composio_status") or "").upper()
+    auth_method = str(connector_config.get("auth_method") or "").lower()
+    if auth_method != "composio":
+        raise PermanentConnectorError(
+            f"{provider} is not configured for Composio-managed authentication."
+        )
+    if not account_id or not account_id.startswith("ca_"):
+        raise PermanentConnectorError(
+            f"{provider} has no Composio connected account. Reconnect it."
+        )
+    if user_id != expected_user_id:
+        raise PermanentConnectorError(
+            f"{provider} Composio account is not associated with this workspace."
+        )
+    if status != "ACTIVE":
+        raise PermanentConnectorError(
+            f"{provider} Composio connection is {status or 'unknown'}. Reconnect it."
+        )
+    if str(connector_config.get("composio_provider") or "") != provider:
+        raise PermanentConnectorError(
+            f"{provider} is linked to a different Composio provider. Reconnect it."
+        )
+    if str(connector_config.get("auth_config_id") or "") != get_auth_config_id(
+        provider
+    ):
+        raise PermanentConnectorError(
+            f"{provider} is linked to a different Composio Auth Config. Reconnect it."
+        )
+
+    composio = get_composio_client()
+
+    class ComposioProxyTransport(httpx.BaseTransport):
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            method = request.method.upper()
+            if method not in {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"}:
+                raise PermanentConnectorError(
+                    f"Composio proxy does not support HTTP {method}."
+                )
+            if request.url.host not in COMPOSIO_PROVIDER_HOSTS[provider]:
+                raise PermanentConnectorError(
+                    f"Composio proxy blocked an unapproved {provider} API host."
+                )
+
+            body: object | None = None
+            content = request.read()
+            if content:
+                content_type = request.headers.get("content-type", "")
+                if "json" in content_type.lower():
+                    try:
+                        body = json.loads(content)
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        raise PermanentConnectorError(
+                            "Composio proxy received an invalid JSON request body."
+                        ) from exc
+                else:
+                    try:
+                        body = content.decode("utf-8")
+                    except UnicodeDecodeError as exc:
+                        raise PermanentConnectorError(
+                            "Composio proxy cannot forward this binary request body."
+                        ) from exc
+
+            excluded_headers = {
+                "authorization",
+                "connection",
+                "content-length",
+                "cookie",
+                "host",
+                "proxy-authorization",
+                "transfer-encoding",
+                "accept-encoding",
+                "user-agent",
+            }
+            parameters = [
+                {"name": name, "type": "header", "value": value}
+                for name, value in request.headers.items()
+                if name.lower() not in excluded_headers
+            ]
+            proxied = composio.tools.proxy(
+                endpoint=str(request.url),
+                method=method,
+                body=body,
+                connected_account_id=account_id,
+                user_id=user_id,
+                parameters=parameters,
+            )
+
+            response_headers = dict(proxied.headers or {})
+            binary_data = getattr(proxied, "binary_data", None)
+            binary_url = str(getattr(binary_data, "url", "") or "").strip()
+            if binary_url:
+                with httpx.Client(timeout=30.0, follow_redirects=True) as downloader:
+                    downloaded = downloader.get(binary_url)
+                    downloaded.raise_for_status()
+                    response_body = downloaded.content
+                if getattr(binary_data, "content_type", None):
+                    response_headers.setdefault(
+                        "content-type", str(binary_data.content_type)
+                    )
+            elif proxied.data is None:
+                response_body = b""
+            elif isinstance(proxied.data, bytes):
+                response_body = proxied.data
+            elif isinstance(proxied.data, str):
+                response_body = proxied.data.encode("utf-8")
+            else:
+                response_body = json.dumps(proxied.data).encode("utf-8")
+                response_headers.setdefault("content-type", "application/json")
+
+            return httpx.Response(
+                status_code=int(proxied.status),
+                headers=response_headers,
+                content=response_body,
+                request=request,
+            )
+
+    return ComposioProxyTransport()
+
+
+def transport_for_composio_connector(
+    *,
+    company_id: uuid.UUID | None,
+    provider: str,
+    connector_config: dict[str, Any],
+    transport: httpx.BaseTransport | None = None,
+) -> httpx.BaseTransport | None:
+    if str(connector_config.get("auth_method") or "").lower() != "composio":
+        return transport
+    if transport is not None:
+        return transport
+    if company_id is None:
+        raise PermanentConnectorError(
+            f"{provider} Composio connection has no workspace identity."
+        )
+    return create_composio_proxy_transport(
+        company_id=company_id,
+        provider=provider,
+        connector_config=connector_config,
+    )
+
+
+def verify_composio_connection(
+    *,
+    company_id: uuid.UUID,
+    provider: str,
+    connector_config: dict[str, Any],
+    include_provider_metadata: bool = False,
+) -> dict[str, Any]:
+    """Verify stored connection ownership and current Composio account metadata."""
+    if provider not in COMPOSIO_PROVIDERS:
+        return {"ok": False, "message": f"Unknown Composio provider '{provider}'."}
+
+    account_id = str(connector_config.get("connected_account_id") or "").strip()
+    expected_user_id = f"company:{company_id}"
+    if (
+        str(connector_config.get("auth_method") or "").lower() != "composio"
+        or not account_id.startswith("ca_")
+        or str(connector_config.get("composio_user_id") or "") != expected_user_id
+        or str(connector_config.get("composio_provider") or "") != provider
+        or str(connector_config.get("auth_config_id") or "")
+        != get_auth_config_id(provider)
+    ):
+        return {
+            "ok": False,
+            "message": f"{COMPOSIO_PROVIDERS[provider][1]} must be reconnected through Composio.",
+        }
+
+    try:
+        account = get_composio_client().connected_accounts.get(nanoid=account_id)
+    except (SDKError, httpx.HTTPError, ValueError) as exc:
+        logger.warning(
+            "Composio connection check failed for %s (%s)",
+            provider,
+            type(exc).__name__,
+        )
+        return {
+            "ok": False,
+            "message": f"Could not verify {COMPOSIO_PROVIDERS[provider][1]} with Composio.",
+        }
+
+    expected_auth_config = get_auth_config_id(provider)
+    account_auth_config = str(
+        getattr(getattr(account, "auth_config", None), "id", "") or ""
+    )
+    account_toolkit = str(getattr(getattr(account, "toolkit", None), "slug", "") or "")
+    account_user_id = str(getattr(account, "user_id", "") or "")
+    if str(getattr(account, "status", "")).upper() != "ACTIVE":
+        return {
+            "ok": False,
+            "message": f"{COMPOSIO_PROVIDERS[provider][1]} is not active in Composio.",
+        }
+    if account_auth_config != expected_auth_config:
+        return {
+            "ok": False,
+            "message": f"{COMPOSIO_PROVIDERS[provider][1]} is linked to a different Composio Auth Config.",
+        }
+    if account_toolkit.lower() != COMPOSIO_PROVIDERS[provider][2].lower():
+        return {
+            "ok": False,
+            "message": f"Composio returned an unexpected toolkit for {COMPOSIO_PROVIDERS[provider][1]}.",
+        }
+    if account_user_id and account_user_id != expected_user_id:
+        return {
+            "ok": False,
+            "message": f"{COMPOSIO_PROVIDERS[provider][1]} is associated with a different workspace.",
+        }
+
+    provider_metadata: dict[str, str] = {}
+    if provider == "quickbooks":
+        for source_name in ("state", "data", "params"):
+            source = getattr(account, source_name, None)
+            for key in ("realm_id", "realmId", "realmID"):
+                value = (
+                    source.get(key)
+                    if isinstance(source, dict)
+                    else getattr(source, key, None)
+                )
+                if value:
+                    provider_metadata["realm_id"] = str(value).strip()
+                    break
+            if provider_metadata:
+                break
+        if not provider_metadata.get("realm_id"):
+            provider_metadata["realm_id"] = str(
+                connector_config.get("realm_id") or ""
+            ).strip()
+    if provider == "quickbooks" and not provider_metadata.get("realm_id"):
+        return {
+            "ok": False,
+            "message": "QuickBooks did not provide a company realm ID. Reconnect QuickBooks.",
+        }
+
+    result: dict[str, Any] = {
+        "ok": True,
+        "message": f"{COMPOSIO_PROVIDERS[provider][1]} is connected through Composio.",
+    }
+    if include_provider_metadata:
+        result["provider_metadata"] = provider_metadata
+    return result
 
 
 def list_composio_auth_configs() -> dict[str, bool]:

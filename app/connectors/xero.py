@@ -29,6 +29,7 @@ from app.connectors.base import (
     raise_for_http_status,
     record_to_payload,
 )
+from app.connectors.composio_client import transport_for_composio_connector
 from app.db.models import Company, Record
 
 XERO_AUTH_URL = "https://login.xero.com/identity/connect/authorize"
@@ -203,6 +204,35 @@ def _ensure_valid_credentials(
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[str, str]:
     """Return `(access_token, tenant_id)`, refreshing if expired."""
+    if str(cfg.get("auth_method") or "").lower() == "composio":
+        if transport is None:
+            raise PermanentConnectorError(
+                "Xero Composio proxy is not configured. Reconnect Xero."
+            )
+        tenant_id = str(cfg.get("tenant_id") or "").strip()
+        if not tenant_id:
+            client_kwargs: dict[str, Any] = {"timeout": 15.0, "transport": transport}
+            with httpx.Client(**client_kwargs) as client:
+                resp = client.get(XERO_CONNECTIONS_URL)
+            raise_for_http_status(resp, "Xero Connections")
+            connections = resp.json()
+            tenant_id = str(
+                (connections[0] if isinstance(connections, list) and connections else {}).get(
+                    "tenantId", ""
+                )
+            ).strip()
+            if not tenant_id:
+                raise PermanentConnectorError(
+                    "Composio could not identify an active Xero tenant. Reconnect Xero."
+                )
+            persist_connector_updates(
+                db,
+                company_id,
+                "xero",
+                {"tenant_id": tenant_id},
+            )
+        return "", tenant_id
+
     access_token = str(cfg.get("access_token") or "").strip()
     refresh_token = str(cfg.get("refresh_token") or "").strip()
     tenant_id = str(cfg.get("tenant_id") or "").strip()
@@ -294,6 +324,12 @@ def find_xero_bill(
     if not inv_num:
         return {"status": "error", "error": "invoice_number is required"}
 
+    transport = transport_for_composio_connector(
+        company_id=company_id,
+        provider="xero",
+        connector_config=cfg,
+        transport=transport,
+    )
     try:
         access_token, tenant_id = _ensure_valid_credentials(
             db, company_id, cfg, transport=transport
@@ -492,6 +528,12 @@ def push_record_to_xero(
             error_message="Xero connector is not enabled for this workspace.",
         )
 
+    transport = transport_for_composio_connector(
+        company_id=record.company_id,
+        provider="xero",
+        connector_config=cfg,
+        transport=transport,
+    )
     payload = record_to_payload(record)
 
     def _send(p: dict[str, Any]) -> dict[str, Any]:
@@ -529,7 +571,15 @@ def verify_xero_connection(
     enabled, cfg = resolve_xero_config(db, company_id)
     if not enabled:
         return {"ok": False, "message": "Xero is not enabled yet."}
-    if not cfg.get("client_id") or not cfg.get("client_secret"):
+    transport = transport_for_composio_connector(
+        company_id=company_id,
+        provider="xero",
+        connector_config=cfg,
+        transport=transport,
+    )
+    if cfg.get("auth_method") != "composio" and (
+        not cfg.get("client_id") or not cfg.get("client_secret")
+    ):
         return {
             "ok": False,
             "message": "Xero client_id and client_secret are required.",

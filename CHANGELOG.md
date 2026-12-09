@@ -124,3 +124,10 @@
 - Added Phase 10 API endpoints (`POST /records/{id}/push/xero`, `GET /connectors/log`, `POST /connectors/log/{id}/retry`, `GET /connect/xero`, `GET /connect/xero/callback`, `POST /export/docx`) and UI controls in `Settings.tsx` and `Review.tsx`.
 - Verified: `ruff check .` clean, all 162 backend tests passing (`pytest -q`), frontend `typecheck` + `vitest` (5/5) + `vite build` passing, and Docker container rebuilt and healthy.
 
+## Phase 12 — Observability and Metrics (2026-12-09)
+- Pinned `langfuse==5.3.0` in `requirements.txt`.
+- Added `app/observability/tracing.py`: LangFuse v5 client with `mask_sensitive_data` input/output masking (secrets, binary `img_bytes`, emails, Bearer tokens), deterministic trace IDs per record/chat/eval, LangGraph `CallbackHandler` factory, child LLM `generation` span helpers (`extract.py`, `second_read.py`, `investigator.py`, `chat/agent.py`), and score emitters (`score_human_decision`, `score_exam_run`, `score_chat_feedback`).
+- Added `app/observability/logging.py`: structured JSON `JsonLogFormatter` with `bind_log_context` (`request_id`, `record_id`, `user_id`) and `X-Request-ID` HTTP logging middleware in `app/main.py`.
+- Added `app/observability/metrics.py` and `GET /metrics` (Reviewer/Admin RBAC, company-scoped): aggregates quality, silent error rate, safety catch rate, second-reader catch rate, human correction rate, median/p95 time to approval, per-stage latencies, investigator tool/cost metrics, connector delivery rates, chat thumbs-up rate, export success rate, and latest exam snapshots.
+- Updated `app/agent/investigator.py` to persist `duration_ms` and `cost_usd` on `AgentStep` rows, `eval/run_eval.py` to submit exam scores to LangFuse, and `frontend/src/api/client.ts` + `frontend/src/pages/Dashboard.tsx` with the live Observability, Quality & Cost Metrics panel.
+- Verified: `ruff check .` clean (0 errors), `tests/test_observability.py` (7/7 passed on `audit_flow_test`), live LangFuse Cloud auth + trace + score submission (`auth_check: True`, zero rejected scores), and frontend `tsc --noEmit` + `vitest` (9/9) + `vite build` passing.

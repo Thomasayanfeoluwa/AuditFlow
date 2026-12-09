@@ -28,6 +28,7 @@ from app.graph.nodes.compare import compare_readers
 from app.graph.nodes.extract import extract_with_source
 from app.graph.nodes.fallback import fallback_extract
 from app.graph.nodes.second_read import second_read
+from app.observability.tracing import score_exam_run
 from app.parsers import image as image_parser
 from app.parsers import pdf as pdf_parser
 from app.schemas import (
@@ -423,6 +424,24 @@ def save_run(
     }
     out_path.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
     print(f"\nRun saved to: {out_path.relative_to(BASE.parent)}")
+
+    total = len(per_doc)
+    field_accuracies = (
+        {
+            f: round(sum(1 for d in per_doc if d.field_results.get(f)) / total, 4)
+            for f in SEVEN_FIELDS
+        }
+        if total > 0
+        else {}
+    )
+    if score_exam_run(
+        run_id=out_path.stem,
+        mode=mode,
+        split=split,
+        summary=payload["summary"],
+        field_accuracies=field_accuracies,
+    ):
+        print("LangFuse exam scores submitted.")
 
 
 def main() -> None:

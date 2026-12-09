@@ -24,6 +24,7 @@ from app.connectors.base import (
     persist_connector_updates,
     raise_for_http_status,
 )
+from app.connectors.composio_client import transport_for_composio_connector
 from app.connectors.intake_bridge import ingest_connector_file
 from app.connectors.oauth import build_callback_redirect_uri
 from app.db.models import Company
@@ -206,6 +207,9 @@ def _ensure_valid_dropbox_token(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> str:
+    if str(cfg.get("auth_method") or "").lower() == "composio":
+        return ""
+
     access_token = str(cfg.get("access_token") or "").strip()
     refresh_token = str(cfg.get("refresh_token") or "").strip()
     expires_at = int(cfg.get("token_expires_at") or 0)
@@ -250,6 +254,13 @@ def list_dropbox_files(
             "reason": "not_connected",
             "note": "Dropbox is not connected for this workspace.",
         }
+
+    transport = transport_for_composio_connector(
+        company_id=company_id,
+        provider="dropbox",
+        connector_config=cfg,
+        transport=transport,
+    )
 
     try:
         token = _ensure_valid_dropbox_token(db, company_id, cfg, transport=transport)
@@ -313,6 +324,12 @@ def sync_dropbox_invoices(
             "errors": [],
         }
 
+    transport = transport_for_composio_connector(
+        company_id=company_id,
+        provider="dropbox",
+        connector_config=cfg,
+        transport=transport,
+    )
     token = _ensure_valid_dropbox_token(db, company_id, cfg, transport=transport)
     listing = list_dropbox_files(
         db,
@@ -391,6 +408,12 @@ def verify_dropbox_connection(
         return {"ok": False, "message": "Dropbox is not enabled yet."}
 
     try:
+        transport = transport_for_composio_connector(
+            company_id=company_id,
+            provider="dropbox",
+            connector_config=cfg,
+            transport=transport,
+        )
         token = _ensure_valid_dropbox_token(db, company_id, cfg, transport=transport)
         client_kwargs: dict[str, Any] = {"timeout": 10.0}
         if transport is not None:

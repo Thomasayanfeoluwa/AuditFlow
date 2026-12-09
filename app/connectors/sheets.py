@@ -28,6 +28,7 @@ from app.connectors.base import (
     raise_for_http_status,
     record_to_payload,
 )
+from app.connectors.composio_client import transport_for_composio_connector
 from app.db.models import Company, Record
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -245,6 +246,9 @@ def _ensure_valid_sheets_token(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> str:
+    if str(cfg.get("auth_method") or "").lower() == "composio":
+        return ""
+
     access_token = str(cfg.get("access_token") or "").strip()
     refresh_token = str(cfg.get("refresh_token") or "").strip()
     expires_at = int(cfg.get("token_expires_at") or 0)
@@ -405,7 +409,15 @@ def send_to_sheets(
             response_payload={"reason": "connector_disabled"},
         )
 
-    has_oauth = bool(cfg.get("access_token") or cfg.get("refresh_token"))
+    transport = transport_for_composio_connector(
+        company_id=record.company_id,
+        provider="sheets",
+        connector_config=cfg,
+        transport=transport,
+    )
+    has_oauth = cfg.get("auth_method") == "composio" or bool(
+        cfg.get("access_token") or cfg.get("refresh_token")
+    )
     webhook_url = str(cfg.get("webhook_url") or "").strip()
     shared_token = str(cfg.get("shared_token") or "").strip()
 
@@ -502,7 +514,15 @@ def verify_sheets_connection(
     if not enabled:
         return {"ok": False, "message": "Google Sheets is not enabled yet."}
 
-    if cfg.get("access_token") or cfg.get("refresh_token"):
+    transport = transport_for_composio_connector(
+        company_id=company_id,
+        provider="sheets",
+        connector_config=cfg,
+        transport=transport,
+    )
+    if cfg.get("auth_method") == "composio" or cfg.get("access_token") or cfg.get(
+        "refresh_token"
+    ):
         try:
             token = _ensure_valid_sheets_token(
                 db, company_id, cfg, transport=transport

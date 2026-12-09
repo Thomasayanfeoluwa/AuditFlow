@@ -39,6 +39,7 @@ import {
   User,
 } from "../api/client";
 import { ConnectorBrandKey, ConnectorLogo } from "../components/ConnectorLogo";
+import { useAutoDismiss } from "../hooks/useAutoDismiss";
 
 interface SettingsProps {
   user: User;
@@ -57,7 +58,15 @@ interface IntegrationDisplayItem {
   oauthProvider?: OAuthConnectorProvider;
   composioProvider?: OAuthConnectorProvider;
   canSync?: boolean;
-  syncSource?: "outlook" | "onedrive" | "sharepoint" | "dropbox";
+  syncSource?:
+    | "outlook"
+    | "onedrive"
+    | "sharepoint"
+    | "dropbox"
+    | "gmail"
+    | "google_drive"
+    | "box"
+    | "zoho_mail";
   isEmailForwarding?: boolean;
   emailProvider?: "Gmail" | "Yahoo Mail" | "Zoho Mail";
 }
@@ -133,6 +142,8 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     isOAuth: true,
     oauthProvider: "outlook",
     composioProvider: "outlook",
+    canSync: true,
+    syncSource: "outlook",
   },
   {
     key: "ms_onedrive",
@@ -144,6 +155,8 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     isOAuth: true,
     oauthProvider: "onedrive",
     composioProvider: "onedrive",
+    canSync: true,
+    syncSource: "onedrive",
   },
   {
     key: "ms_sharepoint",
@@ -180,6 +193,8 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     isOAuth: true,
     oauthProvider: "gmail",
     composioProvider: "gmail",
+    canSync: true,
+    syncSource: "gmail",
   },
   {
     key: "google_drive",
@@ -191,6 +206,8 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     isOAuth: true,
     oauthProvider: "google_drive",
     composioProvider: "google_drive",
+    canSync: true,
+    syncSource: "google_drive",
   },
   {
     key: "box",
@@ -202,6 +219,8 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     isOAuth: true,
     oauthProvider: "box",
     composioProvider: "box",
+    canSync: true,
+    syncSource: "box",
   },
   {
     key: "zoho_books",
@@ -209,7 +228,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     brand: "zoho_books",
     title: "Zoho Books",
     category: "accounting",
-    desc: "Push approved bills and sync vendor records with Zoho Books.",
+    desc: "Create approved bills through Composio and verify the resulting total.",
     isOAuth: true,
     oauthProvider: "zoho_books",
     composioProvider: "zoho_books",
@@ -220,7 +239,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     brand: "freshbooks",
     title: "FreshBooks",
     category: "accounting",
-    desc: "Create expenses and draft bills in FreshBooks from verified invoices.",
+    desc: "Create FreshBooks expenses or unpaid bills from approved invoices.",
     isOAuth: true,
     oauthProvider: "freshbooks",
     composioProvider: "freshbooks",
@@ -258,7 +277,53 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     oauthProvider: "airtable",
     composioProvider: "airtable",
   },
+  {
+    key: "zoho_mail",
+    backendType: "zoho_mail",
+    brand: "zoho",
+    title: "Zoho Mail",
+    category: "email",
+    desc: "Connect Zoho Mail through Composio Managed Auth for invoice attachment ingestion.",
+    isOAuth: true,
+    oauthProvider: "zoho_mail",
+    composioProvider: "zoho_mail",
+    canSync: true,
+    syncSource: "zoho_mail",
+  },
 ];
+
+const CONNECTOR_TARGET_FIELDS: Partial<
+  Record<ConnectorType, Array<{ key: string; label: string }>>
+> = {
+  slack: [{ key: "channel_id", label: "Slack channel ID" }],
+  teams: [
+    { key: "team_id", label: "Teams team ID" },
+    { key: "channel_id", label: "Teams channel ID" },
+  ],
+  notion: [{ key: "parent_page_id", label: "Notion parent page ID" }],
+  airtable: [
+    { key: "base_id", label: "Airtable base ID" },
+    { key: "table_id", label: "Airtable table ID" },
+  ],
+  google_drive: [{ key: "folder_id", label: "Drive folder ID (optional)" }],
+  box: [{ key: "folder_id", label: "Box folder ID (optional; default: root)" }],
+  onedrive: [{ key: "folder_path", label: "OneDrive folder path (optional)" }],
+  zoho_mail: [
+    { key: "account_id", label: "Zoho Mail account ID (optional if one account)" },
+    { key: "folder_id", label: "Zoho Mail folder ID (optional; default: Inbox)" },
+    { key: "api_domain", label: "Zoho Mail API host (optional; default: mail.zoho.com)" },
+  ],
+  zoho_books: [
+    { key: "organization_id", label: "Zoho Books organization ID" },
+    { key: "account_id", label: "Zoho Books expense account ID" },
+    { key: "api_domain", label: "Zoho Books API host (optional; default: www.zohoapis.com)" },
+  ],
+  freshbooks: [
+    { key: "account_id", label: "FreshBooks account ID" },
+    { key: "category_id", label: "FreshBooks expense category ID" },
+    { key: "document_type", label: "FreshBooks document type: bill or expense (default: bill)" },
+  ],
+};
 
 export function Settings({ user }: SettingsProps) {
   const queryClient = useQueryClient();
@@ -270,19 +335,24 @@ export function Settings({ user }: SettingsProps) {
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<Role>("uploader");
   const [teamBusy, setTeamBusy] = useState(false);
-  const [teamFeedback, setTeamFeedback] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const {
+    message: teamFeedback,
+    show: showTeamFeedback,
+    clear: clearTeamFeedback,
+  } = useAutoDismiss<{ type: "success" | "error"; text: string }>();
 
   // Connector UI feedback & action states
-  const [connFeedback, setConnFeedback] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const {
+    message: connFeedback,
+    show: showConnFeedback,
+    clear: clearConnFeedback,
+  } = useAutoDismiss<{ type: "success" | "error"; text: string }>();
   const [busyCardKey, setBusyCardKey] = useState<string | null>(null);
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [targetInputs, setTargetInputs] = useState<
+    Record<string, Record<string, string>>
+  >({});
 
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
@@ -323,12 +393,12 @@ export function Settings({ user }: SettingsProps) {
       if (data && typeof data === "object" && data.type === "connector_connected") {
         void queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
         void queryClient.invalidateQueries({ queryKey: ["connector-logs"] });
-        setConnFeedback({
+        showConnFeedback({
           type: "success",
           text: `${String(data.provider || "Connector").toUpperCase()} connected successfully!`,
         });
       } else if (data && typeof data === "object" && data.type === "connector_error") {
-        setConnFeedback({
+        showConnFeedback({
           type: "error",
           text: String(data.message || "Connection was cancelled or failed."),
         });
@@ -336,12 +406,12 @@ export function Settings({ user }: SettingsProps) {
     };
     window.addEventListener("message", handlePopupMessage);
     return () => window.removeEventListener("message", handlePopupMessage);
-  }, [queryClient]);
+  }, [queryClient, showConnFeedback]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setTeamBusy(true);
-    setTeamFeedback(null);
+    clearTeamFeedback();
     try {
       const created = await createTeamUser({
         name: newName.trim(),
@@ -354,12 +424,12 @@ export function Settings({ user }: SettingsProps) {
       setNewPassword("");
       setNewRole("uploader");
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      setTeamFeedback({
+      showTeamFeedback({
         type: "success",
         text: `Created ${created.role} account for ${created.email}.`,
       });
     } catch (err) {
-      setTeamFeedback({
+      showTeamFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Could not create user.",
       });
@@ -372,12 +442,12 @@ export function Settings({ user }: SettingsProps) {
     targetId: string,
     payload: { role?: Role; is_active?: boolean }
   ) => {
-    setTeamFeedback(null);
+    clearTeamFeedback();
     try {
       await updateTeamUser(targetId, payload);
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
     } catch (err) {
-      setTeamFeedback({
+      showTeamFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Could not update user.",
       });
@@ -392,12 +462,17 @@ export function Settings({ user }: SettingsProps) {
   const handleConnectOAuth = async (item: IntegrationDisplayItem) => {
     if (!item.oauthProvider) return;
     setBusyCardKey(item.key);
-    setConnFeedback(null);
+    clearConnFeedback();
     try {
-      const useComposio = Boolean(
+      if (
         item.composioProvider &&
-          composioStatusQuery.data?.providers?.[item.composioProvider]
-      );
+        composioStatusQuery.data?.providers?.[item.composioProvider] === false
+      ) {
+        throw new Error(
+          `Composio is not configured for ${item.title}. Check the server Auth Config ID.`
+        );
+      }
+      const useComposio = Boolean(item.composioProvider);
       const res = await startConnectorOAuth(item.oauthProvider, useComposio);
       const popup = window.open(
         res.authorize_url,
@@ -405,18 +480,18 @@ export function Settings({ user }: SettingsProps) {
         "width=600,height=720,menubar=no,toolbar=no,status=no"
       );
       if (!popup || popup.closed) {
-        setConnFeedback({
+        showConnFeedback({
           type: "error",
           text: "Popup blocked by your browser. Please allow popups for this site.",
         });
       } else {
-        setConnFeedback({
+        showConnFeedback({
           type: "success",
           text: `Authorization opened for ${item.title}. Complete sign-in in the popup window.`,
         });
       }
     } catch (err) {
-      setConnFeedback({
+      showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Could not start authorization.",
       });
@@ -427,16 +502,16 @@ export function Settings({ user }: SettingsProps) {
 
   const handleEnableBuiltin = async (ctype: ConnectorType, itemKey: string) => {
     setBusyCardKey(itemKey);
-    setConnFeedback(null);
+    clearConnFeedback();
     try {
       await updateConnector(ctype, { enabled: true, config: {} });
       await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
-      setConnFeedback({
+      showConnFeedback({
         type: "success",
         text: `${ctype.toUpperCase()} integration enabled.`,
       });
     } catch (err) {
-      setConnFeedback({
+      showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Could not enable integration.",
       });
@@ -445,18 +520,53 @@ export function Settings({ user }: SettingsProps) {
     }
   };
 
+  const handleSaveTargetSettings = async (item: IntegrationDisplayItem) => {
+    const fields = CONNECTOR_TARGET_FIELDS[item.backendType] || [];
+    if (fields.length === 0) return;
+    setBusyCardKey(item.key);
+    clearConnFeedback();
+    try {
+      const current = byType[item.backendType];
+      const config = { ...(current?.config || {}) };
+      for (const field of fields) {
+        config[field.key] =
+          targetInputs[item.key]?.[field.key] ??
+          String(config[field.key] ?? "");
+      }
+      await updateConnector(item.backendType, {
+        enabled: Boolean(current?.enabled),
+        config,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
+      showConnFeedback({
+        type: "success",
+        text: `${item.title} destination settings saved.`,
+      });
+    } catch (err) {
+      showConnFeedback({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : `Could not save ${item.title} settings.`,
+      });
+    } finally {
+      setBusyCardKey(null);
+    }
+  };
+
   const handleDisconnect = async (ctype: ConnectorType, itemKey: string) => {
     setBusyCardKey(itemKey);
-    setConnFeedback(null);
+    clearConnFeedback();
     try {
       await disconnectConnector(ctype);
       await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
-      setConnFeedback({
+      showConnFeedback({
         type: "success",
         text: `Disconnected ${ctype.toUpperCase()} and cleared credentials.`,
       });
     } catch (err) {
-      setConnFeedback({
+      showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Disconnect failed.",
       });
@@ -467,15 +577,15 @@ export function Settings({ user }: SettingsProps) {
 
   const handleTest = async (ctype: ConnectorType, itemKey: string) => {
     setBusyCardKey(itemKey);
-    setConnFeedback(null);
+    clearConnFeedback();
     try {
       const res = await testConnector(ctype, true);
-      setConnFeedback({
+      showConnFeedback({
         type: res.ok ? "success" : "error",
         text: res.message,
       });
     } catch (err) {
-      setConnFeedback({
+      showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Test failed.",
       });
@@ -486,25 +596,31 @@ export function Settings({ user }: SettingsProps) {
 
   const handleSync = async (item: IntegrationDisplayItem) => {
     setBusyCardKey(item.key);
-    setConnFeedback(null);
+    clearConnFeedback();
     try {
-      const provider = item.backendType === "microsoft" ? "microsoft" : "dropbox";
-      const source = item.syncSource || "all";
+      const provider =
+        item.syncSource === "sharepoint"
+          ? "microsoft"
+          : item.syncSource;
+      if (!provider) {
+        throw new Error(`Sync is not configured for ${item.title}.`);
+      }
+      const source = item.syncSource === "sharepoint" ? "sharepoint" : "all";
       const res = await syncConnector(provider, source);
       if (res.ok) {
-        setConnFeedback({
+        showConnFeedback({
           type: "success",
           text: `Sync complete: ${res.queued_count ?? 0} invoices queued, ${res.skipped_count ?? 0} skipped.`,
         });
         await queryClient.invalidateQueries({ queryKey: ["review-queue"] });
       } else {
-        setConnFeedback({
+        showConnFeedback({
           type: "error",
-          text: res.message || "Sync encountered an error.",
+          text: res.message || res.errors?.join("; ") || "Sync encountered an error.",
         });
       }
     } catch (err) {
-      setConnFeedback({
+      showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Sync request failed.",
       });
@@ -515,19 +631,19 @@ export function Settings({ user }: SettingsProps) {
 
   const handleActivateEmail = async (itemKey: string, regenerate = false) => {
     setBusyCardKey(itemKey);
-    setConnFeedback(null);
+    clearConnFeedback();
     try {
       const res = await activateInboundEmail(regenerate);
       await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
       const addr = String(res.config?.inbound_address || "");
-      setConnFeedback({
+      showConnFeedback({
         type: "success",
         text: regenerate
           ? `Generated new forwarding address: ${addr}`
           : `Activated forwarding address: ${addr}`,
       });
     } catch (err) {
-      setConnFeedback({
+      showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Could not activate email address.",
       });
@@ -544,18 +660,18 @@ export function Settings({ user }: SettingsProps) {
 
   const handleRetryLog = async (logId: string) => {
     setRetryingLogId(logId);
-    setConnFeedback(null);
+    clearConnFeedback();
     try {
       const res = await retryConnectorLogEntry(logId);
       await queryClient.invalidateQueries({ queryKey: ["connector-logs"] });
-      setConnFeedback({
+      showConnFeedback({
         type: res.ok ? "success" : "error",
         text: res.ok
           ? `Retried ${res.connector_name || "connector"} (${res.status}).`
           : res.error_message || "Retry failed.",
       });
     } catch (err) {
-      setConnFeedback({
+      showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Retry failed.",
       });
@@ -840,7 +956,7 @@ export function Settings({ user }: SettingsProps) {
               const isBusy = busyCardKey === item.key;
 
               // Display details per connector
-              let statusPill = isEnabled ? "Connected" : "Not linked";
+              const statusPill = isEnabled ? "Connected" : "Not linked";
               let connectionDetail: string | null = null;
 
               if (item.backendType === "xero" && cfg.tenant_name) {
@@ -889,6 +1005,47 @@ export function Settings({ user }: SettingsProps) {
                     {connectionDetail && (
                       <div className="mt-2 text-[11px] font-medium text-blue-800 dark:text-blue-300">
                         {connectionDetail}
+                      </div>
+                    )}
+
+                    {(CONNECTOR_TARGET_FIELDS[item.backendType] || []).length >
+                      0 && (
+                      <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1E3352] dark:bg-[#071324]">
+                        {(CONNECTOR_TARGET_FIELDS[item.backendType] || []).map(
+                          (field) => (
+                            <label
+                              key={field.key}
+                              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                            >
+                              {field.label}
+                              <input
+                                type="text"
+                                value={
+                                  targetInputs[item.key]?.[field.key] ??
+                                  String(cfg[field.key] ?? "")
+                                }
+                                onChange={(event) =>
+                                  setTargetInputs((current) => ({
+                                    ...current,
+                                    [item.key]: {
+                                      ...current[item.key],
+                                      [field.key]: event.target.value,
+                                    },
+                                  }))
+                                }
+                                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-100"
+                              />
+                            </label>
+                          )
+                        )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleSaveTargetSettings(item)}
+                          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200"
+                        >
+                          Save destination settings
+                        </button>
                       </div>
                     )}
 

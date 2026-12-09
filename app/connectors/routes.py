@@ -19,20 +19,26 @@ from sqlalchemy.orm import Session
 from app.auth import Role, User, require_role
 from app.config import settings
 from app.connectors import notify_record_status
+from app.connectors.airtable import push_record_to_airtable
 from app.connectors.base import PermanentConnectorError
+from app.connectors.box import sync_box_invoices
 from app.connectors.composio_client import (
     COMPOSIO_PROVIDERS,
     create_composio_connect_link,
+    get_auth_config_id,
     is_composio_ready,
     list_composio_auth_configs,
     save_composio_connection,
+    verify_composio_connection,
 )
 from app.connectors.dropbox import (
-    build_dropbox_authorize_url,
     exchange_dropbox_code,
     resolve_dropbox_config,
     sync_dropbox_invoices,
 )
+from app.connectors.freshbooks import push_record_to_freshbooks
+from app.connectors.gmail import sync_gmail_invoices
+from app.connectors.google_drive import sync_google_drive_invoices
 from app.connectors.inbound_email import (
     activate_inbound_email,
     process_inbound_email_event,
@@ -44,6 +50,7 @@ from app.connectors.microsoft import (
     resolve_microsoft_config,
     sync_microsoft_invoices,
 )
+from app.connectors.notion import push_record_to_notion
 from app.connectors.oauth import (
     OAuthStateError,
     build_callback_redirect_uri,
@@ -52,19 +59,21 @@ from app.connectors.oauth import (
     sign_oauth_state,
     verify_oauth_state,
 )
+from app.connectors.onedrive import sync_onedrive_invoices
+from app.connectors.outlook import sync_outlook_invoices
 from app.connectors.quickbooks import (
-    build_quickbooks_authorize_url,
     exchange_quickbooks_code,
     push_record_to_quickbooks,
     resolve_quickbooks_config,
 )
 from app.connectors.sheets import (
-    build_sheets_authorize_url,
     ensure_auditflow_spreadsheet,
     exchange_sheets_code,
     resolve_sheets_config,
 )
-from app.connectors.slack import build_slack_authorize_url, exchange_slack_code
+from app.connectors.slack import exchange_slack_code
+from app.connectors.zoho_books import push_record_to_zoho_books
+from app.connectors.zoho_mail import sync_zoho_mail_invoices
 from app.db.models import Record
 from app.db.session import SessionLocal, get_db
 
@@ -95,20 +104,12 @@ def start_slack_oauth(
     redirect: bool = False,
 ):
     _require_company_uuid(admin)
-    client_id = settings.slack_client_id.strip()
-    if not client_id:
-        if is_composio_ready("slack"):
-            return _start_composio_flow(admin, "slack", redirect=redirect)
+    if not is_composio_ready("slack"):
         raise HTTPException(
             status_code=400,
-            detail="SLACK_CLIENT_ID is not configured on the server.",
+            detail="Composio is not configured for Slack. Check COMPOSIO_API_KEY and the Auth Config ID.",
         )
-    redirect_uri = build_callback_redirect_uri("slack")
-    state = sign_oauth_state(admin.company_id, admin.email, "slack")
-    auth_url = build_slack_authorize_url(client_id, redirect_uri, state=state)
-    if redirect:
-        return RedirectResponse(auth_url)
-    return {"authorize_url": auth_url, "redirect_uri": redirect_uri}
+    return _start_composio_flow(admin, "slack", redirect=redirect)
 
 
 @router.get("/connect/slack/callback")
@@ -179,20 +180,12 @@ def start_sheets_oauth(
     redirect: bool = False,
 ):
     _require_company_uuid(admin)
-    client_id = settings.google_client_id.strip()
-    if not client_id:
-        if is_composio_ready("sheets"):
-            return _start_composio_flow(admin, "sheets", redirect=redirect)
+    if not is_composio_ready("sheets"):
         raise HTTPException(
             status_code=400,
-            detail="GOOGLE_CLIENT_ID is not configured on the server.",
+            detail="Composio is not configured for Google Sheets. Check COMPOSIO_API_KEY and the Auth Config ID.",
         )
-    redirect_uri = build_callback_redirect_uri("sheets")
-    state = sign_oauth_state(admin.company_id, admin.email, "sheets")
-    auth_url = build_sheets_authorize_url(client_id, redirect_uri, state=state)
-    if redirect:
-        return RedirectResponse(auth_url)
-    return {"authorize_url": auth_url, "redirect_uri": redirect_uri}
+    return _start_composio_flow(admin, "sheets", redirect=redirect)
 
 
 @router.get("/connect/sheets/callback")
@@ -267,26 +260,13 @@ def start_quickbooks_oauth(
     admin: Annotated[User, Depends(require_role(Role.admin))],
     redirect: bool = False,
 ):
-    company_uuid = _require_company_uuid(admin)
-    with SessionLocal() as db:
-        _, cfg = resolve_quickbooks_config(db, company_uuid)
-        client_id = str(cfg.get("client_id") or settings.quickbooks_client_id).strip()
-        redirect_uri = str(
-            cfg.get("redirect_uri") or build_callback_redirect_uri("quickbooks")
-        ).strip()
-
-    if not client_id:
-        if is_composio_ready("quickbooks"):
-            return _start_composio_flow(admin, "quickbooks", redirect=redirect)
+    _require_company_uuid(admin)
+    if not is_composio_ready("quickbooks"):
         raise HTTPException(
             status_code=400,
-            detail="QUICKBOOKS_CLIENT_ID is not configured on the server.",
+            detail="Composio is not configured for QuickBooks. Check COMPOSIO_API_KEY and the Auth Config ID.",
         )
-    state = sign_oauth_state(admin.company_id, admin.email, "quickbooks")
-    auth_url = build_quickbooks_authorize_url(client_id, redirect_uri, state=state)
-    if redirect:
-        return RedirectResponse(auth_url)
-    return {"authorize_url": auth_url, "redirect_uri": redirect_uri}
+    return _start_composio_flow(admin, "quickbooks", redirect=redirect)
 
 
 @router.get("/connect/quickbooks/callback")
@@ -406,6 +386,90 @@ def push_record_quickbooks_route(
             "detail": res.response_payload,
             "error_message": res.error_message,
         }
+
+
+def _push_approved_destination(
+    record_id: str,
+    admin: User,
+    provider: str,
+    push_fn,
+) -> dict[str, Any]:
+    try:
+        record_uuid = uuid.UUID(record_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="invalid record_id") from exc
+
+    with SessionLocal() as db:
+        record = db.get(Record, record_uuid)
+        if record is None:
+            raise HTTPException(status_code=404, detail="record not found")
+        if admin.company_id and record.company_id != uuid.UUID(admin.company_id):
+            raise HTTPException(status_code=403, detail="Access denied")
+        if record.status not in ("approved", "auto_approved"):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Record must be approved before pushing to {provider} "
+                    f"(status: {record.status})"
+                ),
+            )
+
+        result = push_fn(db, record, actor=admin.email)
+        if result.status == "failed":
+            notify_record_status(
+                db,
+                record,
+                event_kind="delivery_failed",
+                detail=f"{provider}: {result.error_message}",
+                actor=admin.email,
+            )
+        return {
+            "ok": result.ok,
+            "status": result.status,
+            "external_id": result.external_id,
+            "detail": result.response_payload,
+            "error_message": result.error_message,
+        }
+
+
+@router.post("/records/{record_id}/push/notion")
+def push_record_notion_route(
+    record_id: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    return _push_approved_destination(
+        record_id, admin, "Notion", push_record_to_notion
+    )
+
+
+@router.post("/records/{record_id}/push/airtable")
+def push_record_airtable_route(
+    record_id: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    return _push_approved_destination(
+        record_id, admin, "Airtable", push_record_to_airtable
+    )
+
+
+@router.post("/records/{record_id}/push/zoho_books")
+def push_record_zoho_books_route(
+    record_id: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    return _push_approved_destination(
+        record_id, admin, "Zoho Books", push_record_to_zoho_books
+    )
+
+
+@router.post("/records/{record_id}/push/freshbooks")
+def push_record_freshbooks_route(
+    record_id: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    return _push_approved_destination(
+        record_id, admin, "FreshBooks", push_record_to_freshbooks
+    )
 
 
 # ── Microsoft 365 1-Click OAuth & Sync ───────────────────────────────────────
@@ -531,26 +595,13 @@ def start_dropbox_oauth(
     admin: Annotated[User, Depends(require_role(Role.admin))],
     redirect: bool = False,
 ):
-    company_uuid = _require_company_uuid(admin)
-    with SessionLocal() as db:
-        _, cfg = resolve_dropbox_config(db, company_uuid)
-        app_key = str(cfg.get("client_id") or settings.dropbox_app_key).strip()
-        redirect_uri = str(
-            cfg.get("redirect_uri") or build_callback_redirect_uri("dropbox")
-        ).strip()
-
-    if not app_key:
-        if is_composio_ready("dropbox"):
-            return _start_composio_flow(admin, "dropbox", redirect=redirect)
+    _require_company_uuid(admin)
+    if not is_composio_ready("dropbox"):
         raise HTTPException(
             status_code=400,
-            detail="DROPBOX_APP_KEY is not configured on the server.",
+            detail="Composio is not configured for Dropbox. Check COMPOSIO_API_KEY and the Auth Config ID.",
         )
-    state = sign_oauth_state(admin.company_id, admin.email, "dropbox")
-    auth_url = build_dropbox_authorize_url(app_key, redirect_uri, state=state)
-    if redirect:
-        return RedirectResponse(auth_url)
-    return {"authorize_url": auth_url, "redirect_uri": redirect_uri}
+    return _start_composio_flow(admin, "dropbox", redirect=redirect)
 
 
 @router.get("/connect/dropbox/callback")
@@ -621,6 +672,37 @@ def sync_dropbox_route(
     company_uuid = _require_company_uuid(user)
     with SessionLocal() as db:
         return sync_dropbox_invoices(
+            db,
+            company_uuid,
+            actor=user.email,
+            background_tasks=background_tasks,
+        )
+
+
+@router.post("/connectors/{provider}/sync")
+def sync_composio_provider_route(
+    provider: str,
+    background_tasks: BackgroundTasks,
+    user: Annotated[User, Depends(require_role(Role.reviewer))],
+) -> dict[str, Any]:
+    """Run a provider-specific Composio intake workflow."""
+    company_uuid = _require_company_uuid(user)
+    syncers = {
+        "box": sync_box_invoices,
+        "gmail": sync_gmail_invoices,
+        "google_drive": sync_google_drive_invoices,
+        "onedrive": sync_onedrive_invoices,
+        "outlook": sync_outlook_invoices,
+        "zoho_mail": sync_zoho_mail_invoices,
+    }
+    syncer = syncers.get(provider)
+    if syncer is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Composio sync is not supported for '{provider}'.",
+        )
+    with SessionLocal() as db:
+        return syncer(
             db,
             company_uuid,
             actor=user.email,
@@ -742,6 +824,7 @@ def composio_oauth_callback(
     connected_account_id_camel: Annotated[
         str | None, Query(alias="connectedAccountId")
     ] = None,
+    realm_id: Annotated[str | None, Query(alias="realmId")] = None,
 ):
     if provider not in COMPOSIO_PROVIDERS:
         raise HTTPException(status_code=400, detail=f"Unknown Composio provider: {provider}")
@@ -761,16 +844,73 @@ def composio_oauth_callback(
     company_uuid = uuid.UUID(str(state_data["company_id"]))
     actor = str(state_data.get("actor") or "admin")
     acct_id = (connected_account_id_camel or connected_account_id or "").strip() or None
+    if not acct_id or not acct_id.startswith("ca_"):
+        return HTMLResponse(
+            content=render_oauth_popup_html(
+                provider=provider,
+                title=f"{label} Connection Failed",
+                subtitle="Composio did not return a valid connected account. Please reconnect.",
+                ok=False,
+            )
+        )
+    if (status or "ACTIVE").upper() != "ACTIVE":
+        return HTMLResponse(
+            content=render_oauth_popup_html(
+                provider=provider,
+                title=f"{label} Connection Failed",
+                subtitle=f"Composio reported connection status: {status}. Please reconnect.",
+                ok=False,
+            )
+        )
+
+    verification = verify_composio_connection(
+        company_id=company_uuid,
+        provider=provider,
+        connector_config={
+            "auth_method": "composio",
+            "composio_provider": provider,
+            "auth_config_id": get_auth_config_id(provider),
+            "connected_account_id": acct_id,
+            "composio_user_id": f"company:{company_uuid}",
+            "realm_id": realm_id,
+        },
+        include_provider_metadata=True,
+    )
+    if not verification["ok"]:
+        return HTMLResponse(
+            content=render_oauth_popup_html(
+                provider=provider,
+                title=f"{label} Connection Failed",
+                subtitle=str(verification["message"]),
+                ok=False,
+            )
+        )
 
     with SessionLocal() as db:
-        save_composio_connection(
-            db,
-            company_id=company_uuid,
-            provider=provider,
-            actor=actor,
-            connected_account_id=acct_id,
-            status=(status or "ACTIVE").upper(),
-        )
+        try:
+            save_composio_connection(
+                db,
+                company_id=company_uuid,
+                provider=provider,
+                actor=actor,
+                connected_account_id=acct_id,
+                status=(status or "ACTIVE").upper(),
+                realm_id=(
+                    realm_id
+                    or str(
+                        verification.get("provider_metadata", {}).get("realm_id") or ""
+                    )
+                ),
+            )
+        except ValueError as exc:
+            return HTMLResponse(
+                content=render_oauth_popup_html(
+                    provider=provider,
+                    title=f"{label} Connection Failed",
+                    subtitle=str(exc),
+                    ok=False,
+                )
+            )
 
     return HTMLResponse(
         content=render_oauth_popup_html(
