@@ -1028,3 +1028,165 @@ export async function fetchPlotCatalog(): Promise<ChartCatalogItem[]> {
 export async function generatePlots(): Promise<GeneratePlotsResponse> {
   return request<GeneratePlotsResponse>("/plots", { method: "POST" });
 }
+
+export interface ExportHistoryItem {
+  id: string;
+  user_id: string;
+  export_type: string;
+  record_count: number | null;
+  status: string;
+  download_url: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface BackgroundExportJobResponse {
+  export_id: string;
+  export_type: string;
+  status: string;
+  download_url: string;
+  expires_at: string;
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function downloadAuthenticatedFile(
+  path: string,
+  fallbackFilename: string
+): Promise<{ blob: Blob; filename: string }> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const resp = await fetch(`${API_URL}${path}`, { headers });
+  if (!resp.ok) {
+    let detail = `Download failed (${resp.status})`;
+    try {
+      const errData = (await resp.json()) as { detail?: string };
+      if (errData.detail) detail = errData.detail;
+    } catch {
+      // ignore non-JSON errors
+    }
+    throw new ApiError(detail, resp.status);
+  }
+  const cd = resp.headers.get("Content-Disposition") || "";
+  const match = cd.match(/filename="?([^"]+)"?/i);
+  const filename = match ? match[1] : fallbackFilename;
+  const blob = await resp.blob();
+  return { blob, filename };
+}
+
+function buildExportQuery(params?: {
+  status_filter?: string;
+  vendor?: string;
+  currency?: string;
+  search?: string;
+}): string {
+  const qs = new URLSearchParams();
+  if (params?.status_filter) qs.set("status_filter", params.status_filter);
+  if (params?.vendor) qs.set("vendor", params.vendor);
+  if (params?.currency) qs.set("currency", params.currency);
+  if (params?.search) qs.set("search", params.search);
+  const str = qs.toString();
+  return str ? `?${str}` : "";
+}
+
+export async function downloadRecordPdf(
+  recordId: string
+): Promise<{ blob: Blob; filename: string }> {
+  return downloadAuthenticatedFile(
+    `/records/${recordId}/export.pdf`,
+    `evidence_${recordId.slice(0, 8)}.pdf`
+  );
+}
+
+export async function downloadRecordsExcel(params?: {
+  status_filter?: string;
+  vendor?: string;
+  currency?: string;
+  search?: string;
+}): Promise<{ blob: Blob; filename: string }> {
+  return downloadAuthenticatedFile(
+    `/records/export.xlsx${buildExportQuery(params)}`,
+    "auditflow_records.xlsx"
+  );
+}
+
+export async function downloadRecordsCsv(params?: {
+  status_filter?: string;
+  vendor?: string;
+  currency?: string;
+  search?: string;
+}): Promise<{ blob: Blob; filename: string }> {
+  return downloadAuthenticatedFile(
+    `/records/export.csv${buildExportQuery(params)}`,
+    "auditflow_records.csv"
+  );
+}
+
+export async function downloadRecordsJson(params?: {
+  status_filter?: string;
+  vendor?: string;
+  currency?: string;
+  search?: string;
+}): Promise<{ blob: Blob; filename: string }> {
+  return downloadAuthenticatedFile(
+    `/records/export.json${buildExportQuery(params)}`,
+    "auditflow_records.json"
+  );
+}
+
+export async function downloadExecutiveReportPdf(
+  statusFilter?: string
+): Promise<{ blob: Blob; filename: string }> {
+  const qs = statusFilter
+    ? `?status_filter=${encodeURIComponent(statusFilter)}`
+    : "";
+  return downloadAuthenticatedFile(
+    `/report.pdf${qs}`,
+    "auditflow_executive_report.pdf"
+  );
+}
+
+export async function downloadBatchExport(
+  batchId: string,
+  format: "csv" | "xlsx" | "json"
+): Promise<{ blob: Blob; filename: string }> {
+  return downloadAuthenticatedFile(
+    `/batches/${batchId}/export.${format}`,
+    `batch_${batchId.slice(0, 8)}.${format}`
+  );
+}
+
+export async function fetchExportsHistory(): Promise<ExportHistoryItem[]> {
+  return request<ExportHistoryItem[]>("/exports");
+}
+
+export async function createBackgroundExport(payload: {
+  export_type: "xlsx" | "csv" | "json" | "report_pdf";
+  status_filter?: string;
+  vendor?: string;
+  currency?: string;
+  search?: string;
+}): Promise<BackgroundExportJobResponse> {
+  return request<BackgroundExportJobResponse>("/exports", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function downloadFromSignedPath(
+  relativeUrl: string,
+  fallbackFilename: string
+): Promise<{ blob: Blob; filename: string }> {
+  return downloadAuthenticatedFile(relativeUrl, fallbackFilename);
+}

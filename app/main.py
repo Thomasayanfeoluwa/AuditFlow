@@ -97,6 +97,7 @@ from app.db.models import (
     UserAccount,
 )
 from app.db.session import SessionLocal
+from app.exports.router import router as exports_router
 from app.graph.build import build_graph_persistent
 from app.hitl.decision import validate_payload, write_audit
 from app.hitl.locking import (
@@ -125,6 +126,7 @@ app.add_middleware(
 app.include_router(ingest_router)
 app.include_router(connectors_router)
 app.include_router(analytics_router)
+app.include_router(exports_router)
 
 _ALLOWED_CONNECTORS = (
     "slack",

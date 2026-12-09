@@ -576,7 +576,7 @@ export function Settings({ user }: SettingsProps) {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-[#222733]">
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-[#1E3352]">
         {(
           [
             { key: "team", label: "Team & Roles", Icon: Users },
@@ -593,7 +593,7 @@ export function Settings({ user }: SettingsProps) {
             onClick={() => setTab(key)}
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               tab === key
-                ? "border-blue-700 text-blue-800 dark:border-blue-400 dark:text-blue-400"
+                ? "border-[#0F766E] text-[#0F766E] dark:border-[#14B8A6] dark:text-[#14B8A6]"
                 : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
@@ -608,7 +608,7 @@ export function Settings({ user }: SettingsProps) {
         <div className="grid gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleCreateUser}
-            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C] lg:col-span-5"
+            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E] lg:col-span-5"
           >
             <div className="flex items-center gap-2">
               <UserPlus className="h-5 w-5 text-blue-700 dark:text-blue-400" />
@@ -648,7 +648,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g. Daniel Mensah"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#1E3352] dark:bg-[#071324] dark:text-white"
               />
             </div>
 
@@ -662,7 +662,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="staff@company.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#1E3352] dark:bg-[#071324] dark:text-white"
               />
             </div>
 
@@ -677,7 +677,7 @@ export function Settings({ user }: SettingsProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#1E3352] dark:bg-[#071324] dark:text-white"
               />
             </div>
 
@@ -688,7 +688,7 @@ export function Settings({ user }: SettingsProps) {
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as Role)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none dark:border-[#1E3352] dark:bg-[#071324] dark:text-white"
               >
                 <option value="uploader">Uploader — Upload &amp; track own files</option>
                 <option value="reviewer">Reviewer — Review all uploads &amp; approve</option>
@@ -706,15 +706,15 @@ export function Settings({ user }: SettingsProps) {
             </button>
           </form>
 
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C] lg:col-span-7">
-            <div className="border-b border-slate-200 px-5 py-4 dark:border-[#222733]">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E] lg:col-span-7">
+            <div className="border-b border-slate-200 px-5 py-4 dark:border-[#1E3352]">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Workspace Members
               </h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#1E3352] dark:bg-[#071324]/60 dark:text-slate-400">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Member</th>
                     <th className="px-4 py-3 font-semibold">Role</th>
@@ -743,7 +743,7 @@ export function Settings({ user }: SettingsProps) {
                             onChange={(e) =>
                               handleToggleUser(u.id, { role: e.target.value as Role })
                             }
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-slate-200"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 dark:border-[#1E3352] dark:bg-[#071324] dark:text-slate-200"
                           >
                             <option value="uploader">Uploader</option>
                             <option value="reviewer">Reviewer</option>
@@ -769,7 +769,7 @@ export function Settings({ user }: SettingsProps) {
                             onClick={() =>
                               handleToggleUser(u.id, { is_active: !u.is_active })
                             }
-                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#262C3A] dark:text-slate-300 dark:hover:bg-slate-800"
+                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#1E3352] dark:text-slate-300 dark:hover:bg-slate-800"
                           >
                             {u.is_active ? "Disable" : "Enable"}
                           </button>
@@ -819,7 +819,7 @@ export function Settings({ user }: SettingsProps) {
                 void connectorsQuery.refetch();
                 void connectorLogsQuery.refetch();
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#262C3A] dark:bg-[#12151C] dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -862,19 +862,20 @@ export function Settings({ user }: SettingsProps) {
               return (
                 <div
                   key={item.key}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-slate-300 dark:border-[#222733] dark:bg-[#12151C] dark:hover:border-slate-700"
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-slate-300 dark:border-[#1E3352] dark:bg-[#0B192E] dark:hover:border-slate-700"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <ConnectorLogo brand={item.brand} />
                       <span
-                        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                           isEnabled
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                            ? "border border-emerald-200 bg-emerald-50 text-[#15803D] dark:border-emerald-500/30 dark:bg-[#15803D]/20 dark:text-emerald-300"
+                            : "border border-slate-200 bg-slate-50 text-slate-500 dark:border-[#1E3352] dark:bg-[#081426] dark:text-slate-400"
                         }`}
                       >
-                        {statusPill}
+                        {isEnabled && <CheckCircle2 className="h-3 w-3" />}
+                        <span>{statusPill}</span>
                       </span>
                     </div>
 
@@ -893,7 +894,7 @@ export function Settings({ user }: SettingsProps) {
 
                     {/* Email Forwarding helper box */}
                     {item.isEmailForwarding && isEnabled && Boolean(cfg.inbound_address) && (
-                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-[#222733] dark:bg-[#0E1117]">
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-[#1E3352] dark:bg-[#071324]">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                           Forwarding Address
                         </div>
@@ -906,7 +907,7 @@ export function Settings({ user }: SettingsProps) {
                             onClick={() =>
                               handleCopy(String(cfg.inbound_address), item.key)
                             }
-                            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#262C3A] dark:bg-[#12151C] dark:text-slate-300"
+                            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300"
                           >
                             {copiedKey === item.key ? (
                               <Check className="h-3 w-3 text-emerald-600" />
@@ -924,7 +925,7 @@ export function Settings({ user }: SettingsProps) {
                   </div>
 
                   {/* Actions Bar */}
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-[#222733]/80">
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-[#1E3352]/80">
                     {!isEnabled ? (
                       item.isOAuth ? (
                         <button
@@ -983,7 +984,7 @@ export function Settings({ user }: SettingsProps) {
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleTest(item.backendType, item.key)}
-                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#262C3A] dark:text-slate-300 dark:hover:bg-slate-800"
+                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#1E3352] dark:text-slate-300 dark:hover:bg-slate-800"
                         >
                           Test
                         </button>
@@ -993,7 +994,7 @@ export function Settings({ user }: SettingsProps) {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleActivateEmail(item.key, true)}
-                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-[#262C3A] dark:text-slate-300"
+                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-[#1E3352] dark:text-slate-300"
                           >
                             Regenerate
                           </button>
@@ -1017,8 +1018,8 @@ export function Settings({ user }: SettingsProps) {
           </div>
 
           {/* Delivery Log Section */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-[#222733]">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-[#1E3352]">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Delivery Log
@@ -1039,7 +1040,7 @@ export function Settings({ user }: SettingsProps) {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
+                  <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-[#1E3352] dark:bg-[#071324]/60 dark:text-slate-400">
                     <tr>
                       <th className="px-4 py-2.5 font-semibold">Integration</th>
                       <th className="px-4 py-2.5 font-semibold">Status</th>
@@ -1049,44 +1050,49 @@ export function Settings({ user }: SettingsProps) {
                       <th className="px-4 py-2.5 text-right font-semibold">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E3352]">
                     {(connectorLogsQuery.data?.items || []).map((log) => {
                       const needsAttn = Boolean(
                         log.response_payload?.needs_attention
                       );
                       return (
-                        <tr key={log.id}>
+                        <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-[#10223D]/40">
                           <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">
                             {log.connector_name}
                           </td>
                           <td className="px-4 py-2.5">
                             <span
-                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                                 log.status === "success"
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                  ? "border-emerald-200 bg-emerald-50 text-[#15803D] dark:border-emerald-500/30 dark:bg-[#15803D]/20 dark:text-emerald-300"
                                   : log.status === "retrying"
-                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                                    : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                    ? "border-amber-200 bg-amber-50 text-[#B45309] dark:border-amber-500/30 dark:bg-[#B45309]/20 dark:text-amber-300"
+                                    : "border-red-200 bg-red-50 text-[#DC2626] dark:border-red-500/30 dark:bg-[#DC2626]/20 dark:text-red-300"
                               }`}
                             >
-                              {log.status}
+                              {log.status === "success" ? (
+                                <CheckCircle2 className="h-3 w-3" />
+                              ) : (
+                                <AlertCircle className="h-3 w-3" />
+                              )}
+                              <span>{log.status}</span>
                             </span>
                             {needsAttn && (
-                              <span className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                              <span className="ml-1.5 inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#B45309] dark:border-amber-500/30 dark:bg-[#B45309]/20 dark:text-amber-300">
                                 Needs attention
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-2.5 tabular-nums text-slate-600 dark:text-slate-400">
-                            #{log.attempt}
+                          <td className="px-4 py-2.5 font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                            # {log.attempt}
                           </td>
-                          <td className="max-w-xs truncate px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                          <td className="max-w-xs truncate px-4 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                             {log.error_message ||
                               (log.response_payload?.external_id
                                 ? `External ID: ${String(log.response_payload.external_id)}`
                                 : "Delivered")}
                           </td>
-                          <td className="px-4 py-2.5 text-slate-500">
+                          <td className="px-4 py-2.5 tabular-nums text-slate-500 dark:text-slate-400">
                             {new Date(log.created_at).toLocaleString()}
                           </td>
                           <td className="px-4 py-2.5 text-right">
@@ -1095,7 +1101,7 @@ export function Settings({ user }: SettingsProps) {
                                 type="button"
                                 disabled={retryingLogId === log.id}
                                 onClick={() => handleRetryLog(log.id)}
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#262C3A] dark:text-slate-200 dark:hover:bg-slate-800"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:text-slate-200 dark:hover:bg-slate-800"
                               >
                                 <RotateCw
                                   className={`h-3 w-3 ${
@@ -1120,7 +1126,7 @@ export function Settings({ user }: SettingsProps) {
       {/* TAB 3: CONTROLS & LIMITS */}
       {tab === "system" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
             <div className="flex items-center gap-2">
               <Cpu className="h-5 w-5 text-blue-700 dark:text-blue-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1149,7 +1155,7 @@ export function Settings({ user }: SettingsProps) {
             </dl>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1203,7 +1209,7 @@ export function Settings({ user }: SettingsProps) {
               type="button"
               onClick={() => void creatorQuery.refetch()}
               disabled={creatorQuery.isFetching}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:bg-[#12151C] dark:text-blue-300"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:bg-[#0B192E] dark:text-blue-300"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${creatorQuery.isFetching ? "animate-spin" : ""}`}
@@ -1230,7 +1236,7 @@ export function Settings({ user }: SettingsProps) {
           {creatorQuery.data && (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Registered Companies
                   </div>
@@ -1238,7 +1244,7 @@ export function Settings({ user }: SettingsProps) {
                     {creatorQuery.data.summary.registered_companies}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Guest Workspaces
                   </div>
@@ -1246,7 +1252,7 @@ export function Settings({ user }: SettingsProps) {
                     {creatorQuery.data.summary.sandbox_workspaces}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Total User Accounts
                   </div>
@@ -1254,7 +1260,7 @@ export function Settings({ user }: SettingsProps) {
                     {creatorQuery.data.summary.total_users}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Uploads / Chat Turns
                   </div>
@@ -1284,7 +1290,7 @@ export function Settings({ user }: SettingsProps) {
                     className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                       workspaceFilter === f.key
                         ? "bg-blue-700 text-white dark:bg-blue-600"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#222733] dark:bg-[#12151C] dark:text-slate-300"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300"
                     }`}
                   >
                     {f.label}
@@ -1292,10 +1298,10 @@ export function Settings({ user }: SettingsProps) {
                 ))}
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#222733] dark:bg-[#0E1117]/60 dark:text-slate-400">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-[#1E3352] dark:bg-[#071324]/60 dark:text-slate-400">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Workspace</th>
                         <th className="px-4 py-3 font-semibold">Type</th>

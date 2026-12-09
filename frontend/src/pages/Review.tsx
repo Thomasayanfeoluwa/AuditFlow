@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  FileText,
   GitBranch,
   History,
   Loader2,
@@ -17,14 +18,16 @@ import {
   UploadCloud,
 } from "lucide-react";
 import {
+  downloadRecordPdf,
   fetchRecordDetail,
   fetchRecordEvents,
   fetchRecordPending,
   fetchRecords,
-  pushRecordToXero,
   pushRecordToQuickBooks,
+  pushRecordToXero,
   submitDecision,
   submitInvestigatorAnswer,
+  triggerBlobDownload,
   User,
 } from "../api/client";
 import { DecisionBar } from "../components/DecisionBar";
@@ -81,6 +84,7 @@ export function Review({ user }: ReviewProps) {
   const [submitting, setSubmitting] = useState(false);
   const [pushingXero, setPushingXero] = useState(false);
   const [pushingQB, setPushingQB] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -320,6 +324,27 @@ export function Review({ user }: ReviewProps) {
     setPushingQB(false);
   }
 };
+
+const handleDownloadPdf = async () => {
+  if (!activeId) return;
+  setExportingPdf(true);
+  setFeedback(null);
+  try {
+    const { blob, filename } = await downloadRecordPdf(activeId);
+    triggerBlobDownload(blob, filename);
+    setFeedback({
+      type: "success",
+      text: `Downloaded Evidence Pack (${filename}).`,
+    });
+  } catch (err) {
+    setFeedback({
+      type: "error",
+      text: err instanceof Error ? err.message : "Evidence PDF export failed.",
+    });
+  } finally {
+    setExportingPdf(false);
+  }
+};
   
   if (queueQuery.isLoading) {
     return (
@@ -335,7 +360,7 @@ export function Review({ user }: ReviewProps) {
 
   if (!activeId) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+      <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
         <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600 dark:text-emerald-400" />
         <h2 className="mt-3 text-lg font-semibold text-slate-900 dark:text-white">
           No invoices waiting in the review queue
@@ -387,7 +412,7 @@ export function Review({ user }: ReviewProps) {
             <span>Ask about this invoice</span>
           </Link>
 
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-[#222733] dark:bg-[#12151C]">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-[#1E3352] dark:bg-[#0B192E]">
             <button
               type="button"
               disabled={!prevId}
@@ -453,7 +478,7 @@ export function Review({ user }: ReviewProps) {
                   value={answerText}
                   onChange={(e) => setAnswerText(e.target.value)}
                   placeholder="Type your answer..."
-                  className="min-w-[240px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-amber-700 dark:bg-[#12151C] dark:text-white"
+                  className="min-w-[240px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-amber-700 dark:bg-[#0B192E] dark:text-white"
                 />
                 <button
                   type="submit"
@@ -470,7 +495,7 @@ export function Review({ user }: ReviewProps) {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-[#222733]">
+      <div className="flex border-b border-slate-200 dark:border-[#1E3352]">
         {(
           [
             { key: "details", label: "Details & Form", Icon: CheckCircle2 },
@@ -511,7 +536,7 @@ export function Review({ user }: ReviewProps) {
           {/* Right: Form, Flags, Investigator Notes, Decision Bar */}
           <div className="space-y-4 lg:col-span-6">
             {detail.flags.length > 0 && (
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
                   Safety Checks ({detail.flags.length} flag
                   {detail.flags.length === 1 ? "" : "s"})
@@ -564,7 +589,7 @@ export function Review({ user }: ReviewProps) {
                       return (
                         <div
                           key={step.id}
-                          className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 dark:bg-[#12151C] dark:text-slate-300"
+                          className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 dark:bg-[#0B192E] dark:text-slate-300"
                         >
                           <span className="font-semibold text-slate-800 dark:text-white">
                             Step {step.step_number}: {formatted.title}
@@ -606,7 +631,7 @@ export function Review({ user }: ReviewProps) {
                 onExportNavigate={() => navigate("/downloads")}
               />
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 dark:border-[#222733] dark:bg-[#12151C] dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-400">
                 <span>
                   This invoice is{" "}
                   <strong className="uppercase">
@@ -614,35 +639,53 @@ export function Review({ user }: ReviewProps) {
                   </strong>{" "}
                   and is not paused for a review decision.
                 </span>
-                {isApprovedStatus && user.role === "admin" && (
+                {user.role !== "uploader" && (
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={pushingXero}
-                      onClick={handlePushXero}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                      disabled={exportingPdf}
+                      onClick={handleDownloadPdf}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200 dark:hover:bg-[#162D4F]"
                     >
-                      {pushingXero ? (
+                      {exportingPdf ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <UploadCloud className="h-3.5 w-3.5" />
+                        <FileText className="h-3.5 w-3.5" />
                       )}
-                      <span>Push to Xero (Draft Bill)</span>
+                      <span>Evidence PDF</span>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={pushingQB}
-                      onClick={handlePushQuickBooks}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                    >
-                      {pushingQB ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <UploadCloud className="h-3.5 w-3.5" />
-                      )}
-                      <span>Push to QuickBooks</span>
-                    </button>
+                    {isApprovedStatus && user.role === "admin" && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={pushingXero}
+                          onClick={handlePushXero}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                        >
+                          {pushingXero ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UploadCloud className="h-3.5 w-3.5" />
+                          )}
+                          <span>Push to Xero</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={pushingQB}
+                          onClick={handlePushQuickBooks}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                        >
+                          {pushingQB ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UploadCloud className="h-3.5 w-3.5" />
+                          )}
+                          <span>Push to QuickBooks</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -650,7 +693,7 @@ export function Review({ user }: ReviewProps) {
           </div>
         </div>
       ) : activeTab === "pipeline" ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
               Recorded Steps for This Document
@@ -671,7 +714,7 @@ export function Review({ user }: ReviewProps) {
               {(eventsQuery.data || []).map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm dark:border-[#222733]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm dark:border-[#1E3352]"
                 >
                   <div className="flex items-center gap-3">
                     <span className="font-semibold capitalize text-slate-900 dark:text-white">
@@ -691,7 +734,7 @@ export function Review({ user }: ReviewProps) {
           )}
         </div>
       ) : (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
             Decisions &amp; Audit History
           </h2>
@@ -702,7 +745,7 @@ export function Review({ user }: ReviewProps) {
               {detail.audit_events.map((a) => (
                 <div
                   key={a.id}
-                  className="rounded-lg border border-slate-200 p-3 text-xs dark:border-[#222733]"
+                  className="rounded-lg border border-slate-200 p-3 text-xs dark:border-[#1E3352]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900 dark:text-white">

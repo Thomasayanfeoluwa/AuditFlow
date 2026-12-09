@@ -108,11 +108,11 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white px-3 py-4 dark:bg-[#12151C]">
+    <div className="flex h-full flex-col justify-between bg-white px-3 py-4 dark:bg-[#0B192E]">
       <div>
         <div className="mb-6 flex items-center gap-2.5 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:bg-blue-600">
-            <Landmark className="h-5 w-5" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B1F3A] text-white shadow-xs dark:bg-[#0F766E]">
+            <Landmark className="h-5 w-5 text-[#14B8A6] dark:text-white" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
@@ -131,10 +131,10 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
               to={to}
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
                   isActive
-                    ? "bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:bg-blue-600"
-                    : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-[#1A1F2B] dark:hover:text-white"
+                    ? "bg-[#0F766E] text-white shadow-xs dark:bg-[#14B8A6] dark:text-[#071324] dark:font-semibold"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#10223D] dark:hover:text-white"
                 }`
               }
             >
@@ -145,11 +145,11 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
         </nav>
       </div>
 
-      <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-[#222733]">
+      <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-[#1E3352]">
         {/* Workspace Plan / Allowance */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-[#222733] dark:bg-[#0E1117]">
+        <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 dark:border-[#1E3352] dark:bg-[#081426]">
           {isUnrestricted ? (
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F766E] dark:text-[#14B8A6]">
               <Crown className="h-3.5 w-3.5 shrink-0" />
               <span>Workspace • Unlimited</span>
             </div>
@@ -161,14 +161,14 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
                   {used} / {limit}
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#222733]">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#1E3352]">
                 <div
                   className={`h-full rounded-full transition-all ${
                     used >= limit
-                      ? "bg-rose-500"
+                      ? "bg-[#DC2626]"
                       : used === limit - 1
-                        ? "bg-amber-500"
-                        : "bg-blue-600"
+                        ? "bg-[#B45309]"
+                        : "bg-[#0F766E] dark:bg-[#14B8A6]"
                   }`}
                   style={{ width: `${pct}%` }}
                 />
@@ -178,14 +178,14 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
         </div>
 
         {/* User Card */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-[#222733] dark:bg-[#0E1117]">
+        <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 dark:border-[#1E3352] dark:bg-[#081426]">
           <div className="truncate text-xs font-semibold text-slate-900 dark:text-white">
             {user.name}
           </div>
           <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
             {user.email}
           </div>
-          <span className="mt-2 inline-block rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400">
+          <span className="mt-2 inline-block rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#0F766E] dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-[#14B8A6]">
             {user.role}
           </span>
         </div>
@@ -203,9 +203,9 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] dark:bg-[#0B0D11]">
+    <div className="flex min-h-screen bg-[#F8FAFC] dark:bg-[#071324]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 dark:border-[#222733] md:block">
+      <aside className="hidden w-64 shrink-0 border-r border-slate-200 dark:border-[#1E3352] md:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -216,7 +216,7 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-64 border-r border-slate-200 dark:border-[#222733]">
+          <div className="relative z-10 w-64 border-r border-slate-200 dark:border-[#1E3352]">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
@@ -232,12 +232,12 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md dark:border-[#222733] dark:bg-[#12151C]/95 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md dark:border-[#1E3352] dark:bg-[#0B192E]/95 sm:px-6">
           <div className="flex flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#1A1F2B] md:hidden"
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#10223D] md:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-5 w-5" />
@@ -251,7 +251,7 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search vendor, invoice #, or filename... (press /)"
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-[#3B82F6]"
               />
             </form>
           </div>
@@ -261,12 +261,12 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
               type="button"
               onClick={() => setDark((d) => !d)}
               aria-label="Toggle color theme"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50/50 dark:border-[#222733] dark:bg-[#171B24] dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-[#1E2330]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:text-slate-900 dark:border-[#1E3352] dark:bg-[#081426] dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-white"
             >
               {dark ? (
-                <Sun className="h-3.5 w-3.5 text-amber-400" />
+                <Sun className="h-3.5 w-3.5 text-slate-300" />
               ) : (
-                <Moon className="h-3.5 w-3.5 text-blue-600" />
+                <Moon className="h-3.5 w-3.5 text-slate-500" />
               )}
               <span className="hidden sm:inline">
                 {dark ? "White" : "Dark"}

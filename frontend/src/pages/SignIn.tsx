@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Landmark,
   Loader2,
   LogIn,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { signIn, signUp, startSandbox, User } from "../api/client";
+import { AuditShowcasePanel } from "../components/auth/AuditShowcasePanel";
 
 interface SignInProps {
   onSignedIn: (user: User) => void;
@@ -61,16 +63,28 @@ function useTypewriter(phrases: string[]) {
   return (phrases[phraseIndex] ?? "").slice(0, charCount);
 }
 
+/**
+ * Institutional split-screen Sign-In view.
+ * - Left column: distraction-free credential surface (no background motion).
+ * - Right column: AuditShowcasePanel (hidden below lg).
+ * - Top-right corner: restrained low-profile White / Dark theme utility control.
+ */
 export function SignIn({ onSignedIn }: SignInProps) {
   const [tab, setTab] = useState<AuthTab>("signin");
   const typedCapability = useTypewriter(AUDITFLOW_CAPABILITIES);
   const [companyName, setCompanyName] = useState("");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(
+    () => localStorage.getItem("auditflow_remember_email") || ""
+  );
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(() =>
+    Boolean(localStorage.getItem("auditflow_remember_email"))
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [dark, setDark] = useState<boolean>(() => {
     const saved = localStorage.getItem("auditflow_theme");
     return saved ? saved === "dark" : false;
@@ -90,15 +104,23 @@ export function SignIn({ onSignedIn }: SignInProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setInfoNotice(null);
     setLoading(true);
     try {
+      const cleanEmail = email.trim();
+      if (rememberMe && cleanEmail) {
+        localStorage.setItem("auditflow_remember_email", cleanEmail);
+      } else {
+        localStorage.removeItem("auditflow_remember_email");
+      }
+
       const user =
         tab === "signin"
-          ? await signIn(email.trim(), password)
+          ? await signIn(cleanEmail, password)
           : await signUp({
               company_name: companyName.trim(),
               name: name.trim(),
-              email: email.trim(),
+              email: cleanEmail,
               password,
             });
       onSignedIn(user);
@@ -113,6 +135,7 @@ export function SignIn({ onSignedIn }: SignInProps) {
 
   const handleInstantWorkspace = async () => {
     setError(null);
+    setInfoNotice(null);
     setLoading(true);
     try {
       const user = await startSandbox();
@@ -126,244 +149,316 @@ export function SignIn({ onSignedIn }: SignInProps) {
     }
   };
 
-  return (
-    <div className="relative flex min-h-screen flex-col justify-center bg-white px-4 py-12 dark:bg-[#0B0D11]">
-      {/* Subtle architectural background glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 h-96 w-[44rem] -translate-x-1/2 rounded-full bg-blue-50/90 blur-3xl dark:bg-blue-600/10" />
-      </div>
+  const handleForgotPassword = () => {
+    // TODO: Wire to POST /auth/forgot-password once password-reset email flow is enabled
+    setError(null);
+    setInfoNotice(
+      "Contact your workspace Admin in Settings → Team & Roles to reset your password."
+    );
+  };
 
-      {/* Theme Toggle */}
+  const handleEnterpriseSso = () => {
+    // TODO: Wire to SAML / OIDC SSO redirect endpoint when enterprise SSO is configured
+    setError(null);
+    setInfoNotice(
+      "Enterprise SSO is available for organization workspaces. Sign in with your work email or contact your Admin."
+    );
+  };
+
+  return (
+    <div className="relative grid min-h-screen bg-white dark:bg-[#071324] lg:grid-cols-2">
+      {/* Far Top-Right Theme Utility Control */}
       <button
         type="button"
         onClick={() => setDark((d) => !d)}
         aria-label="Toggle theme"
-        className="absolute right-6 top-6 z-10 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-blue-300 hover:bg-blue-50/50 dark:border-[#222733] dark:bg-[#12151C] dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-[#171B24]"
+        className="fixed right-6 top-5 z-30 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white/90 px-2.5 py-1.5 text-xs font-medium text-slate-600 backdrop-blur-sm transition-colors duration-150 hover:border-slate-300 hover:text-slate-900 dark:border-white/15 dark:bg-[#0B1F3A]/90 dark:text-slate-300 dark:hover:border-white/25 dark:hover:text-white"
       >
         {dark ? (
-          <Sun className="h-3.5 w-3.5 text-amber-400" />
+          <Sun className="h-3.5 w-3.5 text-slate-300" />
         ) : (
-          <Moon className="h-3.5 w-3.5 text-blue-600" />
+          <Moon className="h-3.5 w-3.5 text-slate-500" />
         )}
         <span>{dark ? "White" : "Dark"}</span>
       </button>
 
-      <div className="relative z-10 mx-auto w-full max-w-[440px] space-y-6">
+      {/* Left Column: Calm, Distraction-Free Credential Panel */}
+      <div className="flex flex-col justify-between bg-white px-6 py-7 dark:bg-[#071324] sm:px-10 lg:px-14">
         {/* Brand Header */}
-        <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-600/20 dark:bg-blue-600 dark:shadow-blue-600/25">
-            <Landmark className="h-6 w-6" />
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B1F3A] text-white dark:bg-[#0F766E]">
+            <Landmark className="h-5 w-5 text-[#14B8A6] dark:text-white" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            AuditFlow
-          </h1>
-          <div className="mx-auto mt-2 flex min-h-[2.75rem] max-w-sm items-center justify-center">
-            <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
-              <span>{typedCapability}</span>
-              <span
-                aria-hidden="true"
-                className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-blue-600 align-middle dark:bg-blue-400"
-              />
-            </p>
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              AuditFlow
+            </span>
+            <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300">
+              AP Controls
+            </span>
           </div>
         </div>
 
-        {/* Auth Card */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-200/50 dark:border-[#222733] dark:bg-[#12151C] dark:shadow-black/40">
-          {/* Mode Tabs */}
-          <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50/70 p-1.5 dark:border-[#222733] dark:bg-[#0E1117]">
-            <button
-              type="button"
-              onClick={() => {
-                setTab("signin");
-                setError(null);
-              }}
-              className={`rounded-xl py-2.5 text-sm font-semibold transition-all ${
-                tab === "signin"
-                  ? "bg-white text-blue-600 shadow-xs ring-1 ring-slate-200/80 dark:bg-[#171B24] dark:text-blue-400 dark:ring-[#2A3140]"
-                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab("signup");
-                setError(null);
-              }}
-              className={`rounded-xl py-2.5 text-sm font-semibold transition-all ${
-                tab === "signup"
-                  ? "bg-white text-blue-600 shadow-xs ring-1 ring-slate-200/80 dark:bg-[#171B24] dark:text-blue-400 dark:ring-[#2A3140]"
-                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              Create account
-            </button>
+        {/* Form Container */}
+        <div className="mx-auto my-8 w-full max-w-md space-y-5">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {tab === "signin" ? "Sign in to your ledger" : "Create company workspace"}
+            </h1>
+            <div className="mt-1.5 flex min-h-[2.25rem] items-center">
+              <p className="text-xs font-medium text-[#0F766E] dark:text-[#14B8A6] sm:text-sm">
+                <span>{typedCapability}</span>
+                <span
+                  aria-hidden="true"
+                  className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-[#0F766E] align-middle dark:bg-[#14B8A6]"
+                />
+              </p>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 p-6 sm:p-7">
-            {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
+          {/* Auth Card */}
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
+            {/* Mode Tabs */}
+            <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50/70 dark:border-[#1E3352] dark:bg-[#081426]">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("signin");
+                  setError(null);
+                  setInfoNotice(null);
+                }}
+                className={`border-b-2 py-3 text-sm font-semibold transition-colors duration-150 ${
+                  tab === "signin"
+                    ? "border-[#0F766E] bg-white text-[#0F766E] dark:border-[#14B8A6] dark:bg-[#0B192E] dark:text-[#14B8A6]"
+                    : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("signup");
+                  setError(null);
+                  setInfoNotice(null);
+                }}
+                className={`border-b-2 py-3 text-sm font-semibold transition-colors duration-150 ${
+                  tab === "signup"
+                    ? "border-[#0F766E] bg-white text-[#0F766E] dark:border-[#14B8A6] dark:bg-[#0B192E] dark:text-[#14B8A6]"
+                    : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                Create account
+              </button>
+            </div>
 
-            {tab === "signup" && (
-              <>
-                <div>
-                  <label
-                    htmlFor="signup-company"
-                    className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-                  >
-                    Company Name
-                  </label>
-                  <div className="relative mt-1.5">
-                    <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <form onSubmit={handleSubmit} className="space-y-4 p-6">
+              {error && (
+                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-[#DC2626] dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {infoNotice && (
+                <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs font-medium text-[#2563EB] dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{infoNotice}</span>
+                </div>
+              )}
+
+              {tab === "signup" && (
+                <>
+                  <div>
+                    <label
+                      htmlFor="signup-company"
+                      className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
+                    >
+                      Company Name
+                    </label>
+                    <div className="relative mt-1.5">
+                      <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        id="signup-company"
+                        type="text"
+                        required
+                        minLength={2}
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        placeholder="Acme Logistics Ltd"
+                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 transition-colors duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-[#3B82F6]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="signup-name"
+                      className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
+                    >
+                      Full Name
+                    </label>
                     <input
-                      id="signup-company"
+                      id="signup-name"
                       type="text"
                       required
                       minLength={2}
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                      placeholder="Acme Logistics Ltd"
-                      className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Alex Taylor"
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 transition-colors duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-[#3B82F6]"
                     />
                   </div>
-                </div>
+                </>
+              )}
 
-                <div>
-                  <label
-                    htmlFor="signup-name"
-                    className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-                  >
-                    Full Name
-                  </label>
-                  <input
-                    id="signup-name"
-                    type="text"
-                    required
-                    minLength={2}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Alex Taylor"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
-                  />
-                </div>
-              </>
-            )}
-
-            <div>
-              <label
-                htmlFor="auth-email"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-              >
-                Work Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="auth-password"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-              >
-                Password
-              </label>
-              <div className="relative mt-1.5">
+              <div>
+                <label
+                  htmlFor="auth-email"
+                  className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
+                >
+                  Work Email
+                </label>
                 <input
-                  id="auth-password"
-                  type={showPassword ? "text" : "password"}
+                  id="auth-email"
+                  type="email"
                   required
-                  minLength={tab === "signup" ? 8 : 1}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={
-                    tab === "signup" ? "Minimum 8 characters" : "••••••••"
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-[#262C3A] dark:bg-[#0E1117] dark:text-white dark:focus:border-blue-500"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 transition-colors duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-[#3B82F6]"
                 />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="auth-password"
+                    className="block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
+                  >
+                    Password
+                  </label>
+                  {tab === "signin" && (
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      className="text-xs font-semibold text-[#2563EB] hover:underline dark:text-[#3B82F6]"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="relative mt-1.5">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={tab === "signup" ? 8 : 1}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={
+                      tab === "signup" ? "Minimum 8 characters" : "••••••••"
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-10 text-sm text-slate-900 transition-colors duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-[#3B82F6]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {tab === "signin" && (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#0F766E] focus:ring-[#2563EB] dark:border-[#1E3352] dark:bg-[#071324]"
+                  />
+                  <span>Remember my work email on this device</span>
+                </label>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F766E] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-[#0D625B] active:scale-[0.99] disabled:opacity-50 dark:bg-[#14B8A6] dark:text-[#071324] dark:hover:bg-[#0D9488]"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LogIn className="h-4 w-4" />
+                )}
+                <span>
+                  {loading
+                    ? "Signing in..."
+                    : tab === "signin"
+                      ? "Sign in"
+                      : "Create Company Workspace"}
+                </span>
+              </button>
+
+              {tab === "signin" && (
                 <button
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  onClick={handleEnterpriseSso}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 dark:border-[#1E3352] dark:bg-[#081426] dark:text-slate-200 dark:hover:bg-[#10223D]"
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  <KeyRound className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#3B82F6]" />
+                  <span>Continue with Enterprise SSO</span>
                 </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LogIn className="h-4 w-4" />
               )}
-              <span>
-                {loading
-                  ? "Signing in..."
-                  : tab === "signin"
-                    ? "Sign in to AuditFlow"
-                    : "Create Company Workspace"}
-              </span>
-            </button>
 
-            {tab === "signup" && (
-              <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
-                Invite team members and manage Reviewer &amp; Uploader permissions in Settings.
-              </p>
-            )}
-          </form>
-        </div>
+              {tab === "signup" && (
+                <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
+                  Invite team members and manage Reviewer &amp; Uploader permissions in Settings.
+                </p>
+              )}
+            </form>
+          </div>
 
-        {/* Quick Guest Workspace */}
-        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 shadow-xs dark:border-[#222733] dark:bg-[#12151C]">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-                <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Quick Workspace Access</span>
+          {/* Quick Guest Workspace */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-[#1E3352] dark:bg-[#0B192E]">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Quick Workspace Access
+                </div>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Open a private temporary workspace without creating an account.
+                </p>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Open a private temporary workspace without creating an account.
-              </p>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleInstantWorkspace}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition-colors duration-150 hover:border-[#2563EB] hover:text-[#2563EB] disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#071324] dark:text-slate-200 dark:hover:border-[#3B82F6] dark:hover:text-[#3B82F6]"
+              >
+                <span>Open Workspace</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={handleInstantWorkspace}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20"
-            >
-              <span>Open Workspace</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
           </div>
         </div>
 
+        {/* Bottom Trust Footer */}
         <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-          <ShieldCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          <ShieldCheck className="h-3.5 w-3.5 text-[#0F766E] dark:text-[#14B8A6]" />
           <span>Role-based access • Private company ledgers • Complete audit trail</span>
         </div>
       </div>
+
+      {/* Right Column: Institutional Animated Showcase */}
+      <AuditShowcasePanel />
     </div>
   );
 }

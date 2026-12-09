@@ -33,7 +33,7 @@ export function ConnectorLogo({
     case "slack":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#1E3352] dark:bg-slate-800`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <path
@@ -225,7 +225,7 @@ export function ConnectorLogo({
     case "gmail":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#1E3352] dark:bg-slate-800`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <path
@@ -269,7 +269,7 @@ export function ConnectorLogo({
     case "zoho":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-[#1E3352] dark:bg-slate-800`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <rect x="2" y="5" width="20" height="14" rx="2.5" fill="#226DB4" />
@@ -292,7 +292,7 @@ export function ConnectorLogo({
     case "google_drive":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#262C3A] dark:bg-slate-800`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-[#1E3352] dark:bg-slate-800`}
         >
           <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
             <path fill="#0066DA" d="M8.5 3L2 14.2l3.3 5.8L11.8 8.8z" />
@@ -314,7 +314,7 @@ export function ConnectorLogo({
     case "notion":
       return (
         <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-[#262C3A] dark:bg-[#12151C]`}
+          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-[#1E3352] dark:bg-[#0B192E]`}
         >
           <span className="font-serif text-base font-black text-slate-900 dark:text-white">N</span>
         </div>
