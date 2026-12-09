@@ -22,6 +22,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ from app.agent.limits import MAX_SECONDS, MAX_TOOL_CALLS
 from app.agent.tools import TOOL_REGISTRY
 from app.config import settings
 from app.db.models import AgentStep
+from app.observability.tracing import finalize_generation, record_generation
 
 logger = logging.getLogger("app.agent.investigator")
 
@@ -50,6 +52,12 @@ _EST_INPUT_USD_PER_1K_TOKENS = 0.0001
 _EST_OUTPUT_USD_PER_1K_TOKENS = 0.0004
 
 
+def _safe_int(val: Any) -> int | None:
+    if isinstance(val, int) and not isinstance(val, bool):
+        return val
+    return None
+
+
 def _estimate_call_cost_usd(messages: list[dict[str, Any]], output_text: str) -> float:
     in_chars = sum(len(str(m.get("content", ""))) for m in messages)
     out_chars = len(output_text or "")
@@ -58,15 +66,6 @@ def _estimate_call_cost_usd(messages: list[dict[str, Any]], output_text: str) ->
     return (in_tokens / 1000.0) * _EST_INPUT_USD_PER_1K_TOKENS + (
         out_tokens / 1000.0
     ) * _EST_OUTPUT_USD_PER_1K_TOKENS
-
-
-_PROMPT = (
-    Path(__file__).resolve().parents[1] / "prompts" / "v1" / "investigate.md"
-).read_text(encoding="utf-8")
-
-LLMCall = Callable[[list[dict[str, str]]], str]
-
-MAX_EXECUTIONS_PER_SIGNATURE = 2
 
 
 def _format_flags(flags: list[dict[str, Any]]) -> str:
@@ -109,6 +108,9 @@ def _record_agent_step(
     tool_name: str,
     args: dict[str, Any],
     result: dict[str, Any],
+    *,
+    duration_ms: int | None = None,
+    cost_usd: float | None = None,
 ) -> None:
     summary = json.dumps(result, default=str)[:500]
     db.add(
@@ -118,6 +120,8 @@ def _record_agent_step(
             tool_name=tool_name,
             arguments=args,
             result_summary=summary,
+            duration_ms=duration_ms,
+            cost_usd=Decimal(f"{cost_usd:.6f}") if cost_usd is not None else None,
         )
     )
     db.commit()
@@ -139,12 +143,36 @@ def _default_gemini_call(messages: list[dict[str, str]]) -> str:
         system_instruction=system,
         temperature=0.0,
     )
-    resp = client.models.generate_content(
+    with record_generation(
+        name="investigator.gemini",
         model=settings.gemini_model,
-        contents=contents,
-        config=config,
-    )
-    return resp.text or ""
+        input_data={"messages_count": len(contents), "last_message": str(messages[-1].get("content", ""))[:1200] if messages else ""},
+        model_parameters={"temperature": 0.0},
+    ) as gen:
+        try:
+            resp = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=contents,
+                config=config,
+            )
+            out_text = resp.text or ""
+            usage = getattr(resp, "usage_metadata", None)
+            in_tok = _safe_int(getattr(usage, "prompt_token_count", None))
+            out_tok = _safe_int(getattr(usage, "candidates_token_count", None))
+            tot_tok = _safe_int(getattr(usage, "total_token_count", None))
+            cost = _estimate_call_cost_usd(messages, out_text)
+            finalize_generation(
+                gen,
+                output=out_text[:1200],
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                total_tokens=tot_tok,
+                cost_usd=cost,
+            )
+            return out_text
+        except Exception as exc:
+            finalize_generation(gen, output=None, level="ERROR", status_message=str(exc))
+            raise
 
 
 def run_investigator(
@@ -202,6 +230,7 @@ def run_investigator(
                 actions, messages, executions, step, False,
             )
 
+        turn_start = time.perf_counter()
         try:
             raw = llm_call(messages)
         except Exception as exc:
@@ -210,7 +239,8 @@ def run_investigator(
                 f"Investigator LLM call failed: {exc}",
                 actions, messages, executions, step, False,
             )
-        spent_usd += _estimate_call_cost_usd(messages, raw)
+        turn_cost = _estimate_call_cost_usd(messages, raw)
+        spent_usd += turn_cost
 
         decision = _parse_decision(raw)
         if decision is None:
@@ -250,12 +280,22 @@ def run_investigator(
                 logger.warning("Tool %s raised: %s", tool_name, exc)
                 result = {"status": "error", "error": str(exc)}
 
+        turn_ms = int((time.perf_counter() - turn_start) * 1000)
         executions[sig] = executions.get(sig, 0) + 1
         step += 1
         actions.append(
             {"step": step, "tool": tool_name, "args": args, "status": result.get("status")}
         )
-        _record_agent_step(db, record_id, step, tool_name, args, result)
+        _record_agent_step(
+            db,
+            record_id,
+            step,
+            tool_name,
+            args,
+            result,
+            duration_ms=turn_ms,
+            cost_usd=turn_cost,
+        )
         messages.append({"role": "assistant", "content": raw})
 
         if result.get("status") == "pause_needed":

@@ -168,6 +168,126 @@ export interface PipelineOverview {
   }>;
 }
 
+export interface PipelineOverview {
+  total_records: number;
+  by_status: Record<string, number>;
+  steps: Array<{
+    step: string;
+    started: number;
+    finished: number;
+    failed: number;
+    avg_duration_ms: number | null;
+  }>;
+}
+
+export interface SystemMetrics {
+  observability: {
+    langfuse_enabled: boolean;
+    langfuse_host: string;
+    input_masking_enabled: boolean;
+    structured_logging: boolean;
+    environment: string;
+    app_version: string;
+  };
+  quality: {
+    total_records: number;
+    by_status: Record<string, number>;
+    flagged_records: number;
+    second_reader_flagged: number;
+    second_reader_catch_rate: number | null;
+    extra_reviews_from_second_reader: number;
+    duplicate_blocks: number;
+    flags_by_rule: Record<string, number>;
+    human_correction_rate: number | null;
+    corrections_by_field: Record<string, number>;
+    flag_precision: number | null;
+    silent_error_rate: number | null;
+    safety_catch_rate: number | null;
+    routing_accuracy: number | null;
+  };
+  operations: {
+    auto_approved_count: number;
+    approved_count: number;
+    rejected_count: number;
+    pending_review_count: number;
+    auto_approve_rate: number | null;
+    review_rate: number | null;
+    time_to_approval_median_sec: number | null;
+    time_to_approval_p95_sec: number | null;
+    stage_latency: Record<
+      string,
+      {
+        count: number;
+        started: number;
+        finished: number;
+        failed: number;
+        avg_ms: number | null;
+        median_ms: number | null;
+        p95_ms: number | null;
+      }
+    >;
+    total_cost_usd: number;
+    avg_cost_per_doc_usd: number;
+    investigator: {
+      investigated_records: number;
+      total_tool_calls: number;
+      avg_tool_calls_per_doc: number;
+      questions_asked: number;
+      questions_per_investigated_doc: number;
+      total_cost_usd: number;
+      avg_cost_per_doc_usd: number;
+    };
+  };
+  decisions: {
+    total_decisions: number;
+    reviewed_records: number;
+    mix: Record<string, number>;
+    avg_modify_rounds: number;
+  };
+  connectors: {
+    total_attempts: number;
+    success_count: number;
+    failed_count: number;
+    success_rate: number | null;
+    by_connector: Record<
+      string,
+      { total: number; success: number; failed: number }
+    >;
+    xero_total_match_rate: number | null;
+  };
+  chat: {
+    threads_count: number;
+    messages_count: number;
+    feedback_up: number;
+    feedback_down: number;
+    thumbs_up_rate: number | null;
+  };
+  exports: {
+    total_exports: number;
+    completed_exports: number;
+    failed_exports: number;
+    success_rate: number | null;
+  };
+  exam: {
+    file: string;
+    generated_at: string | null;
+    mode: string | null;
+    split: string | null;
+    doc_count: number;
+    silent_error_rate: number | null;
+    safety_catch_rate: number | null;
+    routing_accuracy: number | null;
+    all_fields_accuracy: number | null;
+    false_alarm_rate: number | null;
+    field_accuracy: Record<string, number>;
+  } | null;
+  aux_evals: {
+    retrieval: Record<string, unknown> | null;
+    chat: Record<string, unknown> | null;
+    investigator: Record<string, unknown> | null;
+  };
+}
+
 export interface BatchSummary {
   id: string;
   uploaded_by: string;
@@ -209,7 +329,8 @@ export type ConnectorType =
   | "box"
   | "freshbooks"
   | "teams"
-  | "airtable";
+  | "airtable"
+  | "zoho_mail";
 
 export interface ConnectorInfo {
   connector_type: ConnectorType;
@@ -225,6 +346,35 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+function apiNetworkError(path: string, cause: unknown): Error {
+  if (cause instanceof Error && cause.name === "AbortError") {
+    return cause;
+  }
+
+  const requestUrl = `${API_URL}${path}`;
+  let endpoint = requestUrl;
+  try {
+    const url = new URL(requestUrl);
+    endpoint = `${url.origin}${url.pathname}`;
+  } catch {
+    endpoint = `${API_URL}${path.split("?")[0]}`;
+  }
+
+  const frontendOrigin =
+    typeof window === "undefined"
+      ? "unknown frontend origin"
+      : window.location.origin;
+  const browserDetail =
+    cause instanceof Error && cause.message
+      ? ` Browser detail: ${cause.message}`
+      : "";
+
+  return new ApiError(
+    `No response from API endpoint ${endpoint} (frontend: ${frontendOrigin}). Verify VITE_API_URL, backend reachability, and CORS_ORIGINS.${browserDetail}`,
+    0
+  );
 }
 
 export function getStoredToken(): string | null {
@@ -261,14 +411,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
+  const requestUrl = `${API_URL}${path}`;
   let resp: Response;
   try {
-    resp = await fetch(`${API_URL}${path}`, { ...init, headers });
-  } catch {
-    throw new ApiError(
-      "Could not reach the server. It may be waking up—please wait a moment and try again.",
-      0
-    );
+    resp = await fetch(requestUrl, { ...init, headers });
+  } catch (error) {
+    throw apiNetworkError(path, error);
   }
 
   if (resp.status === 401) {
@@ -442,6 +590,38 @@ export async function pushRecordToXero(
   });
 }
 
+export async function pushRecordToNotion(
+  recordId: string
+): Promise<ConnectorActionResult> {
+  return request<ConnectorActionResult>(`/records/${recordId}/push/notion`, {
+    method: "POST",
+  });
+}
+
+export async function pushRecordToAirtable(
+  recordId: string
+): Promise<ConnectorActionResult> {
+  return request<ConnectorActionResult>(`/records/${recordId}/push/airtable`, {
+    method: "POST",
+  });
+}
+
+export async function pushRecordToZohoBooks(
+  recordId: string
+): Promise<ConnectorActionResult> {
+  return request<ConnectorActionResult>(`/records/${recordId}/push/zoho_books`, {
+    method: "POST",
+  });
+}
+
+export async function pushRecordToFreshBooks(
+  recordId: string
+): Promise<ConnectorActionResult> {
+  return request<ConnectorActionResult>(`/records/${recordId}/push/freshbooks`, {
+    method: "POST",
+  });
+}
+
 export type OAuthConnectorProvider =
   | "slack"
   | "sheets"
@@ -458,7 +638,8 @@ export type OAuthConnectorProvider =
   | "box"
   | "freshbooks"
   | "teams"
-  | "airtable";
+  | "airtable"
+  | "zoho_mail";
 
 export async function fetchComposioStatus(): Promise<{
   configured: boolean;
@@ -496,7 +677,15 @@ export interface ConnectorSyncResult {
 }
 
 export async function syncConnector(
-  provider: "microsoft" | "dropbox",
+  provider:
+    | "microsoft"
+    | "dropbox"
+    | "gmail"
+    | "outlook"
+    | "onedrive"
+    | "google_drive"
+    | "box"
+    | "zoho_mail",
   source = "all"
 ): Promise<ConnectorSyncResult> {
   const qs = source !== "all" ? `?source=${source}` : "";
@@ -551,7 +740,13 @@ export async function fetchRecordDocumentUrl(recordId: string): Promise<{
   const headers: Record<string, string> = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const resp = await fetch(`${API_URL}/records/${recordId}/document`, { headers });
+  const path = `/records/${recordId}/document`;
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_URL}${path}`, { headers });
+  } catch (error) {
+    throw apiNetworkError(path, error);
+  }
   if (!resp.ok) {
     throw new ApiError("Could not load original document preview.", resp.status);
   }
@@ -581,16 +776,22 @@ export function subscribeRecordEvents(
 ): () => void {
   const controller = new AbortController();
   const token = getStoredToken();
+  const path = `/records/${recordId}/events?stream=true`;
 
   (async () => {
     try {
-      const resp = await fetch(`${API_URL}/records/${recordId}/events?stream=true`, {
-        headers: {
-          Accept: "text/event-stream",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        signal: controller.signal,
-      });
+      let resp: Response;
+      try {
+        resp = await fetch(`${API_URL}${path}`, {
+          headers: {
+            Accept: "text/event-stream",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw apiNetworkError(path, error);
+      }
       if (!resp.ok || !resp.body) {
         throw new ApiError("Could not connect to live event stream.", resp.status);
       }
@@ -633,6 +834,10 @@ export function subscribeRecordEvents(
 
 export async function fetchPipelineOverview(): Promise<PipelineOverview> {
   return request<PipelineOverview>("/pipeline/overview");
+}
+
+export async function fetchMetrics(): Promise<SystemMetrics> {
+  return request<SystemMetrics>("/metrics");
 }
 
 export async function fetchAuditEvents(params?: {
@@ -826,12 +1031,18 @@ export function streamChatMessage(
         body = JSON.stringify({ message: payload.message, stream: true });
       }
 
-      const resp = await fetch(`${API_URL}/chat/threads/${threadId}/messages`, {
-        method: "POST",
-        headers,
-        body,
-        signal: controller.signal,
-      });
+      const path = `/chat/threads/${threadId}/messages`;
+      let resp: Response;
+      try {
+        resp = await fetch(`${API_URL}${path}`, {
+          method: "POST",
+          headers,
+          body,
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw apiNetworkError(path, error);
+      }
 
       if (resp.status === 401) {
         clearSession();
@@ -1067,7 +1278,12 @@ async function downloadAuthenticatedFile(
   const headers: Record<string, string> = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const resp = await fetch(`${API_URL}${path}`, { headers });
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_URL}${path}`, { headers });
+  } catch (error) {
+    throw apiNetworkError(path, error);
+  }
   if (!resp.ok) {
     let detail = `Download failed (${resp.status})`;
     try {

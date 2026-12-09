@@ -15,6 +15,7 @@ import httpx
 from groq import Groq
 
 from app.config import settings
+from app.observability.tracing import finalize_generation, record_generation
 from app.schemas import EvidenceQuote, Invoice
 
 logger = logging.getLogger("app.second_read")
@@ -23,6 +24,12 @@ _PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "v1" / "second_
 _PROMPT = _PROMPT_PATH.read_text(encoding="utf-8")
 PROMPT_VERSION = "v1"
 MODEL_ID = settings.second_reader_model
+
+
+def _safe_int(val: Any) -> int | None:
+    if isinstance(val, int) and not isinstance(val, bool):
+        return val
+    return None
 
 
 def _client() -> Groq | None:
@@ -51,8 +58,15 @@ def _parse_response(text: str) -> tuple[Invoice | None, dict[str, EvidenceQuote]
 
     # Fix 1 made EvidenceQuote accept quote=None, so this try/except no longer
     # drops values when the quote is missing. Value is preserved for comparison.
-    for field in ("vendor", "invoice_number", "invoice_date", "currency",
-                  "subtotal", "tax", "total"):
+    for field in (
+        "vendor",
+        "invoice_number",
+        "invoice_date",
+        "currency",
+        "subtotal",
+        "tax",
+        "total",
+    ):
         item = data.get(field)
         if isinstance(item, dict):
             try:
@@ -78,10 +92,12 @@ def _parse_response(text: str) -> tuple[Invoice | None, dict[str, EvidenceQuote]
                 continue
             if isinstance(item.get("value"), dict):
                 item = item["value"]
-            line_items_clean.append({
-                k: _unwrap(item.get(k))
-                for k in ("description", "quantity", "unit_price", "amount")
-            })
+            line_items_clean.append(
+                {
+                    k: _unwrap(item.get(k))
+                    for k in ("description", "quantity", "unit_price", "amount")
+                }
+            )
     flat_data["line_items"] = line_items_clean
 
     try:
@@ -97,74 +113,127 @@ def _call_groq(document_text: str, model: str) -> str | None:
     client = _client()
     if not client:
         return None
-    try:
-        resp = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": _PROMPT},
-                {"role": "user", "content": f"Document text:\n\n{document_text}"},
-            ],
-            temperature=0.0,
-            response_format={"type": "json_object"},
-        )
-        return resp.choices[0].message.content or ""
-    except Exception as exc:
-        logger.warning("Groq (%s) failed: %s", model, exc)
-        return None
+    with record_generation(
+        name="reader2.groq",
+        model=model,
+        input_data={"text_preview": (document_text or "")[:1500]},
+        model_parameters={"temperature": 0.0, "response_format": "json_object"},
+        metadata={"provider": "groq", "prompt_version": PROMPT_VERSION},
+    ) as gen:
+        try:
+            resp = client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": _PROMPT},
+                    {"role": "user", "content": f"Document text:\n\n{document_text}"},
+                ],
+                temperature=0.0,
+                response_format={"type": "json_object"},
+            )
+            content = resp.choices[0].message.content or ""
+            usage = getattr(resp, "usage", None)
+            finalize_generation(
+                gen,
+                output=content[:1500],
+                input_tokens=_safe_int(getattr(usage, "prompt_tokens", None)),
+                output_tokens=_safe_int(getattr(usage, "completion_tokens", None)),
+                total_tokens=_safe_int(getattr(usage, "total_tokens", None)),
+            )
+            return content
+        except Exception as exc:
+            finalize_generation(gen, output=None, level="ERROR", status_message=str(exc))
+            logger.warning("Groq (%s) failed: %s", model, exc)
+            return None
 
 
 def _call_nvidia(document_text: str) -> str | None:
     if not settings.nvidia_nim_api_key:
         return None
-    try:
-        url = f"{settings.nvidia_nim_base_url.rstrip('/')}/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {settings.nvidia_nim_api_key}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "model": settings.nvidia_nim_model,
-            "messages": [
-                {"role": "system", "content": _PROMPT},
-                {"role": "user", "content": f"Document text:\n\n{document_text}"},
-            ],
-            "temperature": 0.0,
-            "response_format": {"type": "json_object"},
-        }
-        with httpx.Client(timeout=90.0) as http_client:
-            r = http_client.post(url, headers=headers, json=payload)
-            r.raise_for_status()
-            return r.json()["choices"][0]["message"]["content"]
-    except Exception as exc:
-        logger.warning("NVIDIA NIM fallback failed: %s", exc)
-        return None
+    with record_generation(
+        name="reader2.nvidia",
+        model=settings.nvidia_nim_model,
+        input_data={"text_preview": (document_text or "")[:1500]},
+        model_parameters={"temperature": 0.0, "response_format": "json_object"},
+        metadata={"provider": "nvidia", "prompt_version": PROMPT_VERSION},
+    ) as gen:
+        try:
+            url = f"{settings.nvidia_nim_base_url.rstrip('/')}/chat/completions"
+            headers = {
+                "Authorization": f"Bearer {settings.nvidia_nim_api_key}",
+                "Content-Type": "application/json",
+            }
+            payload = {
+                "model": settings.nvidia_nim_model,
+                "messages": [
+                    {"role": "system", "content": _PROMPT},
+                    {"role": "user", "content": f"Document text:\n\n{document_text}"},
+                ],
+                "temperature": 0.0,
+                "response_format": {"type": "json_object"},
+            }
+            with httpx.Client(timeout=90.0) as http_client:
+                r = http_client.post(url, headers=headers, json=payload)
+                r.raise_for_status()
+                body = r.json()
+                content = body["choices"][0]["message"]["content"]
+                usage = body.get("usage") or {}
+                finalize_generation(
+                    gen,
+                    output=(content or "")[:1500],
+                    input_tokens=_safe_int(usage.get("prompt_tokens")),
+                    output_tokens=_safe_int(usage.get("completion_tokens")),
+                    total_tokens=_safe_int(usage.get("total_tokens")),
+                )
+                return content
+        except Exception as exc:
+            finalize_generation(gen, output=None, level="ERROR", status_message=str(exc))
+            logger.warning("NVIDIA NIM fallback failed: %s", exc)
+            return None
 
 
 def _call_openrouter(document_text: str) -> str | None:
     if not settings.openrouter_api_key:
         return None
-    try:
-        url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {settings.openrouter_api_key}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "model": settings.openrouter_model,
-            "messages": [
-                {"role": "system", "content": _PROMPT},
-                {"role": "user", "content": f"Document text:\n\n{document_text}"},
-            ],
-            "temperature": 0.0,
-            "response_format": {"type": "json_object"},
-        }
-        with httpx.Client(timeout=30.0) as http_client:
-            r = http_client.post(url, headers=headers, json=payload)
-            r.raise_for_status()
-            return r.json()["choices"][0]["message"]["content"]
-    except Exception as exc:
-        logger.warning("OpenRouter fallback failed: %s", exc)
-        return None
+    with record_generation(
+        name="reader2.openrouter",
+        model=settings.openrouter_model,
+        input_data={"text_preview": (document_text or "")[:1500]},
+        model_parameters={"temperature": 0.0, "response_format": "json_object"},
+        metadata={"provider": "openrouter", "prompt_version": PROMPT_VERSION},
+    ) as gen:
+        try:
+            url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
+            headers = {
+                "Authorization": f"Bearer {settings.openrouter_api_key}",
+                "Content-Type": "application/json",
+            }
+            payload = {
+                "model": settings.openrouter_model,
+                "messages": [
+                    {"role": "system", "content": _PROMPT},
+                    {"role": "user", "content": f"Document text:\n\n{document_text}"},
+                ],
+                "temperature": 0.0,
+                "response_format": {"type": "json_object"},
+            }
+            with httpx.Client(timeout=30.0) as http_client:
+                r = http_client.post(url, headers=headers, json=payload)
+                r.raise_for_status()
+                body = r.json()
+                content = body["choices"][0]["message"]["content"]
+                usage = body.get("usage") or {}
+                finalize_generation(
+                    gen,
+                    output=(content or "")[:1500],
+                    input_tokens=_safe_int(usage.get("prompt_tokens")),
+                    output_tokens=_safe_int(usage.get("completion_tokens")),
+                    total_tokens=_safe_int(usage.get("total_tokens")),
+                )
+                return content
+        except Exception as exc:
+            finalize_generation(gen, output=None, level="ERROR", status_message=str(exc))
+            logger.warning("OpenRouter fallback failed: %s", exc)
+            return None
 
 
 def second_read(document_text: str) -> tuple[Invoice | None, dict[str, EvidenceQuote], str]:

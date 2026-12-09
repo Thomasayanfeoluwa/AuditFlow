@@ -23,8 +23,12 @@ import {
   fetchRecordEvents,
   fetchRecordPending,
   fetchRecords,
+  pushRecordToAirtable,
+  pushRecordToFreshBooks,
   pushRecordToQuickBooks,
+  pushRecordToNotion,
   pushRecordToXero,
+  pushRecordToZohoBooks,
   submitDecision,
   submitInvestigatorAnswer,
   triggerBlobDownload,
@@ -84,6 +88,9 @@ export function Review({ user }: ReviewProps) {
   const [submitting, setSubmitting] = useState(false);
   const [pushingXero, setPushingXero] = useState(false);
   const [pushingQB, setPushingQB] = useState(false);
+  const [pushingDestination, setPushingDestination] = useState<
+    "notion" | "airtable" | "zoho_books" | "freshbooks" | null
+  >(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -322,6 +329,44 @@ export function Review({ user }: ReviewProps) {
     });
   } finally {
     setPushingQB(false);
+  }
+};
+
+const handlePushDestination = async (
+  destination: "notion" | "airtable" | "zoho_books" | "freshbooks"
+) => {
+  if (!activeId) return;
+  setPushingDestination(destination);
+  setFeedback(null);
+  try {
+    const push =
+      destination === "notion"
+        ? pushRecordToNotion
+        : destination === "airtable"
+          ? pushRecordToAirtable
+          : destination === "zoho_books"
+            ? pushRecordToZohoBooks
+            : pushRecordToFreshBooks;
+    const res = await push(activeId);
+    await refreshAll();
+    setFeedback({
+      type: res.ok ? "success" : "error",
+      text:
+        res.error_message ||
+        (res.status === "skipped"
+          ? `This invoice was already sent to ${destination}.`
+          : `${destination} ${res.ok ? "delivery succeeded." : "delivery failed."}`),
+    });
+  } catch (err) {
+    setFeedback({
+      type: "error",
+      text:
+        err instanceof Error
+          ? err.message
+          : `${destination} delivery failed.`,
+    });
+  } finally {
+    setPushingDestination(null);
   }
 };
 
@@ -683,6 +728,63 @@ const handleDownloadPdf = async () => {
                             <UploadCloud className="h-3.5 w-3.5" />
                           )}
                           <span>Push to QuickBooks</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={pushingDestination !== null}
+                          onClick={() => handlePushDestination("notion")}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200 dark:hover:bg-[#162D4F]"
+                        >
+                          {pushingDestination === "notion" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UploadCloud className="h-3.5 w-3.5" />
+                          )}
+                          <span>Push to Notion</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={pushingDestination !== null}
+                          onClick={() => handlePushDestination("airtable")}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200 dark:hover:bg-[#162D4F]"
+                        >
+                          {pushingDestination === "airtable" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UploadCloud className="h-3.5 w-3.5" />
+                          )}
+                          <span>Push to Airtable</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={pushingDestination !== null}
+                          onClick={() => handlePushDestination("zoho_books")}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200 dark:hover:bg-[#162D4F]"
+                        >
+                          {pushingDestination === "zoho_books" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UploadCloud className="h-3.5 w-3.5" />
+                          )}
+                          <span>Push to Zoho Books</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={pushingDestination !== null}
+                          onClick={() => handlePushDestination("freshbooks")}
+                          title="Configured as bill: creates an unpaid FreshBooks bill. Configured as expense: creates a FreshBooks expense."
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200 dark:hover:bg-[#162D4F]"
+                        >
+                          {pushingDestination === "freshbooks" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UploadCloud className="h-3.5 w-3.5" />
+                          )}
+                          <span>Push to FreshBooks</span>
                         </button>
                       </>
                     )}

@@ -6,14 +6,19 @@ import {
   AlertCircle,
   BarChart3,
   CheckCircle2,
+  Clock,
+  Coins,
   Cpu,
   Download,
   Loader2,
   Plug,
+  RefreshCw,
+  ShieldCheck,
   TrendingUp,
 } from "lucide-react";
 import {
   fetchConnectors,
+  fetchMetrics,
   fetchPipelineOverview,
   fetchPlotCatalog,
   generatePlots,
@@ -41,6 +46,24 @@ const CONNECTOR_LABELS: Record<string, string> = {
   airtable: "Airtable",
 };
 
+function formatPct(ratio: number | null | undefined, digits = 1): string {
+  if (ratio === null || ratio === undefined) return "—";
+  return `${(ratio * 100).toFixed(digits)}%`;
+}
+
+function formatDurationSec(sec: number | null | undefined): string {
+  if (sec === null || sec === undefined) return "—";
+  if (sec < 60) return `${sec.toFixed(1)}s`;
+  const mins = sec / 60;
+  if (mins < 60) return `${mins.toFixed(1)}m`;
+  return `${(mins / 60).toFixed(1)}h`;
+}
+
+function formatUsd(val: number | null | undefined): string {
+  if (val === null || val === undefined) return "$0.0000";
+  return `$${val.toFixed(4)}`;
+}
+
 export function Dashboard() {
   const user = getStoredUser();
   const isAdmin = user?.role === "admin";
@@ -53,6 +76,11 @@ export function Dashboard() {
   const overviewQuery = useQuery({
     queryKey: ["dashboard-overview"],
     queryFn: fetchPipelineOverview,
+  });
+
+  const metricsQuery = useQuery({
+    queryKey: ["dashboard-metrics"],
+    queryFn: fetchMetrics,
   });
 
   const catalogQuery = useQuery({
@@ -82,6 +110,7 @@ export function Dashboard() {
   };
 
   const ov = overviewQuery.data;
+  const m = metricsQuery.data;
   const total = ov?.total_records || 0;
   const autoCount = ov?.by_status.auto_approved || 0;
   const approvedCount = (ov?.by_status.approved || 0) + autoCount;
@@ -99,6 +128,14 @@ export function Dashboard() {
       : catalog.filter((c) => c.group === groupFilter);
 
   const enabledConnectors = (connectorsQuery.data || []).filter((c) => c.enabled);
+
+  const stageEntries = m ? Object.entries(m.operations.stage_latency) : [];
+  const correctionEntries = m
+    ? Object.entries(m.quality.corrections_by_field).sort((a, b) => b[1] - a[1])
+    : [];
+  const examFieldEntries = m?.exam
+    ? Object.entries(m.exam.field_accuracy)
+    : [];
 
   return (
     <div className="space-y-6">
@@ -199,6 +236,262 @@ export function Dashboard() {
             Flagged or held for verification
           </div>
         </div>
+      </div>
+
+      {/* Observability, Accuracy & Cost Panel */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Observability, Quality &amp; Cost Metrics
+              </h2>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Live database metrics, human corrections, stage latencies, and latest exam gate scores.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {m && (
+              <>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                    m.observability.langfuse_enabled
+                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+                      : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {m.observability.langfuse_enabled
+                    ? "LangFuse Tracing On"
+                    : "LangFuse Keys Not Set"}
+                </span>
+                <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-[#10223D] dark:text-slate-300">
+                  Input Masking: {m.observability.input_masking_enabled ? "On" : "Off"}
+                </span>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => metricsQuery.refetch()}
+              disabled={metricsQuery.isFetching}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200 dark:hover:bg-[#162D4F]"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${metricsQuery.isFetching ? "animate-spin" : ""}`}
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        {metricsQuery.isLoading ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="h-24 animate-pulse rounded-lg bg-slate-100 dark:bg-[#071324]"
+              />
+            ))}
+          </div>
+        ) : metricsQuery.isError || !m ? (
+          <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+            Could not load system metrics right now. Click Refresh to retry.
+          </div>
+        ) : (
+          <div className="mt-5 space-y-5">
+            {/* 6 Headline Observability Cards */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Silent Error Rate (Exam)
+                </div>
+                <div
+                  className={`mt-1.5 text-2xl font-bold tabular-nums ${
+                    m.quality.silent_error_rate === 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {formatPct(m.quality.silent_error_rate)}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Safety catch: {formatPct(m.quality.safety_catch_rate)} · Routing:{" "}
+                  {formatPct(m.quality.routing_accuracy)}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Second-Reader Catch Rate
+                </div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  {formatPct(m.quality.second_reader_catch_rate)}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {m.quality.second_reader_flagged} flagged by R14 (
+                  {m.quality.extra_reviews_from_second_reader} caught only by Reader 2)
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Human Correction Rate
+                </div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  {formatPct(m.quality.human_correction_rate)}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {m.decisions.reviewed_records} reviewed · avg{" "}
+                  {m.decisions.avg_modify_rounds} modify rounds
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  <span>Time to Approval</span>
+                  <Clock className="h-3.5 w-3.5 text-blue-500" />
+                </div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  {formatDurationSec(m.operations.time_to_approval_median_sec)}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Median · p95:{" "}
+                  {formatDurationSec(m.operations.time_to_approval_p95_sec)}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  <span>Avg AI Cost / Doc</span>
+                  <Coins className="h-3.5 w-3.5 text-amber-500" />
+                </div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  {formatUsd(m.operations.avg_cost_per_doc_usd)}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Total recorded: {formatUsd(m.operations.total_cost_usd)} ·{" "}
+                  {m.operations.investigator.avg_tool_calls_per_doc} agent calls/doc
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1E3352] dark:bg-[#071324]/60">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Delivery &amp; Chat Health
+                </div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  {formatPct(m.connectors.success_rate)}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {m.connectors.success_count}/{m.connectors.total_attempts} deliveries ·
+                  Chat thumbs-up: {formatPct(m.chat.thumbs_up_rate)}
+                </div>
+              </div>
+            </div>
+
+            {/* Stage Latency & Exam / Field Breakdown */}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 p-3.5 dark:border-[#1E3352]">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Pipeline Stage Latency (ms)
+                </h3>
+                {stageEntries.length === 0 ? (
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    No completed pipeline steps recorded in this workspace yet.
+                  </p>
+                ) : (
+                  <div className="mt-2.5 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-[11px] text-slate-500 dark:border-[#1E3352] dark:text-slate-400">
+                          <th className="py-1.5 pr-3 font-semibold">Step</th>
+                          <th className="py-1.5 pr-3 font-semibold">Runs</th>
+                          <th className="py-1.5 pr-3 font-semibold">Median</th>
+                          <th className="py-1.5 pr-3 font-semibold">p95</th>
+                          <th className="py-1.5 font-semibold">Failed</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-[#1E3352]/60">
+                        {stageEntries.map(([step, st]) => (
+                          <tr key={step}>
+                            <td className="py-1.5 pr-3 font-medium text-slate-800 dark:text-slate-200">
+                              {step}
+                            </td>
+                            <td className="py-1.5 pr-3 tabular-nums text-slate-600 dark:text-slate-300">
+                              {st.finished}
+                            </td>
+                            <td className="py-1.5 pr-3 tabular-nums text-slate-600 dark:text-slate-300">
+                              {st.median_ms !== null ? `${st.median_ms} ms` : "—"}
+                            </td>
+                            <td className="py-1.5 pr-3 tabular-nums text-slate-600 dark:text-slate-300">
+                              {st.p95_ms !== null ? `${st.p95_ms} ms` : "—"}
+                            </td>
+                            <td
+                              className={`py-1.5 tabular-nums font-semibold ${
+                                st.failed > 0
+                                  ? "text-rose-600 dark:text-rose-400"
+                                  : "text-slate-500 dark:text-slate-400"
+                              }`}
+                            >
+                              {st.failed}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-lg border border-slate-200 p-3.5 dark:border-[#1E3352]">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Latest Exam Field Accuracy &amp; Human Edits
+                </h3>
+                {examFieldEntries.length === 0 && correctionEntries.length === 0 ? (
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    Run <code className="rounded bg-slate-100 px-1 dark:bg-[#10223D]">python -m eval.run_eval</code>{" "}
+                    or submit human edits to populate field metrics.
+                  </p>
+                ) : (
+                  <div className="mt-2.5 space-y-3">
+                    {examFieldEntries.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {examFieldEntries.map(([field, acc]) => (
+                          <span
+                            key={field}
+                            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-[#1E3352] dark:bg-[#071324] dark:text-slate-300"
+                          >
+                            {field}:{" "}
+                            <strong className="text-slate-900 dark:text-white">
+                              {formatPct(acc)}
+                            </strong>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {correctionEntries.length > 0 && (
+                      <div className="text-xs text-slate-600 dark:text-slate-300">
+                        <span className="font-semibold">Most edited fields: </span>
+                        {correctionEntries
+                          .slice(0, 5)
+                          .map(([field, cnt]) => `${field} (${cnt})`)
+                          .join(", ")}
+                      </div>
+                    )}
+                    {m.exam && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Exam run: {m.exam.file} ({m.exam.doc_count} docs, mode:{" "}
+                        {m.exam.mode || "—"}, split: {m.exam.split || "—"})
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Generated Charts Grid */}

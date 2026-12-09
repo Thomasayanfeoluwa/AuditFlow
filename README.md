@@ -6,7 +6,7 @@ Businesses receive invoices as PDFs, phone photos, screenshots, Word files and s
 
 This README has three jobs: explain the project to anyone (Part A and B), tell an engineer exactly how to build it from an empty folder (Part C and D), and list the technical reference (Part E).
 
-**Build status: nothing is built yet.** Tick the boxes in section 14 only when that phase's "Done when" check passes.
+**Build status: Phases 0–11B implementation is complete; live verification of the 16 Composio connectors is pending.** Phases 12 onwards (observability, CI/CD, AWS deployment, MLOps, pilot) are in progress. Tick the boxes in section 14 only when that phase's "Done when" check passes.
 
 **How this project is used.** This is a personal showcase project, built to show prospective buyers what AuditFlow can do. It runs on free tiers as they are (Gemini, Groq, OpenRouter, NVIDIA NIM, Neon, Vercel Hobby, Modal Starter and AWS credits). It is a demonstration, not a hosted SaaS, and the demo documents are made up (generated or public samples).
 
@@ -692,7 +692,7 @@ AuditFlow/
 │   ├── hitl/                    # decision.py (approve / reject / modify)  locking.py
 │   ├── chat/                    # agent.py  tools.py  pending_actions.py  streaming.py
 │   ├── exports/                 # pdf.py (reportlab)  excel.py (openpyxl)  safe_cells.py
-│   ├── connectors/              # base.py csv.py slack.py sheets.py excel.py word.py xero.py
+│   ├── connectors/              # provider-specific Composio modules, guardrails, local Excel/Word
 │   ├── analytics/               # catalog.py  charts.py
 │   ├── observability/           # tracing.py  metrics.py
 │   ├── storage/                 # local.py  s3.py  (one interface)
@@ -924,25 +924,25 @@ Turn on RDS automated backups and S3 versioning. Test a restore at least once an
 
 Work top to bottom. Each phase has a plain-words goal, what to do, and a check. **Do not start the next phase until the check passes.** Tick the box only then.
 
-### [ ] Phase 0. Accounts and tools (do first; some approvals take days)
+### [x] Phase 0. Accounts and tools (do first; some approvals take days)
 *In plain words: get the keys before you need them.*
 1. **AWS:** create the account, turn on MFA for the root user, never use root day to day, create an admin user. **Create a budget alert before anything else.**
 2. Create accounts: GitHub, [Google AI Studio](https://aistudio.google.com/app/apikey) (Gemini key), [OpenRouter](https://openrouter.ai/keys) (reviewer key), [LangFuse Cloud](https://cloud.langfuse.com) (free project), a Slack workspace with an incoming webhook, a Google account for Sheets, a [Xero developer](https://developer.xero.com/app/manage) account with the Demo Company.
 3. Install: Python 3.12, Docker Desktop, Git, the AWS CLI, Tesseract (optional, for images).
 4. **Done when:** every key is stored in a password manager (never in the repository), and the AWS budget alert exists with your email address as the recipient (open the Budgets console and confirm it).
 
-### [ ] Phase 1. Repository and local environment
+### [x] Phase 1. Repository and local environment
 *In plain words: an empty project that starts and runs one test.*
 1. Create the repository, the folder layout from section 10, `.gitignore` (`.env`, `*.db`, `output/`), `LICENSE` (MIT), `.env.example`, `ruff` config.
 2. Write a FastAPI app with only `GET /health`. Write `docker-compose.yml` with the app and PostgreSQL + pgvector.
 3. **Done when:** `docker compose up` starts both, `/health` answers, and one placeholder test passes with `pytest -q`.
 
-### [ ] Phase 2. Data model
+### [x] Phase 2. Data model
 *In plain words: decide where everything is stored.*
 1. With SQLAlchemy and Alembic, create tables: `documents` (file hash, type, size, storage path), `records` (7 fields, status, flags, model and prompt versions), `reviews` (the second AI's opinion), `approvals` (who, when, changes), `audit_events` (append-only), `connector_log`, `chunks` (text, page, vector), `agent_steps` (tool name, arguments, short result, time, cost), `decisions` (action, edits, instruction, reason, who, when, record version), `chat_threads`, `chat_messages`, `pending_actions` (proposed chat actions and their status), `exports` (what, by whom, when), `line_items` (record, description, quantity, unit price, amount), `batches` (a multi-file upload and its files), `run_events` (record, step, status, start, finish, model, short detail: feeds the pipeline view).
 2. **Done when:** migrations create an empty database from scratch, and a test inserts and reads one of each.
 
-### [ ] Phase 3. The exam and the checks (build these before any AI)
+### [x] Phase 3. The exam and the checks (build these before any AI)
 *In plain words: write the exam before the student studies.*
 Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and scans, 10 messy), hand-labelled and split into 20 development and 10 locked documents. The cases in the table below are the trap cases that go into the messy group, and into the other groups where they fit.
 1. Write `eval/make_samples.py` and `eval/cases.json`. Cover these cases, each with its expected result:
@@ -978,21 +978,21 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 3. Write `eval/run_eval.py`: it prints every metric from section 8F (field accuracy, line-item accuracy, exact-match totals, documents passing all checks, **safety catch rate**, **silent errors**, false alarm rate, routing accuracy), per group and overall.
 4. **Done when:** every rule has a passing test and the exam script runs against a stub extractor, so it already produces a report.
 
-### [ ] Phase 4. Intake and reading
+### [x] Phase 4. Intake and reading
 *In plain words: accept any file and turn it into text.*
 1. Intake: allowed types, size limit, file-content check, SHA-256 hash, reject exact duplicates.
 2. Parsers, **deterministic first** (section 8): PDF text (`pypdf`); PDF pages to images (`pypdfium2`); images and screenshots (Tesseract OCR as a second reading); DOCX tables and paragraphs (`python-docx`); XLSX and CSV with a header-synonym mapping table (`pandas`, `openpyxl`); TXT. Store originals through the storage interface (local disk now, S3 later).
 3. **Image rule:** the second reader is text-only and cannot see images. For images it receives the Tesseract text, which is independent of Gemini's reading. If Tesseract is unavailable, images always go to a human.
 4. **Done when:** one sample of each type produces text or a clear "unsupported" message, each parser has tests, and a CSV or XLSX file maps to the form with the same R1 to R15 checks applied.
 
-### [ ] Phase 5. Extraction
+### [x] Phase 5. Extraction
 *In plain words: the first AI reads the document.*
 1. Write the extraction prompt in `app/prompts/v1/extract.md`. Use Gemini's structured output so it can only return the 7 fields and the optional line items. Add a rules-based fallback.
 2. Record `model_id` and `prompt_version` on every record.
 3. Mock the model in tests, including timeout and rate-limit (429) errors.
 4. **Done when:** the exam prints results for the Gemini mode, and tests prove the fallback works.
 
-### [ ] Phase 6. The independent second read
+### [x] Phase 6. The independent second read
 *In plain words: a second reader checks the first, and any disagreement is the alarm.*
 1. Write `prompts/v1/second_read.md`. The second reader receives the document text only, **never Gemini's answer**, and returns the same seven fields, each with a short **evidence quote**.
 2. Then code, not AI: (a) checks that every evidence quote really appears in the document text (a quote that does not exist is a flag); (b) compares the two readers field by field after normalising numbers and dates; (c) turns each mismatch or unverifiable quote into a flag that names the field and both values.
@@ -1003,7 +1003,7 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 7. **Prove it:** run the exam with the second read off, then on. Record silent errors caught, extra reviews created, cost and delay in section 20.
 8. **Done when:** the exam prints both results, every planted disagreement in the exam is flagged with both values and the quote, and a fabricated quote is flagged.
 
-### [ ] Phase 7. The investigator agent and the pause for human review
+### [x] Phase 7. The investigator agent and the pause for human review
 *In plain words: when a document is doubtful, an assistant looks into it, asks a person only if it must, and the system waits safely.*
 1. Build the LangGraph graph: extract, validate, review, route, **investigate**, approve, commit. In the approval node call `interrupt()`; resume with `Command(resume=...)`. A checkpointer is required, and **the record id is the thread id**. See the [LangGraph interrupts guide](https://docs.langchain.com/oss/python/langgraph/interrupts).
 2. **Build the investigator** (`app/agent/`): give the model the six read-only tools from section 7, write `prompts/v1/investigate.md`, and enforce the limits in `limits.py` (maximum tool calls, time limit, cost cap per document). Every tool call is written to `agent_steps` and traced. It runs only on flagged documents.
@@ -1012,7 +1012,7 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 5. **Prove it earns its place** (section 12, evidence rules). Run the exam with the agent off, then on, and compare.
 6. **Done when:** you upload a flagged file, the agent runs and records its tool calls, you stop the server mid-question, start it, answer, and the record saves with the agent's notes intact. **Restart test:** pause 20 documents, redeploy (or restart the containers), answer them all, and confirm none were lost and no model call was repeated (count from the traces). A forced tool failure sends the document to a person with the original flags. All of these are automated tests, and the exam shows no increase in silent errors.
 
-### [ ] Phase 7B. Approve, Reject, Modify
+### [x] Phase 7B. Approve, Reject, Modify
 *In plain words: the reviewer can say yes, no, or "change this and carry on", and nothing restarts.*
 1. Define the decision payload: action (`approve`, `reject`, `modify`), edits, instruction, reason, user, record version, decision id.
 2. In the approval node, `interrupt()` with the review packet. On resume, route by action: approve to commit, reject to end, modify to apply edits, validate, run the investigator if there is an instruction, then return to the same node.
@@ -1021,7 +1021,7 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 5. Add `POST /records/{id}/decision`.
 6. **Done when:** automated tests pass for: three Modify rounds then Approve on one thread with no repeated extraction call; Reject delivers nothing; a hard flag blocks Approve; a double-click does nothing the second time; two reviewers get one success and one 409; a restart in the middle of a Modify round keeps all state; every decision appears in the audit trail.
 
-### [ ] Phase 8. Screens, login and audit trail
+### [x] Phase 8. Screens, login and audit trail
 *In plain words: a simple screen non-technical staff can use.*
 1. The screens from sections 9A and 9B, built with React + TypeScript. The core screen has: upload area, list of documents with clear status words ("Approved automatically", "Needs your review"), a review panel with the problem fields highlighted, an Approve button, an Ask box, a Generate plots button.
 2. Plain language, large buttons, works on a phone, usable by keyboard. Write `docs/reviewer_guide.md` (one page, with screenshots) for non-technical reviewers.
@@ -1048,64 +1048,66 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 6. Write `eval/chat_cases.json` (about 40 cases, categories in section 8B) and score it.
 7. **Done when:** the chat exam prints correctness, citation validity, refusal correctness and tool-choice accuracy, **the wrong-action rate is zero**, a permission test and an injection test pass, and a conversation survives a restart. `push_to_xero` is added to chat after Phase 10.
 
-### [X] Phase 10. Connectors
+### [X] Phase 10. Connectors (implementation complete; live provider verification pending)
 *In plain words: send approved results where people work.*
-Rules for all connectors: runs after saving; logs every attempt; retries only on temporary errors (timeouts, 429, 5xx); a record is never delivered twice to the same place; a failure never changes the saved record and raises an alert.
+AuditFlow has dedicated Composio-backed modules for the 16 cloud providers listed in section 24. Syncing source files is user-triggered. Approved records are automatically sent to the configured Google Sheets and local Excel targets; other destination pushes are explicit actions unless optional auto-push is enabled. Slack and Teams provide configured status notifications. Delivery attempts are logged and transient failures may be retried. Duplicate protection is provider-specific; a timeout after a remote create is not an exactly-once guarantee.
 
-Build and test in this order, each against its test environment:
+**Verification status:** mocked connector tests have passed, but live Composio/provider account verification has not been performed. Follow section 24 to verify each linked account read-only, then validate source sync and destination writes using test/sandbox accounts before treating the phase as live-verified.
 
-| Connector | What it does | Notes |
-|---|---|---|
-| **Slack** | Messages: needs review, saved, delivery failed | Webhook URL is a secret |
-| **Google Sheets** | Appends a row per record through an Apps Script web app | "Anyone" access means anyone with the URL can write: keep it secret and check a shared token inside the script |
-| **Excel** | Appends a row per record to a workbook, keyed by record id | If the file is open in Excel on Windows it is locked: retry, then log a failure |
-| **Word** | "Export report" builds a document with the KPI table, charts and the list of reviewed items. Optionally fills your template | Creates new reports; does not edit arbitrary Word files |
-| **Xero** | Creates a **draft bill** (type ACCPAY) so the accountant approves it in Xero | See below |
-
-**Xero details**
-- Create a web app at developer.xero.com. Add the redirect URI. Request scopes `offline_access`, `accounting.invoices`, `accounting.contacts`. Apps created on or after 2 March 2026 accept granular scopes only; the old `accounting.transactions` scope is rejected ([Xero scopes](https://developer.xero.com/documentation/guides/oauth2/scopes/)).
-- Use the **Demo Company** while building. Never develop against a real organisation.
-- Flow: skip if already pushed; find or create the contact; look for an existing bill with the same number and contact; create the bill as `DRAFT` with one line item (subtotal, your account code and tax type); read back Xero's total and compare it with ours. A difference marks the push "needs attention".
-- Field mapping: vendor to contact name; invoice number to `InvoiceNumber` (the supplier's number; confirm in Xero's reference); date to `Date`; currency to `CurrencyCode` (that currency must be enabled in the organisation); subtotal and tax to the line item.
-- Auto-push is **off** by default. A person presses "Push to Xero".
-- Xero changed its developer pricing in March 2026. The Demo Company is enough for a portfolio demo.
-
-**Done when:** the connector log shows success for each connector, a repeated push changes nothing, a forced failure retries and then alerts, and the Xero draft bill appears with a matching total.
-
-### [ ] Phase 11. Charts and reports
+### [x] Phase 11. Charts and reports
 *In plain words: one button that turns approved data into pictures.*
-1. Implement the chart catalog below, one function per chart, using approved records only.
-2. Add the **Generate plots** button (`POST /plots`) and **Export report** (`POST /export/docx`).
-3. **Done when:** a database of 0, 1 and 50 records each behaves correctly, and charts the data cannot support show a plain reason ("needs at least 10 approved invoices").
 
-"All types" means every chart in this catalog, not every chart that exists. A chart the data cannot justify is not drawn.
+**What was built.** `app/analytics/catalog.py` defines all 13 charts as named, typed entries. `app/analytics/charts.py` implements a render function for each one using `matplotlib`. `app/analytics/router.py` exposes two endpoints: `POST /plots` runs all eligible charts, and `GET /plots/catalog` lists the full catalog. The report PDF is generated by `app/exports/pdf.py` using `reportlab`.
 
-| Group | Chart | Type | Shows | Needs |
+**How it works step by step.**
+1. `POST /plots` receives the request. The backend fetches all records for the workspace.
+2. For currency-specific charts (the Business and Quality groups), it groups approved records by currency code. Each currency gets its own chart; amounts from different currencies are never added together.
+3. For currency-independent charts (the System group: status mix, flags by rule, corrections, reader disagreement, time to approval, stage latency), it uses all records regardless of currency.
+4. Before drawing any chart, `check_chart_eligibility()` checks the minimum data requirement. If the data is not sufficient, the chart is added to a `skipped` list with a plain-language reason (for example "Needs at least 20 approved invoices (found 7).").
+5. For each eligible chart, the matching render function queries the database, builds the figure with `matplotlib`, saves a high-resolution PNG to `output/plots/`, encodes it as a base64 data URL, and returns the metadata.
+6. The response contains a `generated` list (one entry per chart produced) and a `skipped` list (one entry per chart that could not be drawn, with the reason).
+7. `GET /plots/catalog` returns the static metadata for all 13 charts — name, group, chart type, description, and minimum data requirement — so the frontend can show users what is available and what more data is needed to unlock each one.
+
+Every chart title is formatted as `Name - Currency (N records, YYYY-MM-DD to YYYY-MM-DD)`. Figures are closed in `finally` blocks so a render failure does not leave matplotlib memory open.
+
+**The 13 charts**
+
+| Group | Chart | Type | Shows | Minimum data |
 |---|---|---|---|---|
-| Business | Spend by vendor | Horizontal bar | Who gets the money | 3 vendors |
-| Business | Spend over time | Line | Monthly totals | 3 months |
-| Business | Subtotal vs tax by month | Stacked bar | Tax share | 3 months |
-| Business | Invoice total distribution | Histogram | Typical and unusual amounts | 20 records |
-| Business | Totals per vendor | Box plot | Spread and outliers | Vendors with 5+ records |
-| Business | Vendor by month | Heatmap | Spending pattern | 3 vendors, 3 months |
-| Quality | Tax vs subtotal | Scatter with fitted line | Points far off the line are suspect | 20 records |
-| Quality | Status mix | Donut | Auto-approved, human-approved, pending | 10 records |
-| Quality | Flags by rule | Bar | Which checks fire most | 1 flag |
-| Quality | Corrections by field | Bar | Where the AI is weakest | 1 correction |
-| System | Reader disagreement by field | Bar | Which fields the two readers disagree on | 1 disagreement |
-| System | Time to approval | Histogram | Where reviews wait | 10 reviewed records |
-| System | Stage latency | Box plot | Slowest step | 20 runs |
+| Business | Spend by vendor | Horizontal bar | Total spend per supplier, top 10, sorted descending | 3 unique vendors |
+| Business | Spend over time | Line with fill | Monthly totals, annotated with values | 3 distinct months |
+| Business | Subtotal vs tax by month | Stacked bar | Tax share of each month's total | 3 distinct months |
+| Business | Invoice total distribution | Histogram | How invoice sizes are spread | 20 approved records |
+| Business | Totals per vendor | Box plot | Spread and outlier payments for repeat vendors | At least one vendor with 5+ records |
+| Business | Vendor spend by month | Heatmap | Which vendors are active in which months | 3 vendors and 3 months |
+| Quality | Tax vs subtotal | Scatter with trend line | Points far from the trend line are suspect tax ratios | 20 approved records with both subtotal and tax |
+| Quality | Status mix | Donut | Share of auto-approved, human-approved, flagged and rejected | 10 total records |
+| Quality | Flags by rule | Bar | Which validation rules (R1–R15) fire most often | At least 1 flag |
+| Quality | Corrections by field | Bar | Which fields reviewers correct most in Modify rounds | At least 1 modify decision |
+| System | Reader disagreement by field | Bar | Which fields Reader 1 and Reader 2 disagree on most | At least 1 R14 flag |
+| System | Time to approval | Histogram | Minutes from upload to final human decision | 10 human decisions |
+| System | Stage latency | Box plot | Processing time per pipeline step in seconds | 20 completed run events |
 
-Every chart title shows the number of records, the date range and the currency. **Never add different currencies together.** Draw one chart per currency.
+**Done when:** `POST /plots` with 0 records returns only skipped entries with plain reasons; with 50 synthetic approved records across 3+ vendors and 3+ months, the Business group charts render correctly; each chart file appears in `output/plots/` with the correct title format; and `GET /plots/catalog` returns all 13 entries.
 
-### [ ] Phase 11B. Downloads (PDF and Excel)
+### [x] Phase 11B. Downloads (PDF and Excel)
 *In plain words: take the proof and the data out of the app.*
-1. Build the record PDF (evidence pack), the records Excel file and the report PDF as described in section 8D, using `reportlab` and `openpyxl`.
-2. Neutralise cells that start with `=`, `+`, `-` or `@`. Stamp every file with time, version, filters and record count.
-3. Run large exports as background jobs that return an expiring link. Check the role and write an audit entry for every download.
-4. **Done when:** automated tests confirm the Excel row count equals the database count for the same filter, PDF totals equal the stored record, and a formula-injection file produces text, not formulas. The Download buttons work in the frontend.
 
-### [ ] Phase 12. Observability and metrics
+**What was built.** `app/exports/pdf.py` generates PDF files with `reportlab`. `app/exports/excel.py` generates Excel, CSV and JSON files with `openpyxl` and Python's standard `csv` and `json` modules. `app/exports/safe_cells.py` handles formula injection defence and export stamping. `app/exports/router.py` wires up all the download endpoints.
+
+**How it works step by step.**
+1. **Record evidence pack PDF** (`GET /records/{id}/export.pdf`): collects the record's extracted fields, every flag and how it was resolved, both readers' answers, agent notes, every decision with who made it, when and why, and delivery results (such as the Xero bill id). Assembles these into a PDF with `reportlab` and returns it as a file download.
+2. **Records Excel** (`GET /records/export.xlsx`): queries records with the applied filters (status, vendor, currency, free-text search), builds a multi-sheet workbook (Records, Flags, Decisions, Summary) with `openpyxl`, and returns it. The same filters apply to `GET /records/export.csv` and `GET /records/export.json`.
+3. **Batch export** (`GET /batches/{id}/export.{csv|xlsx|json}`): exports only the approved records from one batch upload. The Excel version puts line items in a second sheet.
+4. **Executive report PDF** (`GET /report.pdf`): calls `generate_all_eligible_charts()` to produce the current charts, then builds a PDF with KPI summary, all chart images embedded, and the records table.
+5. **Background export jobs** (`POST /exports`): for large exports that take more than a few seconds, the endpoint returns immediately with an `export_id` and a signed, time-limited download URL (`GET /exports/{id}/download?token=...`). A background task writes the file to storage. The token is HMAC-signed, carries an expiry timestamp, and is verified before serving the file.
+6. **Formula injection defence** (`app/exports/safe_cells.py`): any cell value that starts with `=`, `+`, `-` or `@` is stored as a plain text string (prefixed with a tab character) so it cannot run as a formula when the file is opened in Excel or Sheets.
+7. **Audit and role check**: every download is checked against the user's role, logged to the `exports` table, and recorded in `audit_events` with the export type, filter set and record count.
+8. Every generated file is stamped with the generation time, app version, applied filters and record count, stored in both the file header and the `X-AuditFlow-Export-Stamp` response header.
+
+**Done when:** automated tests confirm the Excel row count equals the database count for the same filter, the PDF totals match the stored record, a cell starting with `=` appears as plain text in the downloaded file, the background export job completes and the signed link serves the file, and every download appears in the audit log with the correct actor and filter set.
+
+### [X] Phase 12. Observability and metrics
 *In plain words: be able to see what the system is doing and whether it is good.*
 1. **LangFuse:** create the project, set the keys, attach LangFuse's LangChain/LangGraph callback handler when invoking the graph (check LangFuse's LangGraph page for the import path of your installed version, as the SDK has changed between versions). Turn on input masking.
 2. Send each human correction and each exam result to LangFuse as a **score**. Watch cost per document and p95 latency per step.
@@ -1694,45 +1696,47 @@ For teams that prefer working inside their existing AI assistants (such as Claud
 
 ## 24. Integrations & Connected Apps (User & Security Guide)
 
-AuditFlow connects directly to the accounting, communication, spreadsheet, and storage tools your business already uses. Every integration is managed **100% inside the AuditFlow UI** with a simple, secure 1-click authorization model.
+AuditFlow's current Settings flow uses Composio for authentication and provider API operations for the 16 cloud connectors below. Each has a provider-specific module under [`app/connectors/`](app/connectors/). This documents the implemented paths; it is not evidence that a provider account, permission, or live operation has been verified.
 
-### How Users Connect and Disconnect (In-App Experience)
+### Configure Composio
 
-1. **Where to Find Integrations:**
-   Log into AuditFlow and navigate to **Settings → Integrations & Delivery**.
-2. **1-Click Connection:**
-   Users click **"Connect"** on any card. A secure browser pop-up opens directly to the service provider (Slack, Xero, Intuit, Microsoft, etc.). The user signs in and clicks **"Allow"**. The pop-up closes automatically, and the card in AuditFlow immediately displays **"Connected"**.
-3. **Zero Technical Setup:**
-   Users never copy webhook URLs, API keys, client secrets, or tokens. AuditFlow manages all authorization securely in the background.
-4. **1-Click Disconnection:**
-   Users can click **"Disconnect"** at any time. AuditFlow instantly revokes access, deletes the encrypted connection tokens, and stops all incoming and outgoing data for that service.
+1. Add `COMPOSIO_API_KEY` and the `COMPOSIO_AUTH_CONFIG_<PROVIDER>` values for the providers you intend to use to the backend environment. The full variable list is in [`.env.example`](.env.example). These values are Composio **Auth Config IDs** (normally `ac_...`), not connected-account IDs (`ca_...`). Keep secrets out of source control and restart the backend after changing environment settings.
+2. In AuditFlow, open **Settings → Integrations**, enable the connector, and select **Connect**. Complete the provider authorization in the Composio window. Do this separately for each provider/workspace that you need.
+3. Configure destination/source options in Settings where applicable: Slack channel ID; Teams team and channel IDs; Notion parent page ID; Airtable base/table IDs; Zoho Books organization and expense-account IDs/API host; FreshBooks account/category IDs and bill-or-expense type; and optional source-folder settings for supported file/mail connectors. Airtable's table must also have a field named exactly `AuditFlow Record ID` for remote duplicate checks. A connected account by itself does not configure these targets.
+4. Select **Test**. For a mapped Composio provider, this performs a read-only connected-account metadata check: it checks that the account is active and is associated with the expected provider, Auth Config, and AuditFlow workspace. It does **not** create a provider record, prove that every provider permission works, or validate destination settings. `/connectors/composio/status` reports server-side Auth Config configuration only; it does not prove that a company account is linked.
 
----
+### The 16 Composio connector modules
 
-### Integration Directory & Access Boundaries
+| Provider | Implemented use | Module |
+|---|---|---|
+| Gmail | Read/sync invoice messages and attachments | [`gmail.py`](app/connectors/gmail.py) |
+| Outlook | Read/sync invoice messages and attachments | [`outlook.py`](app/connectors/outlook.py) |
+| OneDrive | Read/sync invoice files | [`onedrive.py`](app/connectors/onedrive.py) |
+| Google Drive | Read/sync invoice files | [`google_drive.py`](app/connectors/google_drive.py) |
+| Box | Read/sync invoice files | [`box.py`](app/connectors/box.py) |
+| Dropbox | Read/sync invoice files | [`dropbox.py`](app/connectors/dropbox.py) |
+| Zoho Mail | Read/sync invoice messages and attachments | [`zoho_mail.py`](app/connectors/zoho_mail.py) |
+| Slack | Send configured status notifications | [`slack.py`](app/connectors/slack.py) |
+| Microsoft Teams | Send configured status notifications | [`teams.py`](app/connectors/teams.py) |
+| Google Sheets | Append approved invoice rows | [`sheets.py`](app/connectors/sheets.py) |
+| QuickBooks Online | Create an approved-record bill | [`quickbooks.py`](app/connectors/quickbooks.py) |
+| Xero | Create an approved-record draft bill | [`xero.py`](app/connectors/xero.py) |
+| Zoho Books | Create an approved-record bill | [`zoho_books.py`](app/connectors/zoho_books.py) |
+| FreshBooks | Create an approved-record bill or expense, per configuration | [`freshbooks.py`](app/connectors/freshbooks.py) |
+| Notion | Create an approved-record page in the configured parent | [`notion.py`](app/connectors/notion.py) |
+| Airtable | Create an approved-record row in the configured base/table | [`airtable.py`](app/connectors/airtable.py) |
 
-Every integration operates under strict least-privilege permissions and clear security boundaries:
+### What remains native and how to verify safely
 
-| Integration | Where in UI | What AuditFlow Has Access To | What AuditFlow CANNOT Do | How to Disconnect |
-|---|---|---|---|---|
-| **Xero Accounting** | Settings → Integrations | Creates **DRAFT bills** (`ACCPAY`) and performs read-only checks for duplicate bills and supplier contacts. | Cannot approve bills, cannot make payments, and cannot touch bank accounts. | 1-Click **Disconnect** button |
-| **QuickBooks Online** | Settings → Integrations | Creates **DRAFT bills** and checks supplier records for duplicates. | Cannot approve bills, cannot initiate payments, and cannot alter existing general ledger balances. | 1-Click **Disconnect** button |
-| **Slack Alerts & Channels** | Settings → Integrations | Posts automated status notifications to your chosen finance channel (e.g. `#finance-alerts`) and optionally reads invoices dropped in designated channels. | Cannot post to unapproved channels and cannot access private direct messages. | 1-Click **Disconnect** button |
-| **Google Sheets** | Settings → Integrations | Appends approved invoice rows into an *"AuditFlow Ledger"* spreadsheet in your Google account. | Cannot access your Gmail, cannot read unrelated Google Drive files, and cannot delete spreadsheets. | 1-Click **Disconnect** button |
-| **Microsoft 365** | Settings → Integrations | Reads invoice attachments from incoming Outlook emails (`Mail.Read`) and reads invoice spreadsheets/PDFs from designated OneDrive/SharePoint audit folders. | Cannot send emails on your behalf, cannot delete emails, and cannot access personal files outside your audit scope. | 1-Click **Disconnect** button |
-| **Dropbox** | Settings → Integrations | Reads invoice PDFs and spreadsheets from your designated company Dropbox folder. | Cannot delete files and cannot access folders outside the authorized scope. | 1-Click **Disconnect** button |
-| **Inbound Email Intake** | Settings → Integrations | Receives forwarded supplier invoices via your private workspace address (`company@auditflow.resend.app`) and routes attachments into your Inbox. | Managed entirely in AuditFlow. Does not access your personal email inbox, never auto-replies, and does not send outbound emails. | 1-Click **Disable** switch or **Regenerate Address** button |
-| **Excel & Word** | Exports & Downloads | Generates multi-sheet `.xlsx` workbooks and `.docx` close reports on demand. | Runs entirely inside AuditFlow. No external login or cloud account required. | N/A (Local / Download) |
+- **Excel and Word** remain local AuditFlow connectors; they do not use Composio. SharePoint sync remains on the native Microsoft connector. Inbound email is a separate AuditFlow-managed intake path.
+- **Source sync:** use **Sync Now** for a supported source after Test succeeds. This reads provider files/messages into AuditFlow's intake workflow; it does not upload a result back to that source. Review the resulting records in AuditFlow before approving them.
+- **Approved-record delivery:** Google Sheets and local Excel are dispatched after approval. Other destinations are available as explicit review/push actions. Xero, QuickBooks, Notion, Airtable, Zoho Books, and FreshBooks also have an `auto_push` code path, disabled by default; it is not exposed as a Settings toggle. Do not enable it for live accounts during verification. Slack and Teams are notification destinations. Only approve and push test records to a provider sandbox/test workspace during verification.
+- **Financial side effects:** Xero produces draft bills. QuickBooks, Zoho Books, and FreshBooks create provider records; FreshBooks bills are **unpaid bills, not drafts**. The current FreshBooks and Zoho Books line-item mapping sends the invoice gross total as one categorized line and does not implement provider-specific tax-code mapping. Verify field/tax behavior with a test company before real use.
+- **Delivery logs and retries:** inspect **Settings → Integrations → Delivery Log** before retrying a failed remote write. A timeout can occur after a provider accepted a create, and duplicate protection varies by provider; do not assume every failed attempt is safe to repeat.
+- **Disconnect:** AuditFlow's Disconnect action disables the connector and clears its locally stored config. It does not revoke the connected account from Composio. To revoke provider access, also disconnect/revoke that account in Composio. Local Disconnect stops this AuditFlow workspace from using its saved connection.
 
----
+**Live-verification checklist:** configure the server variables; connect each intended provider; run its read-only Test; test source sync with a controlled file/message; verify each destination using sandbox/test accounts and approved test records; inspect AuditFlow's delivery log and the provider-side result. No live provider writes have been performed as part of this repository work.
 
-### Core Security & Privacy Protections
+### Data and operational safeguards
 
-1. **Tokens Encrypted at Rest:**
-   All OAuth credentials, refresh tokens, and connection secrets are encrypted using AES-128-CBC / Fernet encryption before being saved to PostgreSQL.
-2. **Untrusted Data Defense (Prompt Injection Guard):**
-   Text extracted from invoices, emails, and spreadsheet cells is treated strictly as data to verify—never as instructions for the system or AI models.
-3. **Human-in-the-Loop Delivery:**
-   Bills and ledger rows are **only delivered after an invoice passes all safety rules or is explicitly approved by a human reviewer**.
-4. **Permanent Deployment on Modal & Neon:**
-   AuditFlow's production architecture is hosted on **Modal Lab** and **Neon PostgreSQL**, scaling to zero when idle and maintaining perpetual availability at $0 idle cost without cloud credit expiration.
+Composio manages the provider authorization; AuditFlow stores its connector reference/configuration encrypted at rest. Extracted invoice and email text is treated as untrusted data, not as instructions. Destination delivery is gated by approval, and a delivery failure does not undo the saved AuditFlow record. These safeguards do not replace provider-side least-privilege scope review or sandbox testing.

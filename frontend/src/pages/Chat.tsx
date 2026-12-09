@@ -22,6 +22,7 @@ import {
   submitChatFeedback,
 } from "../api/client";
 import { ChatMessageItem, ChatThread } from "../components/ChatThread";
+import { useAutoDismiss } from "../hooks/useAutoDismiss";
 
 interface ChatProps {
   user: User;
@@ -44,7 +45,11 @@ export function Chat({ user }: ChatProps) {
   const [input, setInput] = useState("");
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const {
+    message: errorBanner,
+    show: showErrorBanner,
+    clear: clearErrorBanner,
+  } = useAutoDismiss<string>();
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [confirmedNotice, setConfirmedNotice] = useState<string | null>(null);
@@ -75,7 +80,7 @@ export function Chat({ user }: ChatProps) {
 
   const handleSelectThread = async (threadId: string) => {
     abortRef.current?.();
-    setErrorBanner(null);
+    clearErrorBanner();
     setConfirmedNotice(null);
     try {
       const detail = await fetchChatThread(threadId);
@@ -94,7 +99,7 @@ export function Chat({ user }: ChatProps) {
         }))
       );
     } catch (err) {
-      setErrorBanner(
+      showErrorBanner(
         err instanceof Error ? err.message : "Could not load conversation."
       );
     }
@@ -105,7 +110,7 @@ export function Chat({ user }: ChatProps) {
     setActiveThreadId(null);
     setMessages([]);
     setAttachedFile(null);
-    setErrorBanner(null);
+    clearErrorBanner();
     setConfirmedNotice(null);
     setIsSending(false);
   };
@@ -114,7 +119,7 @@ export function Chat({ user }: ChatProps) {
     const content = (textToSend ?? input).trim();
     if ((!content && !attachedFile) || isSending) return;
 
-    setErrorBanner(null);
+    clearErrorBanner();
     setConfirmedNotice(null);
     setIsSending(true);
 
@@ -128,7 +133,7 @@ export function Chat({ user }: ChatProps) {
         setActiveThreadId(tid);
       }
     } catch (err) {
-      setErrorBanner(
+      showErrorBanner(
         err instanceof Error ? err.message : "Could not start chat thread."
       );
       setIsSending(false);
@@ -240,7 +245,7 @@ export function Chat({ user }: ChatProps) {
                 : m
             )
           );
-          setErrorBanner(err.message);
+          showErrorBanner(err.message);
           setIsSending(false);
         },
       }

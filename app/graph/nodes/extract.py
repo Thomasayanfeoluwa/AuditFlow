@@ -2,7 +2,7 @@
 
 Returns an Invoice on success, or None on any failure (timeout, rate limit,
 malformed JSON, missing key). The pipeline treats None as "route to human" —
-never as "auto-approve". This satisfies the README rule:
+never as "auto-approve". This satisfies the rule:
 'any model failure routes the document to a human, never to auto-approval'.
 """
 
@@ -18,6 +18,7 @@ from google.genai import types
 
 from app.config import settings
 from app.graph.nodes.fallback import fallback_extract
+from app.observability.tracing import finalize_generation, record_generation
 from app.schemas import Invoice
 
 logger = logging.getLogger("app.extract")
@@ -26,6 +27,15 @@ _PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "v1" / "extract
 _PROMPT = _PROMPT_PATH.read_text(encoding="utf-8")
 PROMPT_VERSION = "v1"
 MODEL_ID = settings.gemini_model
+
+_EST_INPUT_USD_PER_1K = 0.0001
+_EST_OUTPUT_USD_PER_1K = 0.0004
+
+
+def _safe_int(val: Any) -> int | None:
+    if isinstance(val, int) and not isinstance(val, bool):
+        return val
+    return None
 
 
 def _client() -> genai.Client | None:
@@ -76,21 +86,68 @@ def extract_with_source(
         if document_text:
             contents.append(f"Extracted text:\n\n{document_text}")
 
-        try:
-            response = client.models.generate_content(
-                model=MODEL_ID,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.0,
-                ),
-            )
-            parsed = _parse_response(response.text or "")
-            if parsed is not None:
-                return parsed, "gemini"
-            logger.warning("gemini returned malformed JSON; trying fallback")
-        except Exception as exc:
-            logger.warning("gemini call failed: %s", exc)
+        with record_generation(
+            name="reader1.gemini",
+            model=MODEL_ID,
+            input_data={
+                "has_image": image_bytes is not None,
+                "image_mime": image_mime if image_bytes is not None else None,
+                "text_preview": (document_text or "")[:1500],
+            },
+            model_parameters={"temperature": 0.0, "response_mime_type": "application/json"},
+            metadata={"prompt_version": PROMPT_VERSION},
+        ) as gen:
+            try:
+                response = client.models.generate_content(
+                    model=MODEL_ID,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.0,
+                    ),
+                )
+                usage = getattr(response, "usage_metadata", None)
+                in_tok = _safe_int(getattr(usage, "prompt_token_count", None))
+                out_tok = _safe_int(getattr(usage, "candidates_token_count", None))
+                tot_tok = _safe_int(getattr(usage, "total_token_count", None))
+                cost_usd = None
+                if in_tok is not None or out_tok is not None:
+                    cost_usd = ((in_tok or 0) / 1000.0) * _EST_INPUT_USD_PER_1K + (
+                        (out_tok or 0) / 1000.0
+                    ) * _EST_OUTPUT_USD_PER_1K
+
+                raw_text = response.text or ""
+                parsed = _parse_response(raw_text)
+                if parsed is not None:
+                    finalize_generation(
+                        gen,
+                        output=parsed.model_dump(mode="json"),
+                        input_tokens=in_tok,
+                        output_tokens=out_tok,
+                        total_tokens=tot_tok,
+                        cost_usd=cost_usd,
+                    )
+                    return parsed, "gemini"
+
+                finalize_generation(
+                    gen,
+                    output=raw_text[:1000],
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    total_tokens=tot_tok,
+                    cost_usd=cost_usd,
+                    level="WARNING",
+                    status_message="Malformed JSON from Gemini; trying fallback",
+                )
+                logger.warning("gemini returned malformed JSON; trying fallback")
+            except Exception as exc:
+                finalize_generation(
+                    gen,
+                    output=None,
+                    level="ERROR",
+                    status_message=str(exc),
+                )
+                logger.warning("gemini call failed: %s", exc)
 
     # 2. Fallback (text only — images have no fallback).
     if image_bytes is not None:

@@ -29,6 +29,7 @@ from app.connectors.base import (
     raise_for_http_status,
     record_to_payload,
 )
+from app.connectors.composio_client import transport_for_composio_connector
 from app.connectors.oauth import build_callback_redirect_uri
 from app.db.models import Company, Record
 
@@ -198,6 +199,13 @@ def _ensure_valid_qbo_credentials(
     env = str(cfg.get("environment") or settings.quickbooks_environment or "sandbox")
     expires_at = int(cfg.get("token_expires_at") or 0)
 
+    if str(cfg.get("auth_method") or "").lower() == "composio":
+        if not realm_id:
+            raise PermanentConnectorError(
+                "QuickBooks Composio connection is missing its company realm ID. Reconnect QuickBooks."
+            )
+        return "", realm_id, env
+
     needs_refresh = (not access_token) or (expires_at and time.time() >= expires_at)
     if needs_refresh and refresh_token:
         client_id = str(cfg.get("client_id") or settings.quickbooks_client_id).strip()
@@ -290,6 +298,12 @@ def find_quickbooks_bill(
     if not inv_num:
         return {"status": "error", "error": "invoice_number is required"}
 
+    transport = transport_for_composio_connector(
+        company_id=company_id,
+        provider="quickbooks",
+        connector_config=cfg,
+        transport=transport,
+    )
     try:
         access_token, realm_id, env = _ensure_valid_qbo_credentials(
             db, company_id, cfg, transport=transport
@@ -494,6 +508,12 @@ def push_record_to_quickbooks(
             error_message="QuickBooks Online is not connected for this workspace.",
         )
 
+    transport = transport_for_composio_connector(
+        company_id=record.company_id,
+        provider="quickbooks",
+        connector_config=cfg,
+        transport=transport,
+    )
     payload = record_to_payload(record)
 
     def _send(p: dict[str, Any]) -> dict[str, Any]:
@@ -533,6 +553,12 @@ def verify_quickbooks_connection(
         return {"ok": False, "message": "QuickBooks Online is not enabled yet."}
 
     try:
+        transport = transport_for_composio_connector(
+            company_id=company_id,
+            provider="quickbooks",
+            connector_config=cfg,
+            transport=transport,
+        )
         access_token, realm_id, env = _ensure_valid_qbo_credentials(
             db, company_id, cfg, transport=transport
         )

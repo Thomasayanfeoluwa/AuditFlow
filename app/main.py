@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 import uuid
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -13,7 +14,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
-    RedirectResponse,
     StreamingResponse,
 )
 from langgraph.types import Command
@@ -54,6 +54,11 @@ from app.connectors import (
     notify_record_status,
     retry_connector_log,
 )
+from app.connectors.composio_client import (
+    COMPOSIO_PROVIDERS,
+    is_composio_ready,
+    verify_composio_connection,
+)
 from app.connectors.crypto import decrypt_config, encrypt_config, mask_config
 from app.connectors.dropbox import verify_dropbox_connection
 from app.connectors.excel import verify_excel_workbook
@@ -68,12 +73,12 @@ from app.connectors.oauth import (
     verify_oauth_state,
 )
 from app.connectors.quickbooks import verify_quickbooks_connection
+from app.connectors.routes import _start_composio_flow
 from app.connectors.routes import router as connectors_router
 from app.connectors.sheets import verify_sheets_connection
 from app.connectors.slack import verify_slack_webhook
 from app.connectors.word import export_word_report, verify_word_template
 from app.connectors.xero import (
-    build_xero_authorize_url,
     exchange_xero_code,
     push_record_to_xero,
     resolve_xero_config,
@@ -107,12 +112,60 @@ from app.hitl.locking import (
 )
 from app.intake.router import _save_single_upload
 from app.intake.router import router as ingest_router
+from app.observability.logging import (
+    bind_log_context,
+    configure_logging,
+    log_event,
+)
+from app.observability.metrics import compute_system_metrics
+from app.observability.tracing import (
+    flush_langfuse,
+    get_langgraph_callback,
+    observe_trace_attributes,
+    score_human_decision,
+)
 from app.retrieval.qa import answer_question
 from app.storage import get_storage
 
 logger = logging.getLogger("app.main")
 
 app = FastAPI(title=settings.app_name, version=settings.app_version)
+
+configure_logging()
+
+
+@app.middleware("http")
+async def structured_request_logging(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    start = time.perf_counter()
+    with bind_log_context(request_id=request_id):
+        try:
+            response = await call_next(request)
+        except Exception:
+            duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            log_event(
+                logger,
+                logging.ERROR,
+                "http.request.error",
+                f"{request.method} {request.url.path} raised unhandled error",
+                method=request.method,
+                path=request.url.path,
+                duration_ms=duration_ms,
+            )
+            raise
+        duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        response.headers["X-Request-ID"] = request_id
+        log_event(
+            logger,
+            logging.INFO,
+            "http.request",
+            f"{request.method} {request.url.path} -> {response.status_code}",
+            method=request.method,
+            path=request.url.path,
+            status_code=response.status_code,
+            duration_ms=duration_ms,
+        )
+        return response
 
 _origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
 app.add_middleware(
@@ -148,6 +201,7 @@ _ALLOWED_CONNECTORS = (
     "freshbooks",
     "teams",
     "airtable",
+    "zoho_mail",
 )
 _SECRET_CONFIG_KEYS = {
     "webhook_url",
@@ -633,7 +687,13 @@ def test_connector(
 
         cfg = decrypt_config(row.config)
         result: dict[str, Any]
-        if connector_type == "slack":
+        if connector_type in COMPOSIO_PROVIDERS:
+            result = verify_composio_connection(
+                company_id=company_uuid,
+                provider=connector_type,
+                connector_config=cfg,
+            )
+        elif connector_type == "slack":
             url = str(cfg.get("webhook_url") or "").strip()
             if live:
                 result = verify_slack_webhook(url)
@@ -894,25 +954,12 @@ def start_xero_oauth(
 ):
     if not admin.company_id:
         raise HTTPException(status_code=400, detail="Admin has no company workspace")
-    company_uuid = uuid.UUID(admin.company_id)
-    with SessionLocal() as db:
-        _, cfg = resolve_xero_config(db, company_uuid)
-        client_id = str(cfg.get("client_id") or settings.xero_client_id).strip()
-        redirect_uri = str(
-            cfg.get("redirect_uri") or settings.xero_redirect_uri
-        ).strip()
-
-    if not client_id:
+    if not is_composio_ready("xero"):
         raise HTTPException(
             status_code=400,
-            detail="Xero client_id is missing. Save it in Settings or .env first.",
+            detail="Composio is not configured for Xero. Check COMPOSIO_API_KEY and the Auth Config ID.",
         )
-
-    state = _sign_xero_state(admin.company_id, admin.email)
-    auth_url = build_xero_authorize_url(client_id, redirect_uri, state=state)
-    if redirect:
-        return RedirectResponse(auth_url)
-    return {"authorize_url": auth_url, "redirect_uri": redirect_uri}
+    return _start_composio_flow(admin, "xero", redirect=redirect)
 
 
 def _handle_xero_callback(code: str, state: str) -> HTMLResponse:
@@ -1571,11 +1618,25 @@ def submit_decision(
         db.close()
 
     # 2. Resume graph first — if this fails, DB is not updated
+    cb, _ = get_langgraph_callback(record_id=record_id)
+    run_config: dict[str, Any] = {**config, "callbacks": [cb]} if cb is not None else config
     try:
-        graph.invoke(Command(resume=payload), config=config)
+        with (
+            bind_log_context(record_id=record_id, user_id=payload["user_id"]),
+            observe_trace_attributes(
+                trace_name="invoice.decision_resume",
+                session_id=record_id,
+                user_id=payload["user_id"],
+                metadata={"action": payload["action"]},
+                tags=["hitl", payload["action"]],
+            ),
+        ):
+            graph.invoke(Command(resume=payload), config=run_config)
     except Exception as exc:
         logger.exception("resume failed: %s", exc)
         raise HTTPException(status_code=500, detail=f"resume failed: {exc}") from exc
+    finally:
+        flush_langfuse()
 
     # 3. Decision and audit recorded only for committed graph executions
     db = SessionLocal()
@@ -1606,6 +1667,13 @@ def submit_decision(
                     detail=payload.get("reason"),
                     actor=payload["user_id"],
                 )
+            score_human_decision(
+                record_id=record_id,
+                action=payload["action"],
+                edits=payload.get("edits"),
+                reason=payload.get("reason"),
+                actor=payload["user_id"],
+            )
     finally:
         db.close()
 
@@ -1650,13 +1718,29 @@ def submit_investigator_answer(
             status_code=409, detail="record is not awaiting an investigator answer"
         )
 
+    cb, _ = get_langgraph_callback(record_id=record_id)
+    run_config: dict[str, Any] = {**config, "callbacks": [cb]} if cb is not None else config
     try:
-        graph.invoke(Command(resume=body.answer.strip()), config=config)
+        with (
+            bind_log_context(
+                record_id=record_id,
+                user_id=user.email if user else None,
+            ),
+            observe_trace_attributes(
+                trace_name="invoice.investigator_resume",
+                session_id=record_id,
+                user_id=user.email if user else None,
+                tags=["investigator", "resume"],
+            ),
+        ):
+            graph.invoke(Command(resume=body.answer.strip()), config=run_config)
     except Exception as exc:
         logger.exception("investigator answer resume failed: %s", exc)
         raise HTTPException(
             status_code=500, detail=f"resume failed: {exc}"
         ) from exc
+    finally:
+        flush_langfuse()
 
     return {"status": "accepted", "record_id": record_id}
 
@@ -1985,6 +2069,13 @@ def submit_chat_feedback(
         return record_message_feedback(
             db, message_id=message_id, vote=body.vote, user=user
         )
+
+@app.get("/metrics")
+def get_system_metrics(
+    user: Annotated[User, Depends(require_role(Role.reviewer))],
+) -> dict[str, Any]:
+    with SessionLocal() as db:
+        return compute_system_metrics(db, company_id=user.company_id)
 
 # Creator-Only Platform Overview (metadata & aggregate counts only — zero invoice data)
 

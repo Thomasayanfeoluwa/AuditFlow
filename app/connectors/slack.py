@@ -25,6 +25,7 @@ from app.connectors.base import (
     raise_for_http_status,
     record_to_payload,
 )
+from app.connectors.composio_client import transport_for_composio_connector
 from app.db.models import Company, Record
 
 SLACK_AUTH_URL = "https://slack.com/oauth/v2/authorize"
@@ -182,12 +183,24 @@ def send_slack_notification(
             response_payload={"reason": "connector_disabled"},
         )
 
-    if not webhook_url:
+    _, connector_config = get_company_connector(db, record.company_id, "slack")
+    use_composio = (
+        str(connector_config.get("auth_method") or "").lower() == "composio"
+    )
+    channel_id = str(connector_config.get("channel_id") or "").strip()
+    if not webhook_url and not use_composio:
         return ConnectorResult(
             ok=False,
             status="failed",
             connector_name="slack",
             error_message="Slack is enabled but webhook_url is missing.",
+        )
+    if use_composio and not channel_id:
+        return ConnectorResult(
+            ok=False,
+            status="failed",
+            connector_name="slack",
+            error_message="Configure a Slack channel ID before sending notifications.",
         )
 
     base_payload = record_to_payload(record)
@@ -206,6 +219,39 @@ def send_slack_notification(
     require_approved = event_kind == "saved"
     allow_duplicate = event_kind == "delivery_failed"
 
+    def send(_payload: dict[str, Any]) -> dict[str, Any]:
+        if not use_composio:
+            return post_slack_webhook(
+                webhook_url,
+                message_text,
+                transport=transport,
+            )
+        proxy_transport = transport_for_composio_connector(
+            company_id=record.company_id,
+            provider="slack",
+            connector_config=connector_config,
+            transport=transport,
+        )
+        client_kwargs: dict[str, Any] = {"timeout": 10.0}
+        if proxy_transport is not None:
+            client_kwargs["transport"] = proxy_transport
+        with httpx.Client(**client_kwargs) as client:
+            response = client.post(
+                "https://slack.com/api/chat.postMessage",
+                json={"channel": channel_id, "text": message_text},
+            )
+        raise_for_http_status(response, "Slack chat.postMessage")
+        data = response.json() or {}
+        if not data.get("ok"):
+            raise PermanentConnectorError(
+                f"Slack could not post to the configured channel: "
+                f"{data.get('error') or 'unknown_error'}"
+            )
+        return {
+            "external_id": str(data.get("ts") or ""),
+            "channel_id": str(data.get("channel") or channel_id),
+        }
+
     return deliver_with_guardrails(
         db,
         connector_name=connector_name,
@@ -215,11 +261,7 @@ def send_slack_notification(
         allow_duplicate=allow_duplicate,
         actor=actor,
         fast_retry_for_tests=fast_retry_for_tests,
-        send_fn=lambda _p: post_slack_webhook(
-            webhook_url,
-            message_text,
-            transport=transport,
-        ),
+        send_fn=send,
     )
 
 
