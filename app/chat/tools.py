@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.analytics.charts import generate_all_eligible_charts
 from app.auth import Role, User
 from app.chat.pending_actions import create_pending_action, format_action_card
 from app.config import settings
@@ -173,11 +174,27 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
     },
     {
         "name": "generate_chart",
-        "description": "Generate an analytics chart (enabled in Phase 11).",
+        "description": (
+            "Generate visual analytics charts for approved invoices. Reviewer or Admin "
+            "role required. Supported chart types: spend_by_vendor, spend_over_time, "
+            "subtotal_vs_tax, total_distribution, totals_per_vendor, vendor_by_month, "
+            "tax_vs_subtotal, status_mix, flags_by_rule, corrections_by_field, "
+            "reader_disagreement, time_to_approval, stage_latency, or 'all'."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
-                "chart_type": {"type": "string", "description": "Requested chart name."},
+                "chart_type": {
+                    "type": "string",
+                    "description": (
+                        "Requested chart name, or 'all' to generate all eligible charts "
+                        "(default 'all')."
+                    ),
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "Optional currency filter (e.g. USD, NGN, EUR).",
+                },
             },
         },
     },
@@ -1233,6 +1250,50 @@ def _tool_sync_connector_inbox(
     }
 
 
+def _tool_generate_chart(
+    db: Session,
+    user: User,
+    chart_type: str = "all",
+    currency: str | None = None,
+    **_: Any,
+) -> dict[str, Any]:
+    """Generate eligible analytics charts for the user's company."""
+    if user.role == Role.uploader:
+        return {
+            "status": "forbidden",
+            "error": "Generating analytics charts requires Reviewer or Admin role.",
+        }
+
+    res = generate_all_eligible_charts(db, _company_uuid(user))
+    generated = res.get("generated", [])
+    skipped = res.get("skipped", [])
+
+    clean_type = (chart_type or "all").strip().lower()
+    if clean_type and clean_type != "all":
+        generated = [g for g in generated if g.get("chart_key") == clean_type]
+        skipped = [s for s in skipped if s.get("chart_key") == clean_type]
+
+    clean_ccy = (currency or "").strip().upper()
+    if clean_ccy:
+        generated = [
+            g for g in generated if str(g.get("currency", "")).upper() == clean_ccy
+        ]
+        skipped = [
+            s for s in skipped if str(s.get("currency", "")).upper() == clean_ccy
+        ]
+
+    return {
+        "status": "ok",
+        "chart_type": clean_type or "all",
+        "currency": clean_ccy or None,
+        "total_generated": len(generated),
+        "total_skipped": len(skipped),
+        "generated": generated,
+        "skipped": skipped,
+        "currencies_detected": res.get("currencies_detected", []),
+    }
+
+
 _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "search_documents": lambda db, user, tid, **kw: _tool_search_documents(db, user, **kw),
     "get_record": lambda db, user, tid, **kw: _tool_get_record(db, user, **kw),
@@ -1241,7 +1302,9 @@ _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "explain_flags": lambda db, user, tid, **kw: _tool_explain_flags(db, user, **kw),
     "get_metrics": lambda db, user, tid, **kw: _tool_get_metrics(db, user, **kw),
     "connector_status": lambda db, user, tid, **kw: _tool_connector_status(db, user, **kw),
-    "generate_chart": lambda db, user, tid, **kw: _tool_not_available("Chart generation", "Phase 11"),
+    "generate_chart": lambda db, user, tid, **kw: _tool_generate_chart(
+        db, user, **kw
+    ),
     "export_pdf": lambda db, user, tid, **kw: _tool_not_available("PDF export", "Phase 11B"),
     "export_excel": lambda db, user, tid, **kw: _tool_not_available("Excel export", "Phase 11B"),
     "approve_record": lambda db, user, tid, **kw: _propose_decision_action(
