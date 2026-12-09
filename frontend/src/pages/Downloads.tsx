@@ -108,7 +108,7 @@ export function Downloads() {
           type="button"
           onClick={handleExportCsv}
           disabled={records.length === 0}
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-600 disabled:opacity-50 dark:border-[#222733] dark:bg-[#12151C] dark:hover:border-blue-500"
         >
           <FileSpreadsheet className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
           <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
@@ -123,9 +123,9 @@ export function Downloads() {
           type="button"
           onClick={handleExportJson}
           disabled={records.length === 0}
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-600 disabled:opacity-50 dark:border-[#222733] dark:bg-[#12151C] dark:hover:border-blue-500"
         >
-          <Download className="h-6 w-6 text-teal-700 dark:text-teal-400" />
+          <Download className="h-6 w-6 text-blue-700 dark:text-blue-400" />
           <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
             Export JSON
           </div>
@@ -141,7 +141,7 @@ export function Downloads() {
               "Multi-sheet Excel (.xlsx) downloads are coming soon — use Export CSV above for immediate spreadsheet use."
             )
           }
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-600 dark:border-[#222733] dark:bg-[#12151C] dark:hover:border-blue-500"
         >
           <FileSpreadsheet className="h-6 w-6 text-sky-600 dark:text-sky-400" />
           <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
@@ -159,7 +159,7 @@ export function Downloads() {
               "Executive PDF report downloads are coming soon — CSV and JSON exports are ready above."
             )
           }
-          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500"
+          className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-600 dark:border-[#222733] dark:bg-[#12151C] dark:hover:border-blue-500"
         >
           <FileText className="h-6 w-6 text-rose-600 dark:text-rose-400" />
           <div className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
@@ -172,8 +172,8 @@ export function Downloads() {
       </div>
 
       {/* Per-Record Evidence Packs */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-[#222733] dark:bg-[#12151C]">
+        <div className="border-b border-slate-200 px-4 py-3 dark:border-[#222733]">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
             Per-Invoice Evidence Packs
           </h2>
@@ -207,7 +207,7 @@ export function Downloads() {
                         `PDF Evidence Pack for ${rec.filename} is coming soon.`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-700 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-blue-700 hover:text-blue-800 dark:border-[#262C3A] dark:bg-slate-800 dark:text-slate-200"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>Evidence PDF</span>

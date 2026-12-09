@@ -20,6 +20,13 @@ from app.auth import Role, User, require_role
 from app.config import settings
 from app.connectors import notify_record_status
 from app.connectors.base import PermanentConnectorError
+from app.connectors.composio_client import (
+    COMPOSIO_PROVIDERS,
+    create_composio_connect_link,
+    is_composio_ready,
+    list_composio_auth_configs,
+    save_composio_connection,
+)
 from app.connectors.dropbox import (
     build_dropbox_authorize_url,
     exchange_dropbox_code,
@@ -90,6 +97,8 @@ def start_slack_oauth(
     _require_company_uuid(admin)
     client_id = settings.slack_client_id.strip()
     if not client_id:
+        if is_composio_ready("slack"):
+            return _start_composio_flow(admin, "slack", redirect=redirect)
         raise HTTPException(
             status_code=400,
             detail="SLACK_CLIENT_ID is not configured on the server.",
@@ -172,6 +181,8 @@ def start_sheets_oauth(
     _require_company_uuid(admin)
     client_id = settings.google_client_id.strip()
     if not client_id:
+        if is_composio_ready("sheets"):
+            return _start_composio_flow(admin, "sheets", redirect=redirect)
         raise HTTPException(
             status_code=400,
             detail="GOOGLE_CLIENT_ID is not configured on the server.",
@@ -265,6 +276,8 @@ def start_quickbooks_oauth(
         ).strip()
 
     if not client_id:
+        if is_composio_ready("quickbooks"):
+            return _start_composio_flow(admin, "quickbooks", redirect=redirect)
         raise HTTPException(
             status_code=400,
             detail="QUICKBOOKS_CLIENT_ID is not configured on the server.",
@@ -527,6 +540,8 @@ def start_dropbox_oauth(
         ).strip()
 
     if not app_key:
+        if is_composio_ready("dropbox"):
+            return _start_composio_flow(admin, "dropbox", redirect=redirect)
         raise HTTPException(
             status_code=400,
             detail="DROPBOX_APP_KEY is not configured on the server.",
@@ -658,4 +673,110 @@ async def resend_inbound_webhook(
         db,
         payload,
         background_tasks=background_tasks,
+    )
+
+
+# ── Composio Managed Auth (All Connectors) ──────────────────────────────────
+
+
+def _start_composio_flow(
+    admin: User,
+    provider: str,
+    *,
+    redirect: bool = False,
+):
+    company_id = str(_require_company_uuid(admin))
+    state = sign_oauth_state(company_id, admin.email, provider)
+    base = settings.oauth_redirect_base_url.rstrip("/")
+    callback_url = f"{base}/connect/composio/{provider}/callback?state={state}"
+    try:
+        auth_url, req_id = create_composio_connect_link(
+            company_id, provider, callback_url=callback_url
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if redirect:
+        return RedirectResponse(auth_url)
+    return {
+        "authorize_url": auth_url,
+        "redirect_uri": callback_url,
+        "connection_request_id": req_id,
+    }
+
+
+@router.get("/connectors/composio/status")
+def composio_status_route(
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+) -> dict[str, Any]:
+    """Report which Composio Auth Configs are configured on the server."""
+    _require_company_uuid(admin)
+    return {
+        "configured": bool((settings.composio_api_key or "").strip()),
+        "providers": list_composio_auth_configs(),
+    }
+
+
+@router.get("/connect/composio/{provider}")
+def start_composio_oauth(
+    provider: str,
+    admin: Annotated[User, Depends(require_role(Role.admin))],
+    redirect: bool = False,
+):
+    if provider not in COMPOSIO_PROVIDERS:
+        raise HTTPException(status_code=400, detail=f"Unknown Composio provider: {provider}")
+    if not is_composio_ready(provider):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Composio is not configured for '{provider}'. Check COMPOSIO_API_KEY and Auth Config ID.",
+        )
+    return _start_composio_flow(admin, provider, redirect=redirect)
+
+
+@router.get("/connect/composio/{provider}/callback")
+def composio_oauth_callback(
+    provider: str,
+    state: str | None = None,
+    status: str | None = None,
+    error: str | None = None,
+    connected_account_id: str | None = None,
+    connected_account_id_camel: Annotated[
+        str | None, Query(alias="connectedAccountId")
+    ] = None,
+):
+    if provider not in COMPOSIO_PROVIDERS:
+        raise HTTPException(status_code=400, detail=f"Unknown Composio provider: {provider}")
+    label = COMPOSIO_PROVIDERS[provider][1]
+
+    if error or (status and status.upper() == "FAILED"):
+        return HTMLResponse(
+            content=render_oauth_popup_html(
+                provider=provider,
+                title=f"{label} Connection Cancelled",
+                subtitle=error or "Authorization was cancelled or failed.",
+                ok=False,
+            )
+        )
+
+    state_data = _verify_provider_state(state, provider)
+    company_uuid = uuid.UUID(str(state_data["company_id"]))
+    actor = str(state_data.get("actor") or "admin")
+    acct_id = (connected_account_id_camel or connected_account_id or "").strip() or None
+
+    with SessionLocal() as db:
+        save_composio_connection(
+            db,
+            company_id=company_uuid,
+            provider=provider,
+            actor=actor,
+            connected_account_id=acct_id,
+            status=(status or "ACTIVE").upper(),
+        )
+
+    return HTMLResponse(
+        content=render_oauth_popup_html(
+            provider=provider,
+            title=f"{label} Connected!",
+            subtitle=f"{label} is now linked via Composio.",
+            ok=True,
+        )
     )

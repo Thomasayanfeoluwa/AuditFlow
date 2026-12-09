@@ -99,6 +99,24 @@ class Settings(BaseSettings):
     resend_webhook_secret: str = ""
     resend_inbound_domain: str = "auditflow.resend.app"
 
+    # Composio Managed Auth & Tool Execution
+    composio_api_key: str = ""
+    composio_auth_config_gmail: str = ""
+    composio_auth_config_notion: str = ""
+    composio_auth_config_slack: str = ""
+    composio_auth_config_sheets: str = ""
+    composio_auth_config_dropbox: str = ""
+    composio_auth_config_quickbooks: str = ""
+    composio_auth_config_outlook: str = ""
+    composio_auth_config_onedrive: str = ""
+    composio_auth_config_zoho_books: str = ""
+    composio_auth_config_google_drive: str = ""
+    composio_auth_config_box: str = ""
+    composio_auth_config_freshbooks: str = ""
+    composio_auth_config_teams: str = ""
+    composio_auth_config_airtable: str = ""
+    composio_auth_config_xero: str = ""
+
     # Web access, Auth & Usage Caps
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     auth_secret: str = Field(min_length=32)
