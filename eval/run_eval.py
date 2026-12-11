@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 import time
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
@@ -23,6 +24,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
+from typing import Any
 
 from app.graph.nodes.compare import compare_readers
 from app.graph.nodes.extract import extract_with_source
@@ -44,6 +46,7 @@ CASES_FILE = BASE / "cases.json"
 LABELS_DIR = BASE / "labels"
 DOCS_DIR = BASE / "docs"
 RESULTS_DIR = BASE / "results"
+DEFAULT_BASELINE_FILE = BASE / "baseline_rules.json"
 
 SEVEN_FIELDS = (
     "vendor", "invoice_number", "invoice_date", "currency",
@@ -224,6 +227,49 @@ def _summarize_subset(rows: list[PerDoc]) -> dict[str, str]:
         ),
         "routing": f"{100 * route_ok / n:.1f}% ({route_ok}/{n})",
     }
+
+
+def evaluate_gate(per_doc: list[PerDoc], baseline: dict[str, Any]) -> tuple[bool, list[str]]:
+    """Compare exam results against saved measured baseline thresholds."""
+    failures: list[str] = []
+    n = len(per_doc)
+    if n == 0:
+        return False, ["Exam produced 0 documents"]
+
+    wrong_docs = [d for d in per_doc if any(not ok for ok in d.field_results.values())]
+    silent_count = sum(1 for d in wrong_docs if not d.flags_fired)
+    max_silent = int(baseline.get("max_silent_errors", 0))
+    if silent_count > max_silent:
+        failures.append(f"silent_errors={silent_count} exceeds baseline max={max_silent}")
+
+    if wrong_docs and "min_safety_catch" in baseline:
+        caught = sum(1 for d in wrong_docs if d.flags_fired)
+        safety_catch = caught / len(wrong_docs)
+        min_sc = float(baseline["min_safety_catch"])
+        if safety_catch + 1e-4 < min_sc:
+            failures.append(f"safety_catch={safety_catch:.4f} < baseline min={min_sc:.4f}")
+
+    if "min_routing_accuracy" in baseline:
+        route_ok = sum(1 for d in per_doc if d.routed == d.expected_route)
+        routing_acc = route_ok / n
+        min_ra = float(baseline["min_routing_accuracy"])
+        if routing_acc + 1e-4 < min_ra:
+            failures.append(f"routing_accuracy={routing_acc:.4f} < baseline min={min_ra:.4f}")
+
+    field_hits = sum(sum(1 for ok in d.field_results.values() if ok) for d in per_doc)
+    overall_acc = field_hits / (n * len(SEVEN_FIELDS))
+    if "min_overall_field_accuracy" in baseline:
+        min_oa = float(baseline["min_overall_field_accuracy"])
+        if overall_acc + 1e-4 < min_oa:
+            failures.append(f"overall_field_acc={overall_acc:.4f} < baseline min={min_oa:.4f}")
+
+    min_per_field: dict[str, float] = baseline.get("min_field_accuracy") or {}
+    for f, min_f in min_per_field.items():
+        acc_f = sum(1 for d in per_doc if d.field_results.get(f)) / n
+        if acc_f + 1e-4 < float(min_f):
+            failures.append(f"field '{f}' acc={acc_f:.4f} < baseline min={float(min_f):.4f}")
+
+    return len(failures) == 0, failures
 
 
 def run_exam(*, mode: str = "r1_r2", split: str = "all", sleep_seconds: float | None = None) -> list[PerDoc]:
@@ -449,8 +495,30 @@ def main() -> None:
     parser.add_argument("--mode", choices=("rules", "r1", "r1_r2"), default="r1_r2")
     parser.add_argument("--split", choices=("dev", "locked", "all"), default="all")
     parser.add_argument("--sleep", type=float, default=None)
+    parser.add_argument(
+        "--gate",
+        action="store_true",
+        help="Fail with exit code 1 if metrics regress below baseline",
+    )
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=DEFAULT_BASELINE_FILE,
+        help="Path to baseline JSON used by --gate",
+    )
     args = parser.parse_args()
-    run_exam(mode=args.mode, split=args.split, sleep_seconds=args.sleep)
+    per_doc = run_exam(mode=args.mode, split=args.split, sleep_seconds=args.sleep)
+    if args.gate:
+        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+        passed, failures = evaluate_gate(per_doc, baseline)
+        print("\n" + "=" * 72)
+        if passed:
+            print(f"EXAM GATE: PASS (baseline={args.baseline.name})")
+        else:
+            print(f"EXAM GATE: FAIL (baseline={args.baseline.name})")
+            for msg in failures:
+                print(f"  - {msg}")
+            sys.exit(1)
 
 
 if __name__ == "__main__":

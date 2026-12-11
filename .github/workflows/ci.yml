@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
@@ -27,7 +30,6 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/audit_flow
-      # Non-production values required by auth tests and settings validation.
       CREATOR_EMAIL: ci-creator@example.test
       CREATOR_PASSWORD: ci-only-test-password
       AUTH_SECRET: auditflow-ci-only-secret-not-for-production-2026
@@ -57,3 +59,51 @@ jobs:
 
       - name: Run tests
         run: pytest -q
+
+      - name: Run deterministic exam gate
+        run: python -m eval.run_eval --mode rules --split all --sleep 0 --gate
+
+      - name: Audit Python dependencies (pip-audit)
+        # Ignore only:
+        # - PYSEC-2026-4403..4406: orjson 3.13.0 transitive dep (no upstream fix released yet)
+        # - CVE-2026-59152: langsmith transitive dep (unused; Ledgewise uses LangFuse and never mounts TracingMiddleware)
+        run: >-
+          pip-audit -r requirements.txt
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
+          --ignore-vuln CVE-2026-59152
+
+      - name: Audit dev dependencies (pip-audit)
+        run: pip-audit -r requirements-dev.txt
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan git history for leaked secrets (gitleaks)
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker-build-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build multi-stage Docker image
+        run: docker build -t ledgewise:${{ github.sha }} .
+
+      - name: Scan Docker image for vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: "ledgewise:${{ github.sha }}"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
