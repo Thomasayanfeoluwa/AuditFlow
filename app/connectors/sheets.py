@@ -190,14 +190,14 @@ def refresh_sheets_tokens(
     }
 
 
-def ensure_auditflow_spreadsheet(
+def ensure_ledgewise_spreadsheet(
     access_token: str,
     *,
-    title: str = "AuditFlow Ledger",
+    title: str = "Ledgewise Ledger",
     sheet_title: str = "Invoices",
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, str]:
-    """Create an AuditFlow Ledger spreadsheet with header row via Sheets API v4."""
+    """Create an Ledgewise Ledger spreadsheet with header row via Sheets API v4."""
     headers = {
         "Authorization": f"Bearer {access_token}",
         "Content-Type": "application/json",
@@ -442,7 +442,7 @@ def send_to_sheets(
         spreadsheet_id = str(cfg.get("spreadsheet_id") or "").strip()
         sheet_title = str(cfg.get("sheet_title") or "Invoices").strip()
         if not spreadsheet_id:
-            created = ensure_auditflow_spreadsheet(token, transport=transport)
+            created = ensure_ledgewise_spreadsheet(token, transport=transport)
             persist_connector_updates(db, record.company_id, "sheets", created)
             spreadsheet_id = created["spreadsheet_id"]
             sheet_title = created["sheet_title"]
@@ -529,7 +529,7 @@ def verify_sheets_connection(
             )
             spreadsheet_id = str(cfg.get("spreadsheet_id") or "").strip()
             if not spreadsheet_id:
-                created = ensure_auditflow_spreadsheet(token, transport=transport)
+                created = ensure_ledgewise_spreadsheet(token, transport=transport)
                 persist_connector_updates(db, company_id, "sheets", created)
                 spreadsheet_id = created["spreadsheet_id"]
             else:
@@ -555,3 +555,6 @@ def verify_sheets_connection(
         str(cfg.get("shared_token") or ""),
         transport=transport,
     )
+
+
+ensure_auditflow_spreadsheet = ensure_ledgewise_spreadsheet

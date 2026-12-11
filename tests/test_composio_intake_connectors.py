@@ -124,7 +124,7 @@ def test_onedrive_sync_uses_configured_folder_and_downloads_file(
             )
         return httpx.Response(200, content=b"invoice bytes")
 
-    monkeypatch_config = {"folder_path": "AuditFlow/Invoices"}
+    monkeypatch_config = {"folder_path": "Ledgewise/Invoices"}
     monkeypatch.setattr(
         provider_common,
         "get_company_connector",
@@ -135,7 +135,7 @@ def test_onedrive_sync_uses_configured_folder_and_downloads_file(
     )
 
     assert result["queued_count"] == 1
-    assert "/root:/AuditFlow/Invoices:/children" in str(requests[0].url)
+    assert "/root:/Ledgewise/Invoices:/children" in str(requests[0].url)
 
 
 def test_google_drive_sync_uses_configured_folder_and_downloads_file(

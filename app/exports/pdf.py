@@ -147,7 +147,7 @@ def build_record_pdf_bytes(
         filters=filters or {"record_id": str(record.id)},
     )
     story: list[Any] = [
-        Paragraph("AuditFlow - Invoice Evidence Pack", st["title"]),
+        Paragraph("Ledgewise - Invoice Evidence Pack", st["title"]),
         Paragraph(pdf_escape(format_stamp_line(stamp)), st["meta"]),
         Paragraph(
             f"<b>File:</b> {pdf_escape(doc_row.filename if doc_row else 'unknown')} | "
@@ -442,7 +442,7 @@ def build_report_pdf_bytes(
 
     stamp = build_export_stamp(record_count=len(records), filters=filters)
     story: list[Any] = [
-        Paragraph("AuditFlow - Executive Analytics & Audit Report", st["title"]),
+        Paragraph("Ledgewise - Executive Analytics & Audit Report", st["title"]),
         Paragraph(pdf_escape(format_stamp_line(stamp)), st["meta"]),
     ]
 

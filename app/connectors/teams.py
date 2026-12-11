@@ -28,22 +28,22 @@ def _message(event_kind: str, payload: dict[str, Any], detail: str | None) -> st
     amount = f"{payload.get('currency') or ''} {payload.get('total') or '?'}".strip()
     if event_kind == "delivery_failed":
         return (
-            f"AuditFlow delivery alert: {vendor}, invoice {invoice}, {amount}. "
+            f"Ledgewise delivery alert: {vendor}, invoice {invoice}, {amount}. "
             f"{str(detail or 'A connector delivery failed.')[:240]}"
         )
     if event_kind == "needs_review":
         return (
-            f"AuditFlow review required: {vendor}, invoice {invoice}, {amount}. "
+            f"Ledgewise review required: {vendor}, invoice {invoice}, {amount}. "
             f"Record {payload.get('record_id')}."
         )
     if event_kind == "rejected":
         return (
-            f"AuditFlow invoice rejected: {vendor}, invoice {invoice}, {amount}. "
+            f"Ledgewise invoice rejected: {vendor}, invoice {invoice}, {amount}. "
             f"{str(detail or 'No reason provided')[:240]}"
         )
     if event_kind == "saved":
         return (
-            f"AuditFlow approved and saved: {vendor}, invoice {invoice}, {amount}. "
+            f"Ledgewise approved and saved: {vendor}, invoice {invoice}, {amount}. "
             f"Record {payload.get('record_id')}."
         )
     raise PermanentConnectorError(f"Unsupported Teams event_kind: {event_kind}")

@@ -544,7 +544,7 @@ def main() -> None:
     args = parser.parse_args()
 
     rep = run_chat_eval(mode=args.mode, sleep_seconds=args.sleep)
-    print(f"\n=== AuditFlow Chat Exam ({rep['mode']}) — {rep['total_cases']} cases ===")
+    print(f"\n=== Ledgewise Chat Exam ({rep['mode']}) — {rep['total_cases']} cases ===")
     print(f"{'Category':<20} {'Cases':>5} {'Correct':>8} {'CitValid':>9} {'WrongAct':>9}")
     print("-" * 55)
     for cat, s in rep["categories"].items():

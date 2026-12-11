@@ -93,7 +93,7 @@ def ingest_provider_file(
     background_tasks: BackgroundTasks | None = None,
     pipeline_fn: Any | None = None,
 ) -> dict[str, Any]:
-    """Queue one supported, provider-fetched file through AuditFlow's intake bridge."""
+    """Queue one supported, provider-fetched file through Ledgewise's intake bridge."""
     from app.connectors.intake_bridge import ingest_connector_file
 
     clean_name = supported_filename(filename)

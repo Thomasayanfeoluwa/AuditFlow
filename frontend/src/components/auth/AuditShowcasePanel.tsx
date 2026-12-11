@@ -6,7 +6,7 @@ const CAPABILITY_PILLS = [
   "Dual-Reader AI Extraction",
   "3-Way Math & Tax Guard",
   "Xero & QuickBooks Sync",
-  "1-Click OAuth & Audit Trail",
+  "Connected Apps & Audit Trail",
 ];
 
 /**
@@ -19,7 +19,7 @@ export function AuditShowcasePanel() {
 
   return (
     <aside
-      aria-label="AuditFlow live verification showcase"
+      aria-label="Ledgewise live verification showcase"
       className="relative hidden flex-col justify-between overflow-hidden bg-[#0B1F3A] p-10 pt-20 text-white lg:flex xl:p-14 xl:pt-20"
     >
       {/* Subtle architectural ledger grid (~6% opacity) */}
@@ -78,7 +78,7 @@ export function AuditShowcasePanel() {
             Every invoice verified before it touches your ledger.
           </h2>
           <p className="max-w-lg text-sm leading-relaxed text-slate-300">
-            AuditFlow cross-checks line items, tax math, and duplicate bills across
+            Ledgewise cross-checks line items, tax math, and duplicate bills across
             two independent AI readers—then reconciles approved entries directly into
             your accounting stack.
           </p>

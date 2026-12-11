@@ -5,7 +5,7 @@
 @tailwind utilities;
 
 /*
- * AuditFlow Institutional Design Tokens
+ * Ledgewise Institutional Design Tokens
  * - ~80% cool slate neutrals for dense ledgers and logs
  * - Deep navy (#0B1F3A) for institutional anchor surfaces
  * - Restrained teal (#0F766E light / #14B8A6 dark) for primary actions & active states
@@ -50,6 +50,45 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+@keyframes ledgewiseFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(0.4deg);
+  }
+}
+
+@keyframes ledgewiseFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, 9px, 0) rotate(-0.4deg);
+  }
+}
+
+@keyframes ledgewiseFloatC {
+  0%, 100% {
+    transform: translate3d(0, -4px, 0);
+  }
+  50% {
+    transform: translate3d(0, 7px, 0);
+  }
+}
+
+.animate-float-a {
+  animation: ledgewiseFloatA 6.2s ease-in-out infinite;
+}
+
+.animate-float-b {
+  animation: ledgewiseFloatB 7.4s ease-in-out infinite;
+}
+
+.animate-float-c {
+  animation: ledgewiseFloatC 8.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

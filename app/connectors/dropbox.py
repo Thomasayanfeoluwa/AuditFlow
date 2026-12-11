@@ -313,7 +313,7 @@ def sync_dropbox_invoices(
     pipeline_fn: Any = run_pipeline,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
-    """Download eligible invoice files from Dropbox and queue into AuditFlow."""
+    """Download eligible invoice files from Dropbox and queue into Ledgewise."""
     enabled, cfg = resolve_dropbox_config(db, company_id)
     if not enabled:
         return {

@@ -88,16 +88,8 @@ class Settings(BaseSettings):
     quickbooks_client_secret: str = ""
     quickbooks_environment: str = "sandbox"  # sandbox | production
 
-    microsoft_client_id: str = ""
-    microsoft_client_secret: str = ""
-    microsoft_tenant_id: str = "common"  # common | organizations | <tenant-guid>
-
     dropbox_app_key: str = ""
     dropbox_app_secret: str = ""
-
-    resend_api_key: str = ""
-    resend_webhook_secret: str = ""
-    resend_inbound_domain: str = "auditflow.resend.app"
 
     # Composio Managed Auth & Tool Execution
     composio_api_key: str = ""
@@ -125,7 +117,7 @@ class Settings(BaseSettings):
 
     creator_email: str = Field(min_length=1)
     creator_password: str = Field(min_length=1)
-    creator_name: str = "AuditFlow Creator"
+    creator_name: str = "Ledgewise Creator"
     free_tier_max_uses: int = 3
 
     # Embeddings & Search

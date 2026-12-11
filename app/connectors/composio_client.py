@@ -1,4 +1,4 @@
-"""Composio Managed Auth & tool execution adapter for AuditFlow connectors."""
+"""Composio Managed Auth & tool execution adapter for Ledgewise connectors."""
 
 from __future__ import annotations
 
@@ -10,16 +10,17 @@ from typing import Any
 import httpx
 from composio import Composio
 from composio.exceptions import SDKError
+from composio_client import ComposioError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.connectors.base import PermanentConnectorError
+from app.connectors.base import PermanentConnectorError, TransientConnectorError
 from app.connectors.oauth import save_oauth_connection
 from app.db.models import CompanyConnector
 
 logger = logging.getLogger("app.connectors.composio")
 
-# Maps AuditFlow connector keys -> (settings attribute, display label, toolkit slug)
+# Maps Ledgewise connector keys -> (settings attribute, display label, toolkit slug)
 COMPOSIO_PROVIDERS: dict[str, tuple[str, str, str]] = {
     "gmail": ("composio_auth_config_gmail", "Gmail", "gmail"),
     "notion": ("composio_auth_config_notion", "Notion", "notion"),
@@ -303,14 +304,26 @@ def create_composio_proxy_transport(
                 for name, value in request.headers.items()
                 if name.lower() not in excluded_headers
             ]
-            proxied = composio.tools.proxy(
-                endpoint=str(request.url),
-                method=method,
-                body=body,
-                connected_account_id=account_id,
-                user_id=user_id,
-                parameters=parameters,
-            )
+            try:
+                proxied = composio.tools.proxy(
+                    endpoint=str(request.url),
+                    method=method,
+                    body=body,
+                    connected_account_id=account_id,
+                    user_id=user_id,
+                    parameters=parameters,
+                )
+            except (SDKError, ComposioError) as exc:
+                status_code = getattr(exc, "status_code", None)
+                if status_code == 429 or (
+                    isinstance(status_code, int) and 500 <= status_code < 600
+                ):
+                    raise TransientConnectorError(
+                        f"Composio proxy temporary error for {provider}: {type(exc).__name__}"
+                    ) from exc
+                raise PermanentConnectorError(
+                    f"Composio proxy request failed for {provider}: {type(exc).__name__}"
+                ) from exc
 
             response_headers = dict(proxied.headers or {})
             binary_data = getattr(proxied, "binary_data", None)
@@ -334,9 +347,21 @@ def create_composio_proxy_transport(
                 response_body = json.dumps(proxied.data).encode("utf-8")
                 response_headers.setdefault("content-type", "application/json")
 
+            # Strip encoding headers: response_body is already uncompressed by Composio SDK
+            clean_headers = {
+                k: v
+                for k, v in response_headers.items()
+                if k.lower()
+                not in {
+                    "content-encoding",
+                    "content-length",
+                    "transfer-encoding",
+                    "connection",
+                }
+            }
             return httpx.Response(
                 status_code=int(proxied.status),
-                headers=response_headers,
+                headers=clean_headers,
                 content=response_body,
                 request=request,
             )
@@ -394,7 +419,7 @@ def verify_composio_connection(
 
     try:
         account = get_composio_client().connected_accounts.get(nanoid=account_id)
-    except (SDKError, httpx.HTTPError, ValueError) as exc:
+    except (SDKError, ComposioError, httpx.HTTPError, ValueError) as exc:
         logger.warning(
             "Composio connection check failed for %s (%s)",
             provider,

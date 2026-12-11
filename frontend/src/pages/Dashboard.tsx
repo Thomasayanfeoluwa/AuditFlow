@@ -642,7 +642,7 @@ export function Dashboard() {
               >
                 Connect apps in Settings
               </Link>{" "}
-              (Composio 1-click OAuth &amp; exports).
+              (Composio cloud integrations &amp; exports).
             </div>
           ) : (
             <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">

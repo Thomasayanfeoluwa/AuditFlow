@@ -91,7 +91,7 @@ def build_word_report_file(
     *,
     template_path: str = "",
     chart_paths: list[str | Path] | None = None,
-    title: str = "AuditFlow — Invoice Export Report",
+    title: str = "Ledgewise — Invoice Export Report",
 ) -> dict[str, Any]:
     """Render a `.docx` report to `output_path` and return metadata."""
     out = Path(output_path)

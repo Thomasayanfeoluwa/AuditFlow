@@ -180,7 +180,8 @@ def test_xero_oauth_flow_saves_and_masks_tokens(monkeypatch):
     client = TestClient(app)
     a_hdr, _, _, comp_id = _signup_staff(client)
 
-    client.put(
+    # Raw credentials cannot be injected into cloud connectors via PUT
+    bad_put = client.put(
         "/connectors/xero",
         headers=a_hdr,
         json={
@@ -188,43 +189,61 @@ def test_xero_oauth_flow_saves_and_masks_tokens(monkeypatch):
             "config": {"client_id": "cid-live", "client_secret": "csec-live"},
         },
     )
+    assert bad_put.status_code == 400
 
-    auth_resp = client.get("/connect/xero", headers=a_hdr)
+    monkeypatch.setattr("app.connectors.routes.is_composio_ready", lambda _p: True)
+    monkeypatch.setattr(
+        "app.connectors.routes.get_auth_config_id", lambda _p: "ac_xero_test"
+    )
+    monkeypatch.setattr(
+        "app.connectors.composio_client.get_auth_config_id", lambda _p: "ac_xero_test"
+    )
+    monkeypatch.setattr(
+        "app.connectors.routes.create_composio_connect_link",
+        lambda _comp, _prov, *, callback_url: (
+            "https://connect.composio.dev/xero-link",
+            "req-xero-mock",
+        ),
+    )
+
+    auth_resp = client.get("/connect/composio/xero", headers=a_hdr)
     assert auth_resp.status_code == 200
     auth_url = auth_resp.json()["authorize_url"]
-    assert "accounting.invoices" in auth_url
-    assert "accounting.contacts" in auth_url
+    assert "connect.composio.dev" in auth_url
 
-    parsed = urlparse(auth_url)
+    parsed = urlparse(auth_resp.json()["redirect_uri"])
     state_val = parse_qs(parsed.query)["state"][0]
 
     monkeypatch.setattr(
-        "app.main.exchange_xero_code",
+        "app.connectors.routes.verify_composio_connection",
         lambda **_kw: {
-            "access_token": "tok-access-abc",
-            "refresh_token": "tok-refresh-xyz",
-            "token_expires_at": 9999999999,
-            "tenant_id": "tenant-uuid-demo",
-            "tenant_name": "Demo Company (Global)",
+            "ok": True,
+            "message": "Xero Accounting is connected through Composio.",
+            "provider_metadata": {},
         },
     )
 
-    cb = client.get(f"/connect/xero/callback?code=authcode123&state={state_val}")
+    cb = client.get(
+        f"/connect/composio/xero/callback?state={state_val}&connectedAccountId=ca_xero_mock_1&status=ACTIVE"
+    )
     assert cb.status_code == 200
-    assert "tenant-uuid-demo" in cb.text
+    assert "connector_connected" in cb.text
 
     with SessionLocal() as db:
         row = db.query(CompanyConnector).filter_by(
             company_id=comp_id, connector_type="xero"
         ).one()
         assert row.enabled is True
-        assert row.config["tenant_id"] == "tenant-uuid-demo"
+        assert row.config["connected_account_id"] == "ca_xero_mock_1"
+        assert row.config["auth_config_id"] == "ac_xero_test"
 
-    # refresh_token and access_token must be masked in GET /connectors
+    # Server/Composio IDs must never be exposed in GET /connectors
     conns = client.get("/connectors", headers=a_hdr).json()
     xero_item = next(c for c in conns if c["connector_type"] == "xero")
-    assert xero_item["config"]["refresh_token"].startswith("••••")
-    assert "tok-refresh-xyz" not in xero_item["config"]["refresh_token"]
+    assert xero_item["config"]["auth_method"] == "composio"
+    assert "connected_account_id" not in xero_item["config"]
+    assert "auth_config_id" not in xero_item["config"]
+    assert "composio_user_id" not in xero_item["config"]
 
 
 def test_export_docx_endpoint(tmp_path, monkeypatch):
@@ -241,5 +260,5 @@ def test_export_docx_endpoint(tmp_path, monkeypatch):
 
     doc = DocxDocument(io.BytesIO(resp.content))
     full_text = "\n".join(p.text for p in doc.paragraphs)
-    assert "AuditFlow" in full_text
+    assert "Ledgewise" in full_text
     assert len(doc.tables) == 3

@@ -55,6 +55,7 @@ export function Chat({ user }: ChatProps) {
   const [confirmedNotice, setConfirmedNotice] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -77,6 +78,13 @@ export function Chat({ user }: ChatProps) {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
 
   const handleSelectThread = async (threadId: string) => {
     abortRef.current?.();
@@ -368,7 +376,7 @@ export function Chat({ user }: ChatProps) {
       </aside>
 
       {/* Main Chat Panel */}
-      <div className="flex flex-1 flex-col rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
+      <div className="flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-[#1E3352] dark:bg-[#0B192E]">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-[#1E3352]">
           <div className="flex items-center gap-2.5">
@@ -480,13 +488,13 @@ export function Chat({ user }: ChatProps) {
               e.preventDefault();
               void handleSend();
             }}
-            className="flex gap-2"
+            className="flex items-end gap-2"
           >
             <input
               ref={fileInputRef}
               type="file"
               className="hidden"
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv,.txt"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.csv,.txt"
               onChange={(e) => {
                 const f = e.target.files?.[0] || null;
                 setAttachedFile(f);
@@ -498,27 +506,42 @@ export function Chat({ user }: ChatProps) {
               onClick={() => fileInputRef.current?.click()}
               disabled={isSending}
               aria-label="Attach invoice file"
-              className="inline-flex items-center justify-center rounded-xl border border-slate-300 px-3 py-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-[#1E3352] dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl border border-slate-300 px-3 text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-[#1E3352] dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <Paperclip className="h-4 w-4" />
             </button>
-            <input
-              type="text"
+            <textarea
+              ref={textareaRef}
+              rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  void handleSend();
+                }
+              }}
               disabled={isSending}
               placeholder="Ask about your invoices, suppliers, flags, or request an action..."
-              className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 disabled:opacity-60 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-blue-500"
+              className="max-h-40 min-h-[42px] flex-1 resize-none overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm leading-5 text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 disabled:opacity-60 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-blue-500"
             />
             <button
               type="submit"
               disabled={isSending || (!input.trim() && !attachedFile)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               <Send className="h-4 w-4" />
               <span>{isSending ? "Streaming..." : "Send"}</span>
             </button>
           </form>
+          <p className="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+            Press <kbd className="rounded border border-slate-300 px-1 py-0.5 font-mono text-[10px] dark:border-slate-700">Enter</kbd> to send,{" "}
+            <kbd className="rounded border border-slate-300 px-1 py-0.5 font-mono text-[10px] dark:border-slate-700">Shift + Enter</kbd> for a new line.
+          </p>
         </div>
       </div>
     </div>

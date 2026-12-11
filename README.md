@@ -1,4 +1,4 @@
-# AuditFlow
+# Ledgewise
 
 **Software that reads business documents, checks its own work, and asks a person when it is unsure.**
 
@@ -6,9 +6,9 @@ Businesses receive invoices as PDFs, phone photos, screenshots, Word files and s
 
 This README has three jobs: explain the project to anyone (Part A and B), tell an engineer exactly how to build it from an empty folder (Part C and D), and list the technical reference (Part E).
 
-**Build status: Phases 0–11B implementation is complete; live verification of the 16 Composio connectors is pending.** Phases 12 onwards (observability, CI/CD, AWS deployment, MLOps, pilot) are in progress. Tick the boxes in section 14 only when that phase's "Done when" check passes.
+**Build status: Phases 0–12 implementation is complete (multi-stage Docker build verified locally; live provider verification across all 16 Composio connectors is in progress).** Phases 13 onwards (CI pipeline gate, AWS deployment, Vercel, Modal, MLOps, pilot) are next. Tick the boxes in section 14 only when that phase's "Done when" check passes.
 
-**How this project is used.** This is a personal showcase project, built to show prospective buyers what AuditFlow can do. It runs on free tiers as they are (Gemini, Groq, OpenRouter, NVIDIA NIM, Neon, Vercel Hobby, Modal Starter and AWS credits). It is a demonstration, not a hosted SaaS, and the demo documents are made up (generated or public samples).
+**How this project is used.** This is a personal showcase project, built to show prospective buyers what Ledgewise can do. It runs on free tiers as they are (Gemini, Groq, OpenRouter, NVIDIA NIM, Neon, Vercel Hobby, Modal Starter and AWS credits). It is a demonstration, not a hosted SaaS, and the demo documents are made up (generated or public samples).
 
 ---
 
@@ -672,7 +672,7 @@ All development tools are free. AI models, Xero and AWS are external services wi
 ## 10. Project structure (build this layout)
 
 ```
-AuditFlow/
+Ledgewise/
 ├── app/
 │   ├── main.py                  # HTTP routes only
 │   ├── config.py                # settings from environment
@@ -1050,7 +1050,7 @@ Build the **30-document exam from section 8F** (10 clean PDFs, 10 photos and sca
 
 ### [X] Phase 10. Connectors (implementation complete; live provider verification pending)
 *In plain words: send approved results where people work.*
-AuditFlow has dedicated Composio-backed modules for the 16 cloud providers listed in section 24. Syncing source files is user-triggered. Approved records are automatically sent to the configured Google Sheets and local Excel targets; other destination pushes are explicit actions unless optional auto-push is enabled. Slack and Teams provide configured status notifications. Delivery attempts are logged and transient failures may be retried. Duplicate protection is provider-specific; a timeout after a remote create is not an exactly-once guarantee.
+Ledgewise has dedicated Composio-backed modules for the 16 cloud providers listed in section 24. Syncing source files is user-triggered. Approved records are automatically sent to the configured Google Sheets and local Excel targets; other destination pushes are explicit actions unless optional auto-push is enabled. Slack and Teams provide configured status notifications. Delivery attempts are logged and transient failures may be retried. Duplicate protection is provider-specific; a timeout after a remote create is not an exactly-once guarantee.
 
 **Verification status:** mocked connector tests have passed, but live Composio/provider account verification has not been performed. Follow section 24 to verify each linked account read-only, then validate source sync and destination writes using test/sandbox accounts before treating the phase as live-verified.
 
@@ -1103,7 +1103,7 @@ Every chart title is formatted as `Name - Currency (N records, YYYY-MM-DD to YYY
 5. **Background export jobs** (`POST /exports`): for large exports that take more than a few seconds, the endpoint returns immediately with an `export_id` and a signed, time-limited download URL (`GET /exports/{id}/download?token=...`). A background task writes the file to storage. The token is HMAC-signed, carries an expiry timestamp, and is verified before serving the file.
 6. **Formula injection defence** (`app/exports/safe_cells.py`): any cell value that starts with `=`, `+`, `-` or `@` is stored as a plain text string (prefixed with a tab character) so it cannot run as a formula when the file is opened in Excel or Sheets.
 7. **Audit and role check**: every download is checked against the user's role, logged to the `exports` table, and recorded in `audit_events` with the export type, filter set and record count.
-8. Every generated file is stamped with the generation time, app version, applied filters and record count, stored in both the file header and the `X-AuditFlow-Export-Stamp` response header.
+8. Every generated file is stamped with the generation time, app version, applied filters and record count, stored in both the file header and the `X-Ledgewise-Export-Stamp` response header.
 
 **Done when:** automated tests confirm the Excel row count equals the database count for the same filter, the PDF totals match the stored record, a cell starting with `=` appears as plain text in the downloaded file, the background export job completes and the signed link serves the file, and every download appears in the audit log with the correct actor and filter set.
 
@@ -1259,7 +1259,7 @@ You have API keys for Google Gemini, Groq, OpenRouter and NVIDIA NIM. This table
 
 ```bash
 git clone https://github.com/Thomasayanfeoluwa/AuditFlow
-cd AuditFlow
+cd Ledgewise
 cp .env.example .env            # add your keys
 docker compose up --build       # app on http://localhost:8000, API docs at /docs
 python -m eval.make_samples     # builds the demo documents
@@ -1696,14 +1696,14 @@ For teams that prefer working inside their existing AI assistants (such as Claud
 
 ## 24. Integrations & Connected Apps (User & Security Guide)
 
-AuditFlow's current Settings flow uses Composio for authentication and provider API operations for the 16 cloud connectors below. Each has a provider-specific module under [`app/connectors/`](app/connectors/). This documents the implemented paths; it is not evidence that a provider account, permission, or live operation has been verified.
+Ledgewise's current Settings flow uses Composio for authentication and provider API operations for the 16 cloud connectors below. Each has a provider-specific module under [`app/connectors/`](app/connectors/). This documents the implemented paths; it is not evidence that a provider account, permission, or live operation has been verified.
 
 ### Configure Composio
 
-1. Add `COMPOSIO_API_KEY` and the `COMPOSIO_AUTH_CONFIG_<PROVIDER>` values for the providers you intend to use to the backend environment. The full variable list is in [`.env.example`](.env.example). These values are Composio **Auth Config IDs** (normally `ac_...`), not connected-account IDs (`ca_...`). Keep secrets out of source control and restart the backend after changing environment settings.
-2. In AuditFlow, open **Settings → Integrations**, enable the connector, and select **Connect**. Complete the provider authorization in the Composio window. Do this separately for each provider/workspace that you need.
-3. Configure destination/source options in Settings where applicable: Slack channel ID; Teams team and channel IDs; Notion parent page ID; Airtable base/table IDs; Zoho Books organization and expense-account IDs/API host; FreshBooks account/category IDs and bill-or-expense type; and optional source-folder settings for supported file/mail connectors. Airtable's table must also have a field named exactly `AuditFlow Record ID` for remote duplicate checks. A connected account by itself does not configure these targets.
-4. Select **Test**. For a mapped Composio provider, this performs a read-only connected-account metadata check: it checks that the account is active and is associated with the expected provider, Auth Config, and AuditFlow workspace. It does **not** create a provider record, prove that every provider permission works, or validate destination settings. `/connectors/composio/status` reports server-side Auth Config configuration only; it does not prove that a company account is linked.
+1. Add `COMPOSIO_API_KEY` and the `COMPOSIO_AUTH_CONFIG_<PROVIDER>` values for the providers you intend to use to the backend environment. The full variable list is in [`.env.example`](.env.example). These values are Composio **Auth Config IDs** (normally `ac_...`), not connected-account IDs (`ca_...`). They are **server-only configuration**: never expose their values to the browser or ask end users to paste them. Restart the backend after changing environment settings.
+2. In Ledgewise, open **Settings → Integrations & Delivery** and select **Connect** on any of the 16 cloud connectors. Ledgewise opens the Composio-hosted connection and approval window for that provider, verifies the signed callback and active connected account before marking the connector connected, closes the popup on success, and refreshes the UI. Cancellations, failed authorizations, or mismatched accounts are reported as errors and never shown as connected.
+3. Once connected, select destination or source choices from the **Workspace choices** dropdowns in Settings (fetched directly from the authorized provider via `GET /connectors/{provider}/options` using friendly names while storing IDs internally): Slack channel; Microsoft Teams team and channel; Notion parent page; Airtable base and table (table must include an `Ledgewise Record ID` field for remote duplicate checks); Google Drive, Box, OneDrive, or Dropbox source folder; Zoho Mail region, mailbox account, and folder; Zoho Books region, organization, and expense account; FreshBooks business account, expense category, and record type (`Unpaid Bill` or `Expense`); and optional QuickBooks/Xero default expense accounts or tax rates. If a provider API cannot supply choices (for example, no shared Notion pages or missing scopes), Ledgewise displays the exact blocker message instead of raw-ID fields.
+4. Select **Test**. For all 16 Composio providers, this performs a read-only connected-account check: it checks that the account is active and belongs to the expected provider, Auth Config, and Ledgewise workspace. It does **not** create a provider record, prove that every provider permission works, or validate destination settings. `/connectors/composio/status` returns boolean readiness only and never exposes keys or IDs.
 
 ### The 16 Composio connector modules
 
@@ -1728,15 +1728,16 @@ AuditFlow's current Settings flow uses Composio for authentication and provider 
 
 ### What remains native and how to verify safely
 
-- **Excel and Word** remain local AuditFlow connectors; they do not use Composio. SharePoint sync remains on the native Microsoft connector. Inbound email is a separate AuditFlow-managed intake path.
-- **Source sync:** use **Sync Now** for a supported source after Test succeeds. This reads provider files/messages into AuditFlow's intake workflow; it does not upload a result back to that source. Review the resulting records in AuditFlow before approving them.
+- **Excel and Word** remain local Ledgewise connectors; they do not use Composio. No SharePoint or separate inbound-email/Resend/Yahoo connector is active in Settings; email intake runs through Composio-connected Gmail, Outlook, and Zoho Mail. All 16 cloud connectors use Composio exclusively without active native OAuth or BYO-key alternatives.
+- **Source sync:** use **Sync Now** for a supported source after Test succeeds. This reads provider files/messages into Ledgewise's intake workflow; it does not upload a result back to that source. Review the resulting records in Ledgewise before approving them.
 - **Approved-record delivery:** Google Sheets and local Excel are dispatched after approval. Other destinations are available as explicit review/push actions. Xero, QuickBooks, Notion, Airtable, Zoho Books, and FreshBooks also have an `auto_push` code path, disabled by default; it is not exposed as a Settings toggle. Do not enable it for live accounts during verification. Slack and Teams are notification destinations. Only approve and push test records to a provider sandbox/test workspace during verification.
-- **Financial side effects:** Xero produces draft bills. QuickBooks, Zoho Books, and FreshBooks create provider records; FreshBooks bills are **unpaid bills, not drafts**. The current FreshBooks and Zoho Books line-item mapping sends the invoice gross total as one categorized line and does not implement provider-specific tax-code mapping. Verify field/tax behavior with a test company before real use.
+- **AI assistant:** connector status covers the active 16 Composio connectors plus local Excel and Word. It can propose confirmation-gated source syncs for Gmail, Outlook, OneDrive, Google Drive, Box, Dropbox, and Zoho Mail, and destination pushes to Xero, QuickBooks, Notion, Airtable, Zoho Books, and FreshBooks. The assistant does not execute these actions until a user confirms the action card; source previews are currently limited to Dropbox, Slack, Google Sheets, and local Excel.
+- **Financial side effects:** Xero creates `DRAFT` (`ACCPAY`) bills. QuickBooks Online and Zoho Books create bills (`Bill` records). FreshBooks creates **unpaid bills** (not drafts) or expenses depending on your configured `document_type`. Notion creates pages and Airtable creates table rows. The current FreshBooks and Zoho Books line-item mapping sends the invoice gross total as one categorized line and does not implement provider-specific tax-code mapping. Verify field/tax behavior with a test company before real use.
 - **Delivery logs and retries:** inspect **Settings → Integrations → Delivery Log** before retrying a failed remote write. A timeout can occur after a provider accepted a create, and duplicate protection varies by provider; do not assume every failed attempt is safe to repeat.
-- **Disconnect:** AuditFlow's Disconnect action disables the connector and clears its locally stored config. It does not revoke the connected account from Composio. To revoke provider access, also disconnect/revoke that account in Composio. Local Disconnect stops this AuditFlow workspace from using its saved connection.
+- **Disconnect:** Ledgewise's Disconnect action disables the connector and clears its locally stored config. It does not revoke the connected account from Composio. To revoke provider access, also disconnect/revoke that account in Composio. Local Disconnect stops this Ledgewise workspace from using its saved connection.
 
-**Live-verification checklist:** configure the server variables; connect each intended provider; run its read-only Test; test source sync with a controlled file/message; verify each destination using sandbox/test accounts and approved test records; inspect AuditFlow's delivery log and the provider-side result. No live provider writes have been performed as part of this repository work.
+**Live-verification checklist:** configure the server variables; connect each intended provider; run its read-only Test; test source sync with a controlled file/message; verify each destination using sandbox/test accounts and approved test records; inspect Ledgewise's delivery log and the provider-side result. No live provider writes have been performed as part of this repository work.
 
 ### Data and operational safeguards
 
-Composio manages the provider authorization; AuditFlow stores its connector reference/configuration encrypted at rest. Extracted invoice and email text is treated as untrusted data, not as instructions. Destination delivery is gated by approval, and a delivery failure does not undo the saved AuditFlow record. These safeguards do not replace provider-side least-privilege scope review or sandbox testing.
+Composio manages the provider authorization; Ledgewise stores its connector reference/configuration encrypted at rest. Extracted invoice and email text is treated as untrusted data, not as instructions. Destination delivery is gated by approval, and a delivery failure does not undo the saved Ledgewise record. These safeguards do not replace provider-side least-privilege scope review or sandbox testing.

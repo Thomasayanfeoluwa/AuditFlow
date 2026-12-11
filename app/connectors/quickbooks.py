@@ -450,7 +450,7 @@ def _create_and_verify_qbo_bill(
         bill_body: dict[str, Any] = {
             "VendorRef": {"value": vendor_id},
             "DocNumber": doc_number,
-            "PrivateNote": "AuditFlow verified draft bill",
+            "PrivateNote": "Ledgewise verified draft bill",
             "Line": lines,
         }
         if inv_date:

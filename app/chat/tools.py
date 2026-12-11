@@ -23,7 +23,7 @@ from app.config import settings
 from app.connectors.crypto import decrypt_config
 from app.connectors.dropbox import list_dropbox_files
 from app.connectors.excel import resolve_excel_path
-from app.connectors.microsoft import list_microsoft_sources
+from app.connectors.provider_common import create_provider_client
 from app.connectors.quickbooks import find_quickbooks_bill
 from app.connectors.sheets import (
     GOOGLE_SHEETS_API_BASE,
@@ -72,6 +72,7 @@ ACTION_TOOL_NAMES = {
     "start_processing",
     "push_to_xero",
     "push_to_quickbooks",
+    "push_to_connector",
     "sync_connector_inbox",
 }
 
@@ -344,9 +345,8 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
     {
         "name": "list_connector_sources",
         "description": (
-            "Read live status, files, or recent items from connected apps: "
-            "Microsoft 365 (Outlook/OneDrive), Dropbox, Slack channel messages, "
-            "Google Sheets rows, Excel rows, and Inbound Email."
+            "Read live status and supported source previews from connected Composio "
+            "apps (Dropbox, Slack, Google Sheets) and local Excel."
         ),
         "parameters": {
             "type": "object",
@@ -354,8 +354,7 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
                 "provider": {
                     "type": "string",
                     "description": (
-                        "Optional: all, microsoft, dropbox, slack, sheets, "
-                        "excel, inbound_email (default all)."
+                        "Optional: all, dropbox, slack, sheets, or excel (default all)."
                     ),
                 },
                 "max_items": {
@@ -368,7 +367,7 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
     {
         "name": "push_to_quickbooks",
         "description": (
-            "Propose pushing an approved invoice as a DRAFT bill to QuickBooks Online. "
+            "Propose pushing an approved invoice as a bill to QuickBooks Online. "
             "Admin role required. Creates a confirmation card; never pushes directly."
         ),
         "parameters": {
@@ -380,17 +379,42 @@ CHAT_TOOL_DECLARATIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "sync_connector_inbox",
+        "name": "push_to_connector",
         "description": (
-            "Propose pulling new invoice files from Microsoft 365 (OneDrive/Outlook) "
-            "or Dropbox into AuditFlow. Creates a confirmation card; never syncs directly."
+            "Propose pushing an approved invoice to a connected destination: "
+            "Xero, QuickBooks, Notion, Airtable, Zoho Books, or FreshBooks. "
+            "Admin role required. Creates a confirmation card; never pushes directly."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "provider": {
                     "type": "string",
-                    "description": "Source to sync: microsoft or dropbox.",
+                    "description": (
+                        "One of: xero, quickbooks, notion, airtable, zoho_books, freshbooks."
+                    ),
+                },
+                "record_id": {"type": "string", "description": "Record UUID."},
+                "invoice_number": {"type": "string", "description": "Invoice number."},
+            },
+            "required": ["provider"],
+        },
+    },
+    {
+        "name": "sync_connector_inbox",
+        "description": (
+            "Propose pulling new invoice files from a connected Composio email or "
+            "storage source into Ledgewise. Creates a confirmation card; never syncs directly."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "provider": {
+                    "type": "string",
+                    "description": (
+                        "Composio source to sync: gmail, outlook, onedrive, "
+                        "google_drive, box, dropbox, or zoho_mail."
+                    ),
                 },
             },
             "required": ["provider"],
@@ -822,9 +846,18 @@ def _tool_connector_status(db: Session, user: User, **_: Any) -> dict[str, Any]:
         "word",
         "xero",
         "quickbooks",
-        "microsoft",
         "dropbox",
-        "inbound_email",
+        "gmail",
+        "outlook",
+        "onedrive",
+        "google_drive",
+        "box",
+        "zoho_mail",
+        "notion",
+        "zoho_books",
+        "freshbooks",
+        "teams",
+        "airtable",
     )
     out = []
     for ctype in all_types:
@@ -836,10 +869,18 @@ def _tool_connector_status(db: Session, user: User, **_: Any) -> dict[str, Any]:
                 "team_name",
                 "channel",
                 "spreadsheet_url",
+                "auth_method",
                 "tenant_name",
                 "realm_id",
                 "account_email",
-                "inbound_address",
+                "channel",
+                "team_name",
+                "organization_name",
+                "parent_page_title",
+                "base_name",
+                "table_name",
+                "folder_name",
+                "account_name",
             )
             if cfg.get(k)
         }
@@ -1040,13 +1081,47 @@ def _read_slack_channel_preview(
     if row is None or not row.enabled:
         return {"status": "not_connected"}
     cfg = decrypt_config(row.config)
-    token = str(cfg.get("access_token") or "").strip()
     channel_id = str(cfg.get("channel_id") or "").strip()
+    auth_method = str(cfg.get("auth_method") or "").lower()
+
+    if auth_method == "composio":
+        if not channel_id:
+            return {
+                "status": "connected_no_channel",
+                "note": "Slack is connected via Composio. Choose a Slack channel in Settings to read channel history or send alerts.",
+            }
+        try:
+            _, client = create_provider_client(db, comp, "slack")
+            with client:
+                resp = client.get(
+                    "https://slack.com/api/conversations.history",
+                    params={"channel": channel_id, "limit": max_items},
+                )
+            data = resp.json() or {}
+            if not data.get("ok"):
+                return {
+                    "status": "connected_alerts_only",
+                    "channel": cfg.get("channel"),
+                    "note": f"Slack is connected via Composio for notifications ({data.get('error') or 'channel history scope not granted'}).",
+                }
+            msgs = [
+                {
+                    "ts": m.get("ts"),
+                    "text": str(m.get("text") or "")[:180],
+                    "files": [f.get("name") for f in (m.get("files") or [])],
+                    "untrusted_data": True,
+                }
+                for m in (data.get("messages") or [])[:max_items]
+            ]
+            return {"status": "ok", "channel": cfg.get("channel"), "messages": msgs}
+        except Exception as exc:
+            return {"status": "error", "error": str(exc)}
+
+    token = str(cfg.get("access_token") or "").strip()
     if not token or not channel_id:
         return {
-            "status": "webhook_only",
-            "channel": cfg.get("channel"),
-            "note": "Slack webhook is active for alerts; reconnect via 1-Click OAuth to read channel history.",
+            "status": "not_connected",
+            "note": "Connect Slack via Composio in Settings and select a channel.",
         }
     try:
         with httpx.Client(timeout=10.0) as client:
@@ -1078,10 +1153,37 @@ def _read_sheets_preview(
     enabled, cfg = resolve_sheets_config(db, comp)
     if not enabled:
         return {"status": "not_connected"}
-    if not (cfg.get("access_token") or cfg.get("refresh_token")):
-        return {"status": "apps_script_mode", "note": "Apps Script webhook mode is write-only."}
     sid = str(cfg.get("spreadsheet_id") or "").strip()
     title = str(cfg.get("sheet_title") or "Invoices").strip()
+    auth_method = str(cfg.get("auth_method") or "").lower()
+
+    if auth_method == "composio":
+        if not sid:
+            return {
+                "status": "ok",
+                "note": "Google Sheets is connected via Composio; the Ledgewise Ledger sheet will be created automatically on the first approved invoice.",
+            }
+        try:
+            _, client = create_provider_client(db, comp, "sheets")
+            with client:
+                resp = client.get(
+                    f"{GOOGLE_SHEETS_API_BASE}/{sid}/values/{title}!A1:K{max_items + 1}"
+                )
+            rows = (resp.json() or {}).get("values") or [] if resp.status_code == 200 else []
+            return {
+                "status": "ok",
+                "spreadsheet_url": cfg.get("spreadsheet_url"),
+                "rows": rows,
+                "untrusted_data": True,
+            }
+        except Exception as exc:
+            return {"status": "error", "error": str(exc)}
+
+    if not (cfg.get("access_token") or cfg.get("refresh_token")):
+        return {
+            "status": "not_connected",
+            "note": "Connect Google Sheets via Composio in Settings.",
+        }
     if not sid:
         return {"status": "ok", "note": "Connected; ledger will be created on first invoice."}
     try:
@@ -1141,10 +1243,16 @@ def _tool_list_connector_sources(
     comp = _company_uuid(user)
     cap = max(1, min(int(max_items or 10), 25))
     target = (provider or "all").strip().lower()
+    if target not in ("all", "dropbox", "excel", "sheets", "slack"):
+        return {
+            "status": "error",
+            "error": (
+                "Source previews are currently available for Dropbox, Slack, "
+                "Google Sheets, and local Excel."
+            ),
+        }
     sources: dict[str, Any] = {}
 
-    if target in ("all", "microsoft"):
-        sources["microsoft"] = list_microsoft_sources(db, comp, max_items=cap)
     if target in ("all", "dropbox"):
         sources["dropbox"] = list_dropbox_files(db, comp, max_items=cap)
     if target in ("all", "slack"):
@@ -1153,22 +1261,6 @@ def _tool_list_connector_sources(
         sources["sheets"] = _read_sheets_preview(db, comp, cap)
     if target in ("all", "excel"):
         sources["excel"] = _read_excel_preview(db, comp, cap)
-    if target in ("all", "inbound_email"):
-        row = (
-            db.scalar(
-                select(CompanyConnector).where(
-                    CompanyConnector.company_id == comp,
-                    CompanyConnector.connector_type == "inbound_email",
-                )
-            )
-            if comp
-            else None
-        )
-        addr = str((row.config or {}).get("inbound_address") or "") if row else ""
-        sources["inbound_email"] = {
-            "status": "ok" if (row and row.enabled and addr) else "not_connected",
-            "inbound_address": addr if (row and row.enabled) else None,
-        }
     return {"status": "ok", "sources": sources}
 
 
@@ -1226,6 +1318,65 @@ def _tool_push_to_quickbooks(
     }
 
 
+def _tool_push_to_connector(
+    db: Session,
+    user: User,
+    *,
+    thread_id: uuid.UUID | None,
+    provider: str,
+    record_id: str | None = None,
+    invoice_number: str | None = None,
+    **_: Any,
+) -> dict[str, Any]:
+    clean_provider = (provider or "").strip().lower()
+    if clean_provider not in (
+        "airtable",
+        "freshbooks",
+        "notion",
+        "quickbooks",
+        "xero",
+        "zoho_books",
+    ):
+        return {"status": "error", "error": "Unsupported invoice destination."}
+    rec, _, err = _resolve_record(
+        db, user, record_id=record_id, invoice_number=invoice_number
+    )
+    if err or rec is None:
+        return {"status": "not_found", "error": err or "Record not found"}
+    if rec.status not in ("approved", "auto_approved"):
+        return {
+            "status": "error",
+            "error": (
+                "Only approved invoices can be pushed "
+                f"(current status: {rec.status})."
+            ),
+        }
+    try:
+        pending = create_pending_action(
+            db,
+            user=user,
+            thread_id=thread_id,
+            action_type="push_to_connector",
+            arguments={
+                "provider": clean_provider,
+                "record_id": str(rec.id),
+                "invoice_number": rec.invoice_number,
+            },
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return {"status": "forbidden", "error": str(exc.detail)}
+        return {"status": "error", "error": str(exc.detail)}
+    return {
+        "status": "pending_confirmation",
+        "message": (
+            f"Confirmation card created to push this approved invoice to "
+            f"{clean_provider}. Do NOT say it has been pushed; ask the user to confirm."
+        ),
+        "pending_action": format_action_card(pending),
+    }
+
+
 def _tool_sync_connector_inbox(
     db: Session,
     user: User,
@@ -1235,10 +1386,18 @@ def _tool_sync_connector_inbox(
     **_: Any,
 ) -> dict[str, Any]:
     clean_provider = (provider or "").strip().lower()
-    if clean_provider not in ("microsoft", "dropbox"):
+    if clean_provider not in (
+        "box",
+        "dropbox",
+        "gmail",
+        "google_drive",
+        "onedrive",
+        "outlook",
+        "zoho_mail",
+    ):
         return {
             "status": "error",
-            "error": "sync_connector_inbox supports 'microsoft' or 'dropbox'.",
+            "error": "Unsupported Composio invoice source.",
         }
     try:
         pending = create_pending_action(
@@ -1420,7 +1579,7 @@ def _tool_export_excel(
     }
     records = _query_filtered_records(db, company_id=comp_uuid, **filters)
     raw = build_records_excel_bytes(records, filters=filters)
-    fname = f"auditflow_records_{datetime.now(UTC).strftime('%Y%m%d')}.xlsx"
+    fname = f"ledgewise_records_{datetime.now(UTC).strftime('%Y%m%d')}.xlsx"
     storage_key = get_storage().save(fname, raw)
 
     stored_filters = dict(filters)
@@ -1501,6 +1660,9 @@ _TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
         db, user, **kw
     ),
     "push_to_quickbooks": lambda db, user, tid, **kw: _tool_push_to_quickbooks(
+        db, user, thread_id=tid, **kw
+    ),
+    "push_to_connector": lambda db, user, tid, **kw: _tool_push_to_connector(
         db, user, thread_id=tid, **kw
     ),
     "sync_connector_inbox": lambda db, user, tid, **kw: _tool_sync_connector_inbox(

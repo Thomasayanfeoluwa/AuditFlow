@@ -170,7 +170,7 @@ def test_freshbooks_expense_uses_record_marker_for_remote_deduplication(monkeypa
     create_request = next(request for request in requests if request.method == "POST")
     body = json.loads(create_request.content)["expense"]
     assert body["categoryid"] == 9
-    assert "AuditFlow record record-123" in body["notes"]
+    assert "Ledgewise record record-123" in body["notes"]
 
 
 def test_zoho_books_creates_a_bill_via_composio_transport(monkeypatch):
@@ -221,6 +221,6 @@ def test_zoho_books_creates_a_bill_via_composio_transport(monkeypatch):
     create_request = next(request for request in requests if request.method == "POST")
     body = json.loads(create_request.content)
     assert body["vendor_id"] == "vendor-1"
-    assert body["reference_number"] == "AuditFlow:record-123"
+    assert body["reference_number"] == "Ledgewise:record-123"
     assert body["line_items"][0]["account_id"] == "account-1"
     assert body["line_items"][0]["rate"] == 110.0

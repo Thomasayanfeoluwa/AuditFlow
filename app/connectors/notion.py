@@ -66,7 +66,7 @@ def push_record_to_notion(
             f"Invoice date: {_text(payload.get('invoice_date'), 32)}",
             f"Total: {_text(payload.get('currency'), 8)} {_text(payload.get('total'), 32)}",
             f"Approval status: {_text(payload.get('status'), 40)}",
-            f"AuditFlow record ID: {payload['record_id']}",
+            f"Ledgewise record ID: {payload['record_id']}",
         ]
         children = [
             {

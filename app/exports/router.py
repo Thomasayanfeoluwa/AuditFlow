@@ -230,7 +230,7 @@ def export_record_pdf(
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="evidence_{inv_label}.pdf"',
-            "X-AuditFlow-Export-Stamp": stamp,
+            "X-Ledgewise-Export-Stamp": stamp,
         },
     )
 
@@ -275,8 +275,8 @@ def export_records_excel(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         ),
         headers={
-            "Content-Disposition": f'attachment; filename="auditflow_records_{ts}.xlsx"',
-            "X-AuditFlow-Export-Stamp": stamp,
+            "Content-Disposition": f'attachment; filename="ledgewise_records_{ts}.xlsx"',
+            "X-Ledgewise-Export-Stamp": stamp,
         },
     )
 
@@ -316,8 +316,8 @@ def export_records_csv(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="auditflow_records_{ts}.csv"',
-            "X-AuditFlow-Export-Stamp": stamp,
+            "Content-Disposition": f'attachment; filename="ledgewise_records_{ts}.csv"',
+            "X-Ledgewise-Export-Stamp": stamp,
         },
     )
 
@@ -354,7 +354,7 @@ def export_records_json(
         content=json_bytes,
         media_type="application/json",
         headers={
-            "Content-Disposition": f'attachment; filename="auditflow_records_{ts}.json"'
+            "Content-Disposition": f'attachment; filename="ledgewise_records_{ts}.json"'
         },
     )
 
@@ -412,7 +412,7 @@ def export_batch_records(
             media_type="text/csv; charset=utf-8",
             headers={
                 "Content-Disposition": f'attachment; filename="batch_{short_id}.csv"',
-                "X-AuditFlow-Export-Stamp": stamp,
+                "X-Ledgewise-Export-Stamp": stamp,
             },
         )
     if clean_fmt == "json":
@@ -432,7 +432,7 @@ def export_batch_records(
         ),
         headers={
             "Content-Disposition": f'attachment; filename="batch_{short_id}.xlsx"',
-            "X-AuditFlow-Export-Stamp": stamp,
+            "X-Ledgewise-Export-Stamp": stamp,
         },
     )
 
@@ -477,8 +477,8 @@ def export_executive_report_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="auditflow_executive_{ts}.pdf"',
-            "X-AuditFlow-Export-Stamp": stamp,
+            "Content-Disposition": f'attachment; filename="ledgewise_executive_{ts}.pdf"',
+            "X-Ledgewise-Export-Stamp": stamp,
         },
     )
 

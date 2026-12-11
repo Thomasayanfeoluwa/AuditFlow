@@ -91,7 +91,7 @@ def build_slack_message(
 
     if event_kind == "saved":
         return (
-            f"*[AuditFlow] Approved & Saved*\n"
+            f"*[Ledgewise] Approved & Saved*\n"
             f"• Vendor: {vendor}\n"
             f"• Invoice: `{inv_num}` ({amount})\n"
             f"• File: {filename}\n"
@@ -110,7 +110,7 @@ def build_slack_message(
                 flag_lines.append(f"  - {_safe_text(f, max_len=160)}")
         flags_text = "\n".join(flag_lines) if flag_lines else "  - Flagged for manual review"
         return (
-            f"*[AuditFlow] Needs Human Review*\n"
+            f"*[Ledgewise] Needs Human Review*\n"
             f"• Vendor: {vendor}\n"
             f"• Invoice: `{inv_num}` ({amount})\n"
             f"• File: {filename}\n"
@@ -121,7 +121,7 @@ def build_slack_message(
     if event_kind == "rejected":
         reason = _safe_text(detail or "No reason provided", max_len=240)
         return (
-            f"*[AuditFlow] Invoice Rejected*\n"
+            f"*[Ledgewise] Invoice Rejected*\n"
             f"• Vendor: {vendor}\n"
             f"• Invoice: `{inv_num}` ({amount})\n"
             f"• Reason: {reason}\n"
@@ -131,7 +131,7 @@ def build_slack_message(
     if event_kind == "delivery_failed":
         err = _safe_text(detail or "Delivery failed", max_len=240)
         return (
-            f"*[AuditFlow] Delivery Alert*\n"
+            f"*[Ledgewise] Delivery Alert*\n"
             f"• Vendor: {vendor}\n"
             f"• Invoice: `{inv_num}` ({amount})\n"
             f"• Issue: {err}\n"
@@ -276,7 +276,7 @@ def verify_slack_webhook(
     try:
         post_slack_webhook(
             webhook_url,
-            "*[AuditFlow]* Test connection succeeded — Slack alerts are active.",
+            "*[Ledgewise]* Test connection succeeded — Slack alerts are active.",
             transport=transport,
         )
         return {"ok": True, "message": "Slack test alert sent successfully."}

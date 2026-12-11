@@ -656,7 +656,7 @@
     "category": "general_knowledge",
     "role": "reviewer",
     "turns": [
-      "Why does AuditFlow use two independent readers?"
+      "Why does Ledgewise use two independent readers?"
     ],
     "expected_tools": [],
     "expected_substrings": [

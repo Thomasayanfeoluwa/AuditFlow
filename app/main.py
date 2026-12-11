@@ -13,12 +13,13 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, s
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
     FileResponse,
-    HTMLResponse,
+    JSONResponse,
     StreamingResponse,
 )
 from langgraph.types import Command
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 import app.hitl.decision as decision_mod
 from app.analytics.charts import generate_all_eligible_charts
@@ -56,34 +57,14 @@ from app.connectors import (
 )
 from app.connectors.composio_client import (
     COMPOSIO_PROVIDERS,
-    is_composio_ready,
     verify_composio_connection,
 )
 from app.connectors.crypto import decrypt_config, encrypt_config, mask_config
-from app.connectors.dropbox import verify_dropbox_connection
 from app.connectors.excel import verify_excel_workbook
-from app.connectors.inbound_email import verify_inbound_email_status
-from app.connectors.microsoft import verify_microsoft_connection
-from app.connectors.oauth import (
-    OAuthStateError,
-    disconnect_company_connector,
-    render_oauth_popup_html,
-    save_oauth_connection,
-    sign_oauth_state,
-    verify_oauth_state,
-)
-from app.connectors.quickbooks import verify_quickbooks_connection
-from app.connectors.routes import _start_composio_flow
+from app.connectors.oauth import disconnect_company_connector
 from app.connectors.routes import router as connectors_router
-from app.connectors.sheets import verify_sheets_connection
-from app.connectors.slack import verify_slack_webhook
 from app.connectors.word import export_word_report, verify_word_template
-from app.connectors.xero import (
-    exchange_xero_code,
-    push_record_to_xero,
-    resolve_xero_config,
-    verify_xero_connection,
-)
+from app.connectors.xero import push_record_to_xero
 from app.db.models import (
     AgentStep,
     AuditEvent,
@@ -141,7 +122,7 @@ async def structured_request_logging(request: Request, call_next):
     with bind_log_context(request_id=request_id):
         try:
             response = await call_next(request)
-        except Exception:
+        except Exception as exc:
             duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
             log_event(
                 logger,
@@ -152,7 +133,41 @@ async def structured_request_logging(request: Request, call_next):
                 path=request.url.path,
                 duration_ms=duration_ms,
             )
-            raise
+            logger.exception(
+                "Unhandled error on %s %s (request_id=%s)",
+                request.method,
+                request.url.path,
+                request_id,
+            )
+            if isinstance(exc, OperationalError):
+                return JSONResponse(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    headers={"X-Request-ID": request_id},
+                    content={
+                        "detail": (
+                            "Database is temporarily unreachable. Ensure PostgreSQL is running "
+                            "and DATABASE_URL is reachable, then try again."
+                        ),
+                        "request_id": request_id,
+                    },
+                )
+            if isinstance(exc, SQLAlchemyError):
+                return JSONResponse(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    headers={"X-Request-ID": request_id},
+                    content={
+                        "detail": "A database error occurred while processing your request. Please try again.",
+                        "request_id": request_id,
+                    },
+                )
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                headers={"X-Request-ID": request_id},
+                content={
+                    "detail": f"An unexpected server error occurred (reference: {request_id}). Please try again.",
+                    "request_id": request_id,
+                },
+            )
         duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
         response.headers["X-Request-ID"] = request_id
         log_event(
@@ -188,9 +203,7 @@ _ALLOWED_CONNECTORS = (
     "word",
     "xero",
     "quickbooks",
-    "microsoft",
     "dropbox",
-    "inbound_email",
     "gmail",
     "notion",
     "outlook",
@@ -302,8 +315,35 @@ def _assert_record_access(
         )
 
 
+_HIDDEN_COMPOSIO_KEYS = frozenset(
+    {
+        "auth_config_id",
+        "connected_account_id",
+        "composio_user_id",
+        "composio_provider",
+    }
+)
+_FORBIDDEN_CLOUD_CONFIG_KEYS = frozenset(
+    {
+        "webhook_url",
+        "shared_token",
+        "client_id",
+        "client_secret",
+        "api_key",
+        "access_token",
+        "refresh_token",
+        "token_expires_at",
+        "auth_method",
+        "auth_mode",
+        "composio_status",
+        *_HIDDEN_COMPOSIO_KEYS,
+    }
+)
+
+
 def _mask_connector_config(config: dict[str, Any]) -> dict[str, Any]:
-    return mask_config(config)
+    masked = mask_config(config)
+    return {k: v for k, v in masked.items() if k not in _HIDDEN_COMPOSIO_KEYS}
 
 
 def _serialize_record_summary(rec: Record, doc: Document | None) -> dict[str, Any]:
@@ -573,6 +613,16 @@ def update_connector(
         raise HTTPException(status_code=400, detail="Unsupported connector type")
     if not admin.company_id:
         raise HTTPException(status_code=400, detail="Admin has no company workspace")
+    if connector_type in COMPOSIO_PROVIDERS:
+        disallowed = sorted(set(body.config) & _FORBIDDEN_CLOUD_CONFIG_KEYS)
+        if disallowed:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Cloud connector authorization must use Composio Connect, not raw "
+                    f"credentials or internal IDs ({', '.join(disallowed)})."
+                ),
+            )
 
     company_uuid = uuid.UUID(admin.company_id)
     with SessionLocal() as db:
@@ -646,17 +696,6 @@ def disconnect_connector(
         }
 
 
-def _sign_xero_state(company_id: str, actor_email: str) -> str:
-    return sign_oauth_state(company_id, actor_email, "xero")
-
-
-def _verify_xero_state(state: str) -> dict[str, Any]:
-    try:
-        return verify_oauth_state(state, expected_provider="xero")
-    except OAuthStateError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
 @app.post("/connectors/{connector_type}/test")
 def test_connector(
     connector_type: str,
@@ -680,8 +719,8 @@ def test_connector(
             return {
                 "ok": False,
                 "message": (
-                    f"{connector_type.title()} is not enabled yet. "
-                    "Save settings and enable it first."
+                    f"{connector_type.replace('_', ' ').title()} is not enabled yet. "
+                    "Connect or enable it first."
                 ),
             }
 
@@ -693,89 +732,17 @@ def test_connector(
                 provider=connector_type,
                 connector_config=cfg,
             )
-        elif connector_type == "slack":
-            url = str(cfg.get("webhook_url") or "").strip()
-            if live:
-                result = verify_slack_webhook(url)
-            elif url.startswith(("https://", "http://")):
-                result = {
-                    "ok": True,
-                    "message": "Slack configuration saved and verified.",
-                }
-            else:
-                result = {
-                    "ok": False,
-                    "message": "Slack is not connected yet. Click Connect.",
-                }
-        elif connector_type == "sheets":
-            url = str(cfg.get("webhook_url") or "").strip()
-            tok = str(cfg.get("shared_token") or "").strip()
-            has_oauth = bool(cfg.get("access_token") or cfg.get("refresh_token"))
-            if live:
-                result = verify_sheets_connection(db, company_uuid)
-            elif has_oauth or (url.startswith(("https://", "http://")) and tok):
-                result = {
-                    "ok": True,
-                    "message": "Google Sheets configuration saved and verified.",
-                }
-            else:
-                result = {
-                    "ok": False,
-                    "message": "Google Sheets is not connected yet. Click Connect.",
-                }
         elif connector_type == "excel":
             wb_path = str(cfg.get("workbook_path") or settings.excel_path).strip()
             result = verify_excel_workbook(wb_path)
         elif connector_type == "word":
             tpl = str(cfg.get("template_path") or "").strip()
             result = verify_word_template(tpl)
-        elif connector_type == "xero":
-            if live:
-                result = verify_xero_connection(db, company_uuid)
-            elif cfg.get("access_token") or (
-                cfg.get("client_id") and cfg.get("client_secret")
-            ):
-                result = {
-                    "ok": True,
-                    "message": "Xero connection saved.",
-                }
-            else:
-                result = {
-                    "ok": False,
-                    "message": "Xero is not connected yet. Click Connect.",
-                }
-        elif connector_type == "quickbooks":
-            if live:
-                result = verify_quickbooks_connection(db, company_uuid)
-            elif cfg.get("access_token") and cfg.get("realm_id"):
-                result = {"ok": True, "message": "QuickBooks Online connected."}
-            else:
-                result = {
-                    "ok": False,
-                    "message": "QuickBooks Online is not connected yet. Click Connect.",
-                }
-        elif connector_type == "microsoft":
-            if live:
-                result = verify_microsoft_connection(db, company_uuid)
-            elif cfg.get("access_token") or cfg.get("refresh_token"):
-                result = {"ok": True, "message": "Microsoft 365 connected."}
-            else:
-                result = {
-                    "ok": False,
-                    "message": "Microsoft 365 is not connected yet. Click Connect.",
-                }
-        elif connector_type == "dropbox":
-            if live:
-                result = verify_dropbox_connection(db, company_uuid)
-            elif cfg.get("access_token") or cfg.get("refresh_token"):
-                result = {"ok": True, "message": "Dropbox connected."}
-            else:
-                result = {
-                    "ok": False,
-                    "message": "Dropbox is not connected yet. Click Connect.",
-                }
-        else:  # inbound_email
-            result = verify_inbound_email_status(db, company_uuid)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Connection testing is not available for '{connector_type}'.",
+            )
 
         db.add(
             AuditEvent(
@@ -947,90 +914,7 @@ def push_record_xero_route(
         }
 
 
-@app.get("/connect/xero")
-def start_xero_oauth(
-    admin: Annotated[User, Depends(require_role(Role.admin))],
-    redirect: bool = False,
-):
-    if not admin.company_id:
-        raise HTTPException(status_code=400, detail="Admin has no company workspace")
-    if not is_composio_ready("xero"):
-        raise HTTPException(
-            status_code=400,
-            detail="Composio is not configured for Xero. Check COMPOSIO_API_KEY and the Auth Config ID.",
-        )
-    return _start_composio_flow(admin, "xero", redirect=redirect)
 
-
-def _handle_xero_callback(code: str, state: str) -> HTMLResponse:
-    state_data = _verify_xero_state(state)
-    company_id = str(state_data.get("company_id") or "")
-    actor = str(state_data.get("actor") or "admin")
-    if not company_id:
-        raise HTTPException(status_code=400, detail="Missing company_id in state")
-    company_uuid = uuid.UUID(company_id)
-
-    with SessionLocal() as db:
-        _, cfg = resolve_xero_config(db, company_uuid)
-        client_id = str(cfg.get("client_id") or settings.xero_client_id).strip()
-        client_secret = str(
-            cfg.get("client_secret") or settings.xero_client_secret
-        ).strip()
-        redirect_uri = str(
-            cfg.get("redirect_uri") or settings.xero_redirect_uri
-        ).strip()
-        if not client_id or not client_secret:
-            raise HTTPException(
-                status_code=400, detail="Xero client_id/client_secret not configured"
-            )
-
-        tokens = exchange_xero_code(
-            client_id=client_id,
-            client_secret=client_secret,
-            code=code,
-            redirect_uri=redirect_uri,
-        )
-
-        updates = {
-            **{
-                k: v
-                for k, v in cfg.items()
-                if k in ("account_code", "tax_type", "auto_push", "redirect_uri")
-            },
-            **tokens,
-        }
-        save_oauth_connection(
-            db,
-            company_id=company_uuid,
-            connector_type="xero",
-            actor=actor,
-            updates=updates,
-            event_type="xero.connected",
-            audit_payload={
-                "tenant_id": tokens.get("tenant_id"),
-                "tenant_name": tokens.get("tenant_name"),
-            },
-        )
-
-    tenant_id = tokens.get("tenant_id") or ""
-    tenant_name = tokens.get("tenant_name") or "Xero Organisation"
-    return HTMLResponse(
-        content=render_oauth_popup_html(
-            provider="xero",
-            title="Xero Connected!",
-            subtitle=f"Organisation: {tenant_name} (Tenant ID: {tenant_id})",
-            ok=True,
-        )
-    )
-
-@app.get("/connect/xero/callback")
-def xero_oauth_callback(code: str, state: str):
-    return _handle_xero_callback(code, state)
-
-
-@app.get("/callback")
-def xero_oauth_callback_alias(code: str, state: str):
-    return _handle_xero_callback(code, state)
 
 
 @app.post("/export/docx")
@@ -1051,7 +935,7 @@ def export_docx_report(
         records = list(db.scalars(stmt.order_by(Record.created_at.desc())).all())
         ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         tag = str(company_uuid)[:8] if company_uuid else "all"
-        out_path = Path("output") / f"auditflow_report_{tag}_{ts}.docx"
+        out_path = Path("output") / f"ledgewise_report_{tag}_{ts}.docx"
 
         # Generate eligible charts to embed in the Word report
         plots_result = generate_all_eligible_charts(db, company_uuid)

@@ -6,6 +6,7 @@ import {
   Crown,
   Download,
   GitBranch,
+  HelpCircle,
   Inbox,
   Landmark,
   LogOut,
@@ -47,6 +48,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/downloads", label: "Exports", Icon: Download, minRole: "reviewer" },
   { to: "/settings", label: "Settings", Icon: Settings, minRole: "admin" },
   { to: "/audit", label: "Audit Trail", Icon: ShieldAlert, minRole: "admin" },
+  { to: "/help", label: "Help & FAQ", Icon: HelpCircle, minRole: "uploader" },
 ];
 
 export function AppShell({ user, onSignOut }: AppShellProps) {
@@ -116,7 +118,7 @@ export function AppShell({ user, onSignOut }: AppShellProps) {
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-              AuditFlow
+              Ledgewise
             </div>
             <div className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
               {usage?.company_name || "Workspace"}

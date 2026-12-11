@@ -15,10 +15,19 @@ import app.hitl.decision as decision_mod
 from app.auth import Role, User, check_and_increment_usage
 from app.config import settings
 from app.connectors import deliver_approved_record, notify_record_status
+from app.connectors.airtable import push_record_to_airtable
+from app.connectors.box import sync_box_invoices
 from app.connectors.dropbox import sync_dropbox_invoices
-from app.connectors.microsoft import sync_microsoft_invoices
+from app.connectors.freshbooks import push_record_to_freshbooks
+from app.connectors.gmail import sync_gmail_invoices
+from app.connectors.google_drive import sync_google_drive_invoices
+from app.connectors.notion import push_record_to_notion
+from app.connectors.onedrive import sync_onedrive_invoices
+from app.connectors.outlook import sync_outlook_invoices
 from app.connectors.quickbooks import push_record_to_quickbooks
 from app.connectors.xero import push_record_to_xero
+from app.connectors.zoho_books import push_record_to_zoho_books
+from app.connectors.zoho_mail import sync_zoho_mail_invoices
 from app.db.models import AuditEvent, Document, PendingAction, Record
 from app.graph.build import build_graph_persistent
 from app.graph.runner import run_pipeline
@@ -44,6 +53,7 @@ ACTION_MIN_ROLE: dict[str, Role] = {
     "start_processing": Role.uploader,
     "push_to_xero": Role.admin,
     "push_to_quickbooks": Role.admin,
+    "push_to_connector": Role.admin,
     "sync_connector_inbox": Role.reviewer,
 }
 
@@ -53,7 +63,8 @@ _ACTION_TITLES: dict[str, str] = {
     "modify_record": "Proposed Action: Modify & Re-check Invoice",
     "start_processing": "Proposed Action: Process Attached File",
     "push_to_xero": "Proposed Action: Push Draft Bill to Xero",
-    "push_to_quickbooks": "Proposed Action: Push Draft Bill to QuickBooks",
+    "push_to_quickbooks": "Proposed Action: Push Bill to QuickBooks",
+    "push_to_connector": "Proposed Action: Send Approved Invoice to Connector",
     "sync_connector_inbox": "Proposed Action: Sync Invoices from Connected Source",
 }
 
@@ -109,12 +120,15 @@ def _describe_action(action_type: str, arguments: dict[str, Any]) -> str:
         return f"Push approved invoice {inv_label} as a draft bill to Xero."
     if action_type == "push_to_quickbooks":
         return (
-            f"Push approved invoice {inv_label} as a draft bill to QuickBooks Online."
+            f"Push approved invoice {inv_label} as a bill to QuickBooks Online."
         )
+    if action_type == "push_to_connector":
+        provider = str(arguments.get("provider") or "connector")
+        return f"Send approved invoice {inv_label} to {provider.replace('_', ' ').title()}."
     if action_type == "sync_connector_inbox":
         provider = str(arguments.get("provider") or "connected source")
         return (
-            f"Pull new invoice files from {provider} into AuditFlow for "
+            f"Pull new invoice files from {provider} into Ledgewise for "
             "extraction & checks."
         )
     return f"Execute {action_type}."
@@ -163,6 +177,7 @@ def create_pending_action(
         "start_processing",
         "push_to_xero",
         "push_to_quickbooks",
+        "push_to_connector",
     ):
         raw_rec_id = clean_args.get("record_id")
         try:
@@ -186,8 +201,20 @@ def create_pending_action(
                 raise HTTPException(status_code=403, detail="Access denied to this record")
             if doc is not None and "filename" not in clean_args:
                 clean_args["filename"] = doc.filename
-        elif action_type in ("push_to_xero", "push_to_quickbooks"):
-            target_label = "Xero" if action_type == "push_to_xero" else "QuickBooks"
+        elif action_type in (
+            "push_to_xero",
+            "push_to_quickbooks",
+            "push_to_connector",
+        ):
+            target_label = (
+                str(clean_args.get("provider") or "connector")
+                .replace("_", " ")
+                .title()
+                if action_type == "push_to_connector"
+                else "Xero"
+                if action_type == "push_to_xero"
+                else "QuickBooks"
+            )
             if rec.status not in ("approved", "auto_approved"):
                 raise HTTPException(
                     status_code=409,
@@ -214,12 +241,34 @@ def create_pending_action(
                 clean_args["note"] = clean_args.get("reason")
                 reason = "other"
             clean_args["reason"] = reason
+        if action_type == "push_to_connector":
+            provider = str(clean_args.get("provider") or "").strip().lower()
+            if provider not in (
+                "airtable",
+                "freshbooks",
+                "notion",
+                "quickbooks",
+                "xero",
+                "zoho_books",
+            ):
+                raise HTTPException(
+                    status_code=400, detail="Unsupported invoice destination."
+                )
+            clean_args["provider"] = provider
     elif action_type == "sync_connector_inbox":
         provider = str(clean_args.get("provider") or "").strip().lower()
-        if provider not in ("microsoft", "dropbox"):
+        if provider not in (
+            "box",
+            "dropbox",
+            "gmail",
+            "google_drive",
+            "onedrive",
+            "outlook",
+            "zoho_mail",
+        ):
             raise HTTPException(
                 status_code=400,
-                detail="sync_connector_inbox requires provider 'microsoft' or 'dropbox'.",
+                detail="sync_connector_inbox requires a supported Composio source.",
             )
         clean_args["provider"] = provider
 
@@ -429,19 +478,87 @@ def confirm_pending_action(
             "quickbooks": res.response_payload,
         }
 
+    if row.action_type == "push_to_connector":
+        rec_uuid = uuid.UUID(str(args["record_id"]))
+        rec = db.get(Record, rec_uuid)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Record not found")
+        if user.company_id and rec.company_id != uuid.UUID(user.company_id):
+            raise HTTPException(status_code=403, detail="Access denied")
+        if rec.status not in ("approved", "auto_approved"):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Record must be approved before pushing to a connected destination "
+                    f"(status: {rec.status})."
+                ),
+            )
+        provider = str(args.get("provider") or "").strip().lower()
+        pushers = {
+            "airtable": push_record_to_airtable,
+            "freshbooks": push_record_to_freshbooks,
+            "notion": push_record_to_notion,
+            "quickbooks": push_record_to_quickbooks,
+            "xero": push_record_to_xero,
+            "zoho_books": push_record_to_zoho_books,
+        }
+        push_fn = pushers.get(provider)
+        if push_fn is None:
+            raise HTTPException(
+                status_code=400, detail=f"Unsupported invoice destination: {provider}"
+            )
+        result = push_fn(db, rec, actor=user.email)
+        if not result.ok:
+            raise HTTPException(
+                status_code=400,
+                detail=result.error_message
+                or f"Failed to push invoice to {provider}.",
+            )
+
+        row.status = "confirmed"
+        row.confirmed_at = datetime.now(UTC)
+        db.add(
+            AuditEvent(
+                company_id=row.company_id,
+                record_id=rec.id,
+                event_type="chat.action_confirmed",
+                actor=user.email,
+                payload={
+                    "action_id": str(row.id),
+                    "action_type": row.action_type,
+                    "provider": provider,
+                    "external_id": result.external_id,
+                },
+            )
+        )
+        db.commit()
+        db.refresh(row)
+        return {
+            "status": "confirmed",
+            "action": format_action_card(row),
+            "record_id": str(rec.id),
+            "provider": provider,
+            "result": result.response_payload,
+        }
+
     if row.action_type == "sync_connector_inbox":
         provider = str(args.get("provider") or "").strip().lower()
         comp_uuid = uuid.UUID(user.company_id) if user.company_id else row.company_id
-        if provider == "microsoft":
-            sync_res = sync_microsoft_invoices(
-                db, comp_uuid, actor=user.email, background_tasks=background_tasks
-            )
-        elif provider == "dropbox":
-            sync_res = sync_dropbox_invoices(
-                db, comp_uuid, actor=user.email, background_tasks=background_tasks
-            )
-        else:
+        syncers = {
+            "box": sync_box_invoices,
+            "dropbox": sync_dropbox_invoices,
+            "gmail": sync_gmail_invoices,
+            "google_drive": sync_google_drive_invoices,
+            "onedrive": sync_onedrive_invoices,
+            "outlook": sync_outlook_invoices,
+            "zoho_mail": sync_zoho_mail_invoices,
+        }
+        syncer = syncers.get(provider)
+        if syncer is None:
             raise HTTPException(status_code=400, detail=f"Unsupported provider: {provider}")
+        sync_res = syncer(
+            db, comp_uuid, actor=user.email, background_tasks=background_tasks
+        )
 
         if not sync_res.get("ok"):
             raise HTTPException(

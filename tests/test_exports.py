@@ -202,7 +202,7 @@ def test_excel_row_count_matches_db_and_rbac():
     # Reviewer exports all 4 records
     res_all = client.get("/records/export.xlsx", headers=r_hdr)
     assert res_all.status_code == 200
-    assert "X-AuditFlow-Export-Stamp" in res_all.headers
+    assert "X-Ledgewise-Export-Stamp" in res_all.headers
 
     wb = load_workbook(io.BytesIO(res_all.content))
     assert set(wb.sheetnames) == {"Records", "Flags", "Decisions", "Summary"}

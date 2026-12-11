@@ -228,11 +228,11 @@ def test_free_tier_three_upload_limit_option_b_and_creator_unrestricted(
         )
         assert rc.status_code == 200, rc.text
 
-def test_self_service_connectors_per_company(client):
+def test_self_service_connectors_per_company(client, monkeypatch):
     a_hdr, _, _ = _create_company_and_staff(client)
 
-    # Save Slack webhook plugin
-    put_resp = client.put(
+    # Cloud connectors reject raw webhook/credential keys
+    bad_put = client.put(
         "/connectors/slack",
         headers=a_hdr,
         json={
@@ -240,14 +240,38 @@ def test_self_service_connectors_per_company(client):
             "config": {"webhook_url": "https://hooks.slack.com/services/T00/B00/SECRET99"},
         },
     )
-    assert put_resp.status_code == 200, put_resp.text
-    # Secret must be masked when returned
-    assert "SECRET99" not in put_resp.json()["config"]["webhook_url"]
-    assert put_resp.json()["config"]["webhook_url"].startswith("••••")
+    assert bad_put.status_code == 400
 
+    # Safe workspace selection settings save per company
+    put_resp = client.put(
+        "/connectors/slack",
+        headers=a_hdr,
+        json={
+            "enabled": True,
+            "config": {"channel_id": "C123", "channel": "#finance"},
+        },
+    )
+    assert put_resp.status_code == 200, put_resp.text
+    assert put_resp.json()["config"]["channel"] == "#finance"
+
+    monkeypatch.setattr(
+        "app.main.verify_composio_connection",
+        lambda **_kw: {"ok": True, "message": "Slack is connected through Composio."},
+    )
     test_resp = client.post("/connectors/slack/test", headers=a_hdr)
     assert test_resp.status_code == 200
     assert test_resp.json()["ok"] is True
+
+    # Local Excel connector remains self-service without Composio
+    excel_put = client.put(
+        "/connectors/excel",
+        headers=a_hdr,
+        json={"enabled": True, "config": {}},
+    )
+    assert excel_put.status_code == 200
+    excel_test = client.post("/connectors/excel/test", headers=a_hdr)
+    assert excel_test.status_code == 200
+    assert excel_test.json()["ok"] is True
 
 
 def test_pending_events_overview_and_audit(client, monkeypatch):

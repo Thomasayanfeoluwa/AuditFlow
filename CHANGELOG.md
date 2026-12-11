@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Changed & Added (2026-12-11 — Ledgewise Rebrand & Hardening)
+- **Rebrand to Ledgewise:** Renamed user-facing branding, UI headers, browser title, prompts, exports (`X-Ledgewise-Export-Stamp`), and documentation from AuditFlow to **Ledgewise** (preserving existing PostgreSQL DB `audit_flow` and encrypted connector keys).
+- **SaaS Landing Page (`frontend/src/pages/Landing.tsx`):** Added an institutional fintech landing page with floating verification cards, real measured benchmark highlights, integration overview, future installer/download slot, and **Get Started** navigation into Sign In.
+- **Help & FAQ Page (`frontend/src/pages/Help.tsx`):** Added `/help` with searchable, grouped plain-language guides covering every screen, all 15 safety rules (`R1–R15`), Approve/Reject/Modify workflows, connected apps, exports, and roles.
+- **Connector Options Resilience (`options.py`, `routes.py`, `Settings.tsx`):** Surfaced QuickBooks `401 / code 120` errors and added `environment` (`sandbox` / `production`) persistence; kept FreshBooks `account_id`/`document_type` usable on `403` with explicit scope guidance; distinguished Teams license vs. expired-token `401`s; cleaned up Airtable empty-base state; expanded Zoho Books/Mail probing to all 7 regions with `api_domain` persistence and honest `HTTP 500` surfacing.
+- **Chat UX & Global Error Handling (`Chat.tsx`, `ChatThread.tsx`, `chat.md`, `tools.py`, `main.py`):** Switched composer to an auto-resizing `<textarea>` (`Enter` sends, `Shift+Enter` inserts newline), added full Markdown rendering and `[overflow-wrap:anywhere]` wrapping, updated Slack/Sheets previews for Composio, hid internal tool names in chat replies, and added CORS-preserving JSON error responses (`503` / `500`) in `structured_request_logging`.
+- **Verified:** `ruff check .` (0 errors), `pytest -q` (210/210 passed on `audit_flow_test`), frontend `vitest` (4/4 files, 12/12 passed), `tsc --noEmit && vite build` clean, and multi-stage Docker build + `/health` verified.
+
 ### Added
 - **Phase 1:** repository scaffold, FastAPI `/health` endpoint, docker-compose
   with PostgreSQL + pgvector, baseline CI (ruff + pytest).

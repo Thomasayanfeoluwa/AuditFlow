@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
-  Check,
   CheckCircle2,
-  Copy,
   Cpu,
   Crown,
   ExternalLink,
@@ -18,13 +16,15 @@ import {
   Users,
 } from "lucide-react";
 import {
-  activateInboundEmail,
+  API_URL,
   ConnectorInfo,
+  ConnectorOptionsResponse,
   ConnectorType,
   createTeamUser,
   disconnectConnector,
   fetchComposioStatus,
   fetchConnectorLogs,
+  fetchConnectorOptions,
   fetchConnectors,
   fetchCreatorOverview,
   fetchUsers,
@@ -61,14 +61,11 @@ interface IntegrationDisplayItem {
   syncSource?:
     | "outlook"
     | "onedrive"
-    | "sharepoint"
     | "dropbox"
     | "gmail"
     | "google_drive"
     | "box"
     | "zoho_mail";
-  isEmailForwarding?: boolean;
-  emailProvider?: "Gmail" | "Yahoo Mail" | "Zoho Mail";
 }
 
 const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
@@ -89,7 +86,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     brand: "sheets",
     title: "Google Sheets",
     category: "accounting",
-    desc: "Appends formula-safe rows into your 'AuditFlow Ledger' sheet via Sheets API v4.",
+    desc: "Appends formula-safe rows into your 'Ledgewise Ledger' sheet via Composio.",
     isOAuth: true,
     oauthProvider: "sheets",
     composioProvider: "sheets",
@@ -116,7 +113,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     brand: "xero",
     title: "Xero Accounting",
     category: "accounting",
-    desc: "Creates DRAFT bills (ACCPAY) and verifies totals. Granular 2026 OAuth scopes.",
+    desc: "Creates DRAFT bills (ACCPAY) and verifies totals via Composio.",
     isOAuth: true,
     oauthProvider: "xero",
     composioProvider: "xero",
@@ -127,7 +124,7 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     brand: "quickbooks",
     title: "QuickBooks Online",
     category: "accounting",
-    desc: "Finds/creates suppliers, checks duplicate bills, and verifies draft totals.",
+    desc: "Finds/creates suppliers, checks duplicate bills, and creates bills with total verification via Composio.",
     isOAuth: true,
     oauthProvider: "quickbooks",
     composioProvider: "quickbooks",
@@ -157,18 +154,6 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
     composioProvider: "onedrive",
     canSync: true,
     syncSource: "onedrive",
-  },
-  {
-    key: "ms_sharepoint",
-    backendType: "microsoft",
-    brand: "sharepoint",
-    title: "Microsoft SharePoint",
-    category: "storage",
-    desc: "Pulls invoice documents from company SharePoint document libraries.",
-    isOAuth: true,
-    oauthProvider: "microsoft",
-    canSync: true,
-    syncSource: "sharepoint",
   },
   {
     key: "dropbox",
@@ -292,38 +277,31 @@ const INTEGRATIONS_CATALOG: IntegrationDisplayItem[] = [
   },
 ];
 
-const CONNECTOR_TARGET_FIELDS: Partial<
-  Record<ConnectorType, Array<{ key: string; label: string }>>
-> = {
-  slack: [{ key: "channel_id", label: "Slack channel ID" }],
-  teams: [
-    { key: "team_id", label: "Teams team ID" },
-    { key: "channel_id", label: "Teams channel ID" },
-  ],
-  notion: [{ key: "parent_page_id", label: "Notion parent page ID" }],
-  airtable: [
-    { key: "base_id", label: "Airtable base ID" },
-    { key: "table_id", label: "Airtable table ID" },
-  ],
-  google_drive: [{ key: "folder_id", label: "Drive folder ID (optional)" }],
-  box: [{ key: "folder_id", label: "Box folder ID (optional; default: root)" }],
-  onedrive: [{ key: "folder_path", label: "OneDrive folder path (optional)" }],
-  zoho_mail: [
-    { key: "account_id", label: "Zoho Mail account ID (optional if one account)" },
-    { key: "folder_id", label: "Zoho Mail folder ID (optional; default: Inbox)" },
-    { key: "api_domain", label: "Zoho Mail API host (optional; default: mail.zoho.com)" },
-  ],
-  zoho_books: [
-    { key: "organization_id", label: "Zoho Books organization ID" },
-    { key: "account_id", label: "Zoho Books expense account ID" },
-    { key: "api_domain", label: "Zoho Books API host (optional; default: www.zohoapis.com)" },
-  ],
-  freshbooks: [
-    { key: "account_id", label: "FreshBooks account ID" },
-    { key: "category_id", label: "FreshBooks expense category ID" },
-    { key: "document_type", label: "FreshBooks document type: bill or expense (default: bill)" },
-  ],
-};
+const CONNECTOR_OPTION_PROVIDERS = new Set<OAuthConnectorProvider>([
+  "slack",
+  "teams",
+  "notion",
+  "airtable",
+  "google_drive",
+  "box",
+  "onedrive",
+  "dropbox",
+  "zoho_mail",
+  "zoho_books",
+  "freshbooks",
+  "quickbooks",
+  "xero",
+]);
+
+const PARENT_OPTION_KEYS = new Set([
+  "team_id",
+  "base_id",
+  "organization_id",
+  "account_id",
+  "api_domain",
+  "tenant_id",
+  "environment",
+]);
 
 export function Settings({ user }: SettingsProps) {
   const queryClient = useQueryClient();
@@ -346,13 +324,21 @@ export function Settings({ user }: SettingsProps) {
     message: connFeedback,
     show: showConnFeedback,
     clear: clearConnFeedback,
-  } = useAutoDismiss<{ type: "success" | "error"; text: string }>();
+  } = useAutoDismiss<{ type: "success" | "error" | "info"; text: string }>();
   const [busyCardKey, setBusyCardKey] = useState<string | null>(null);
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [targetInputs, setTargetInputs] = useState<
     Record<string, Record<string, string>>
   >({});
+  const [optionsByProvider, setOptionsByProvider] = useState<
+    Record<string, ConnectorOptionsResponse>
+  >({});
+  const [loadingOptions, setLoadingOptions] = useState<Record<string, boolean>>({});
+  const popupWatchRef = useRef<number | null>(null);
+  const activeOAuthRef = useRef<{
+    provider: OAuthConnectorProvider;
+    title: string;
+  } | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
@@ -386,18 +372,75 @@ export function Settings({ user }: SettingsProps) {
     enabled: Boolean(user.is_creator) && tab === "creator",
   });
 
-  // Listen for popup callback message
+  const stopPopupWatcher = useCallback(() => {
+    if (popupWatchRef.current !== null) {
+      window.clearInterval(popupWatchRef.current);
+      popupWatchRef.current = null;
+    }
+    activeOAuthRef.current = null;
+  }, []);
+
+  const loadProviderOptions = useCallback(
+    async (
+      provider: OAuthConnectorProvider,
+      selection?: Record<string, string>
+    ) => {
+      setLoadingOptions((prev) => ({ ...prev, [provider]: true }));
+      try {
+        const res = await fetchConnectorOptions(provider, selection);
+        setOptionsByProvider((prev) => ({ ...prev, [provider]: res }));
+      } catch (err) {
+        setOptionsByProvider((prev) => ({
+          ...prev,
+          [provider]: {
+            ok: false,
+            provider,
+            blocker:
+              err instanceof Error
+                ? err.message
+                : "Could not load choices from provider.",
+            fields: [],
+          },
+        }));
+      } finally {
+        setLoadingOptions((prev) => ({ ...prev, [provider]: false }));
+      }
+    },
+    []
+  );
+
+  // Listen for popup callback message (verified origin) & cleanup popup watcher
   useEffect(() => {
+    let expectedOrigin = "";
+    try {
+      expectedOrigin = new URL(API_URL, window.location.origin).origin;
+    } catch {
+      expectedOrigin = window.location.origin;
+    }
+
     const handlePopupMessage = (evt: MessageEvent) => {
+      if (
+        expectedOrigin &&
+        evt.origin !== expectedOrigin &&
+        evt.origin !== window.location.origin
+      ) {
+        return;
+      }
       const data = evt.data;
       if (data && typeof data === "object" && data.type === "connector_connected") {
+        stopPopupWatcher();
+        const provider = String(data.provider || "") as OAuthConnectorProvider;
         void queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
         void queryClient.invalidateQueries({ queryKey: ["connector-logs"] });
+        if (CONNECTOR_OPTION_PROVIDERS.has(provider)) {
+          void loadProviderOptions(provider);
+        }
         showConnFeedback({
           type: "success",
           text: `${String(data.provider || "Connector").toUpperCase()} connected successfully!`,
         });
       } else if (data && typeof data === "object" && data.type === "connector_error") {
+        stopPopupWatcher();
         showConnFeedback({
           type: "error",
           text: String(data.message || "Connection was cancelled or failed."),
@@ -405,8 +448,11 @@ export function Settings({ user }: SettingsProps) {
       }
     };
     window.addEventListener("message", handlePopupMessage);
-    return () => window.removeEventListener("message", handlePopupMessage);
-  }, [queryClient, showConnFeedback]);
+    return () => {
+      window.removeEventListener("message", handlePopupMessage);
+      stopPopupWatcher();
+    };
+  }, [loadProviderOptions, queryClient, showConnFeedback, stopPopupWatcher]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -459,21 +505,41 @@ export function Settings({ user }: SettingsProps) {
     byType[c.connector_type] = c;
   }
 
+  // Load friendly options automatically for already-connected Composio providers
+  useEffect(() => {
+    if (tab !== "plugins") return;
+    for (const c of connectorsQuery.data || []) {
+      const provider = c.connector_type as OAuthConnectorProvider;
+      if (
+        c.enabled &&
+        CONNECTOR_OPTION_PROVIDERS.has(provider) &&
+        !optionsByProvider[provider] &&
+        !loadingOptions[provider]
+      ) {
+        void loadProviderOptions(provider);
+      }
+    }
+  }, [
+    connectorsQuery.data,
+    loadProviderOptions,
+    loadingOptions,
+    optionsByProvider,
+    tab,
+  ]);
+
   const handleConnectOAuth = async (item: IntegrationDisplayItem) => {
-    if (!item.oauthProvider) return;
+    const provider = item.composioProvider || item.oauthProvider;
+    if (!provider) return;
     setBusyCardKey(item.key);
     clearConnFeedback();
+    stopPopupWatcher();
     try {
-      if (
-        item.composioProvider &&
-        composioStatusQuery.data?.providers?.[item.composioProvider] === false
-      ) {
+      if (composioStatusQuery.data?.providers?.[provider] === false) {
         throw new Error(
-          `Composio is not configured for ${item.title}. Check the server Auth Config ID.`
+          `Composio is not configured for ${item.title} on the server.`
         );
       }
-      const useComposio = Boolean(item.composioProvider);
-      const res = await startConnectorOAuth(item.oauthProvider, useComposio);
+      const res = await startConnectorOAuth(provider);
       const popup = window.open(
         res.authorize_url,
         "auditflow_oauth",
@@ -485,10 +551,39 @@ export function Settings({ user }: SettingsProps) {
           text: "Popup blocked by your browser. Please allow popups for this site.",
         });
       } else {
+        activeOAuthRef.current = { provider, title: item.title };
         showConnFeedback({
-          type: "success",
-          text: `Authorization opened for ${item.title}. Complete sign-in in the popup window.`,
+          type: "info",
+          text: `Complete ${item.title} sign-in and approval in the popup window...`,
         });
+        popupWatchRef.current = window.setInterval(() => {
+          if (!popup.closed) return;
+          const pending = activeOAuthRef.current;
+          stopPopupWatcher();
+          if (!pending) return;
+          void queryClient
+            .fetchQuery({
+              queryKey: ["company-connectors"],
+              queryFn: fetchConnectors,
+            })
+            .then((fresh) => {
+              const linked = fresh.find(
+                (c) => c.connector_type === pending.provider && c.enabled
+              );
+              if (!linked) {
+                showConnFeedback({
+                  type: "error",
+                  text: `${pending.title} authorization window closed before completion.`,
+                });
+              }
+            })
+            .catch(() => {
+              showConnFeedback({
+                type: "error",
+                text: `Could not verify ${pending.title} connection status.`,
+              });
+            });
+        }, 500);
       }
     } catch (err) {
       showConnFeedback({
@@ -521,17 +616,35 @@ export function Settings({ user }: SettingsProps) {
   };
 
   const handleSaveTargetSettings = async (item: IntegrationDisplayItem) => {
-    const fields = CONNECTOR_TARGET_FIELDS[item.backendType] || [];
+    const optState = optionsByProvider[item.backendType];
+    const fields = optState?.fields || [];
     if (fields.length === 0) return;
     setBusyCardKey(item.key);
     clearConnFeedback();
     try {
       const current = byType[item.backendType];
-      const config = { ...(current?.config || {}) };
+      const config: Record<string, unknown> = {};
       for (const field of fields) {
-        config[field.key] =
+        const selectedVal =
           targetInputs[item.key]?.[field.key] ??
-          String(config[field.key] ?? "");
+          (field.selected && field.selected.trim()
+            ? field.selected
+            : String(current?.config?.[field.key] ?? ""));
+        if (field.required && !selectedVal) {
+          throw new Error(`Please select ${field.label} first.`);
+        }
+        config[field.key] = selectedVal;
+        const matched = field.options.find((opt) => opt.value === selectedVal);
+        if (matched) {
+          if (field.key === "channel_id") config.channel = matched.label;
+          if (field.key === "team_id") config.team_name = matched.label;
+          if (field.key === "parent_page_id") config.parent_page_title = matched.label;
+          if (field.key === "base_id") config.base_name = matched.label;
+          if (field.key === "table_id") config.table_name = matched.label;
+          if (field.key === "organization_id") config.organization_name = matched.label;
+          if (field.key === "account_id") config.account_name = matched.label;
+          if (field.key === "tenant_id") config.tenant_name = matched.label;
+        }
       }
       await updateConnector(item.backendType, {
         enabled: Boolean(current?.enabled),
@@ -540,7 +653,7 @@ export function Settings({ user }: SettingsProps) {
       await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
       showConnFeedback({
         type: "success",
-        text: `${item.title} destination settings saved.`,
+        text: `${item.title} settings saved.`,
       });
     } catch (err) {
       showConnFeedback({
@@ -560,6 +673,16 @@ export function Settings({ user }: SettingsProps) {
     clearConnFeedback();
     try {
       await disconnectConnector(ctype);
+      setOptionsByProvider((prev) => {
+        const next = { ...prev };
+        delete next[ctype];
+        return next;
+      });
+      setTargetInputs((prev) => {
+        const next = { ...prev };
+        delete next[itemKey];
+        return next;
+      });
       await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
       showConnFeedback({
         type: "success",
@@ -598,15 +721,10 @@ export function Settings({ user }: SettingsProps) {
     setBusyCardKey(item.key);
     clearConnFeedback();
     try {
-      const provider =
-        item.syncSource === "sharepoint"
-          ? "microsoft"
-          : item.syncSource;
-      if (!provider) {
+      if (!item.syncSource) {
         throw new Error(`Sync is not configured for ${item.title}.`);
       }
-      const source = item.syncSource === "sharepoint" ? "sharepoint" : "all";
-      const res = await syncConnector(provider, source);
+      const res = await syncConnector(item.syncSource);
       if (res.ok) {
         showConnFeedback({
           type: "success",
@@ -627,35 +745,6 @@ export function Settings({ user }: SettingsProps) {
     } finally {
       setBusyCardKey(null);
     }
-  };
-
-  const handleActivateEmail = async (itemKey: string, regenerate = false) => {
-    setBusyCardKey(itemKey);
-    clearConnFeedback();
-    try {
-      const res = await activateInboundEmail(regenerate);
-      await queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
-      const addr = String(res.config?.inbound_address || "");
-      showConnFeedback({
-        type: "success",
-        text: regenerate
-          ? `Generated new forwarding address: ${addr}`
-          : `Activated forwarding address: ${addr}`,
-      });
-    } catch (err) {
-      showConnFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : "Could not activate email address.",
-      });
-    } finally {
-      setBusyCardKey(null);
-    }
-  };
-
-  const handleCopy = (text: string, itemKey: string) => {
-    void navigator.clipboard.writeText(text);
-    setCopiedKey(itemKey);
-    setTimeout(() => setCopiedKey(null), 2000);
   };
 
   const handleRetryLog = async (logId: string) => {
@@ -687,7 +776,7 @@ export function Settings({ user }: SettingsProps) {
           Workspace Settings
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Manage team roles, 1-click accounting &amp; cloud integrations, and verification controls.
+          Manage team roles, cloud accounting &amp; storage integrations, and verification controls.
         </p>
       </div>
 
@@ -900,7 +989,7 @@ export function Settings({ user }: SettingsProps) {
         </div>
       )}
 
-      {/* TAB 2: INTEGRATIONS & DELIVERY LOGS (13 1-CLICK CARDS) */}
+      {/* TAB 2: INTEGRATIONS & DELIVERY LOGS (18 INTEGRATIONS: 16 COMPOSIO + 2 LOCAL) */}
       {tab === "plugins" && (
         <div className="space-y-6">
           {connFeedback && (
@@ -908,11 +997,15 @@ export function Settings({ user }: SettingsProps) {
               className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${
                 connFeedback.type === "success"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-                  : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                  : connFeedback.type === "info"
+                    ? "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
+                    : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
               }`}
             >
               {connFeedback.type === "success" ? (
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : connFeedback.type === "info" ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
               ) : (
                 <AlertCircle className="h-4 w-4 shrink-0" />
               )}
@@ -926,7 +1019,7 @@ export function Settings({ user }: SettingsProps) {
                 Connected Apps &amp; Ingestion Sources
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                1-click OAuth, cloud sync, and dedicated email forwarding. All credentials encrypted at rest.
+                Authorize cloud integrations via Composio without entering API keys or raw IDs. Excel and Word run locally.
               </p>
             </div>
             <button
@@ -962,15 +1055,22 @@ export function Settings({ user }: SettingsProps) {
               if (item.backendType === "xero" && cfg.tenant_name) {
                 connectionDetail = `Org: ${String(cfg.tenant_name)}`;
               } else if (item.backendType === "quickbooks" && cfg.realm_id) {
-                connectionDetail = `Realm: ${String(cfg.realm_id)}`;
+                const envLabel = cfg.environment ? ` (${String(cfg.environment)})` : "";
+                connectionDetail = `Company connected${envLabel}`;
               } else if (item.backendType === "slack" && cfg.channel) {
                 connectionDetail = `Channel: ${String(cfg.channel)}`;
-              } else if (item.backendType === "microsoft" && cfg.account_email) {
-                connectionDetail = `Account: ${String(cfg.account_email)}`;
+              } else if (item.backendType === "teams" && cfg.team_name) {
+                connectionDetail = `Team: ${String(cfg.team_name)}`;
+              } else if (item.backendType === "notion" && cfg.parent_page_title) {
+                connectionDetail = `Page: ${String(cfg.parent_page_title)}`;
+              } else if (item.backendType === "airtable" && cfg.table_name) {
+                connectionDetail = `Table: ${String(cfg.table_name)}`;
+              } else if (item.backendType === "zoho_books" && cfg.organization_name) {
+                connectionDetail = `Org: ${String(cfg.organization_name)}`;
+              } else if (item.backendType === "freshbooks" && cfg.account_name) {
+                connectionDetail = `Business: ${String(cfg.account_name)}`;
               } else if (item.backendType === "dropbox" && cfg.account_email) {
                 connectionDetail = `Account: ${String(cfg.account_email)}`;
-              } else if (item.backendType === "inbound_email" && cfg.inbound_address) {
-                connectionDetail = String(cfg.inbound_address);
               } else if (cfg.auth_method === "composio") {
                 connectionDetail = "Connected via Composio";
               }
@@ -1008,77 +1108,127 @@ export function Settings({ user }: SettingsProps) {
                       </div>
                     )}
 
-                    {(CONNECTOR_TARGET_FIELDS[item.backendType] || []).length >
-                      0 && (
-                      <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1E3352] dark:bg-[#071324]">
-                        {(CONNECTOR_TARGET_FIELDS[item.backendType] || []).map(
-                          (field) => (
-                            <label
-                              key={field.key}
-                              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                    {isEnabled &&
+                      item.composioProvider &&
+                      CONNECTOR_OPTION_PROVIDERS.has(item.composioProvider) && (
+                        <div className="mt-3 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1E3352] dark:bg-[#071324]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              Workspace choices
+                            </span>
+                            <button
+                              type="button"
+                              disabled={Boolean(loadingOptions[item.backendType])}
+                              onClick={() =>
+                                void loadProviderOptions(
+                                  item.composioProvider!,
+                                  targetInputs[item.key]
+                                )
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline disabled:opacity-50 dark:text-blue-400"
                             >
-                              {field.label}
-                              <input
-                                type="text"
-                                value={
-                                  targetInputs[item.key]?.[field.key] ??
-                                  String(cfg[field.key] ?? "")
-                                }
-                                onChange={(event) =>
-                                  setTargetInputs((current) => ({
-                                    ...current,
-                                    [item.key]: {
-                                      ...current[item.key],
-                                      [field.key]: event.target.value,
-                                    },
-                                  }))
-                                }
-                                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-100"
+                              <RefreshCw
+                                className={`h-3 w-3 ${
+                                  loadingOptions[item.backendType]
+                                    ? "animate-spin"
+                                    : ""
+                                }`}
                               />
-                            </label>
-                          )
-                        )}
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleSaveTargetSettings(item)}
-                          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200"
-                        >
-                          Save destination settings
-                        </button>
-                      </div>
-                    )}
+                              <span>Reload choices</span>
+                            </button>
+                          </div>
 
-                    {/* Email Forwarding helper box */}
-                    {item.isEmailForwarding && isEnabled && Boolean(cfg.inbound_address) && (
-                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-[#1E3352] dark:bg-[#071324]">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          Forwarding Address
-                        </div>
-                        <div className="mt-1 flex items-center justify-between gap-2">
-                          <code className="truncate font-mono text-[11px] text-slate-800 dark:text-slate-200">
-                            {String(cfg.inbound_address)}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopy(String(cfg.inbound_address), item.key)
-                            }
-                            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300"
-                          >
-                            {copiedKey === item.key ? (
-                              <Check className="h-3 w-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
+                          {loadingOptions[item.backendType] && (
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                              <span>Loading available choices from {item.title}...</span>
+                            </div>
+                          )}
+
+                          {!loadingOptions[item.backendType] &&
+                            optionsByProvider[item.backendType]?.blocker && (
+                              <div className="rounded-md border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                                {optionsByProvider[item.backendType]?.blocker}
+                              </div>
                             )}
-                            <span>{copiedKey === item.key ? "Copied" : "Copy"}</span>
-                          </button>
+
+                          {(optionsByProvider[item.backendType]?.fields || []).map(
+                            (field) => {
+                              const currentVal =
+                                targetInputs[item.key]?.[field.key] ??
+                                (field.selected && field.selected.trim()
+                                  ? field.selected
+                                  : String(cfg[field.key] ?? ""));
+                              return (
+                                <label
+                                  key={field.key}
+                                  className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                                >
+                                  {field.label}
+                                  {field.options.length > 0 ? (
+                                    <select
+                                      value={currentVal}
+                                      onChange={(event) => {
+                                        const val = event.target.value;
+                                        const nextSelection = {
+                                          ...(targetInputs[item.key] || {}),
+                                          [field.key]: val,
+                                        };
+                                        setTargetInputs((current) => ({
+                                          ...current,
+                                          [item.key]: nextSelection,
+                                        }));
+                                        if (
+                                          PARENT_OPTION_KEYS.has(field.key) &&
+                                          item.composioProvider
+                                        ) {
+                                          void loadProviderOptions(
+                                            item.composioProvider,
+                                            nextSelection
+                                          );
+                                        }
+                                      }}
+                                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-100"
+                                    >
+                                      <option value="">
+                                        Select {field.label}...
+                                      </option>
+                                      {field.options.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <div className="mt-1 rounded-md border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                                      {field.blocker ||
+                                        `No ${field.label.toLowerCase()} choices returned by ${item.title}.`}
+                                    </div>
+                                  )}
+                                  {field.hint && (
+                                    <span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">
+                                      {field.hint}
+                                    </span>
+                                  )}
+                                </label>
+                              );
+                            }
+                          )}
+
+                          {(optionsByProvider[item.backendType]?.fields || [])
+                            .length > 0 && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleSaveTargetSettings(item)}
+                              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-[#1E3352] dark:bg-[#10223D] dark:text-slate-200"
+                            >
+                              Save settings
+                            </button>
+                          )}
                         </div>
-                        <p className="mt-1.5 text-[10px] text-slate-500">
-                          Add a free auto-forward rule in {item.emailProvider} to push bills straight to Inbox.
-                        </p>
-                      </div>
-                    )}
+                      )}
+
                   </div>
 
                   {/* Actions Bar */}
@@ -1097,16 +1247,6 @@ export function Settings({ user }: SettingsProps) {
                             <ExternalLink className="h-3.5 w-3.5" />
                           )}
                           <span>Connect</span>
-                        </button>
-                      ) : item.isEmailForwarding ? (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleActivateEmail(item.key)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-                        >
-                          {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                          <span>Activate Address</span>
                         </button>
                       ) : (
                         <button
@@ -1145,17 +1285,6 @@ export function Settings({ user }: SettingsProps) {
                         >
                           Test
                         </button>
-
-                        {item.isEmailForwarding && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleActivateEmail(item.key, true)}
-                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-[#1E3352] dark:text-slate-300"
-                          >
-                            Regenerate
-                          </button>
-                        )}
 
                         <button
                           type="button"

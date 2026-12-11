@@ -271,7 +271,7 @@ def build_records_excel_bytes(
     ws_sum = wb.create_sheet(title="Summary")
     stamp = build_export_stamp(record_count=len(records), filters=filters)
 
-    ws_sum.cell(row=1, column=1, value="AuditFlow Export Summary").font = Font(
+    ws_sum.cell(row=1, column=1, value="Ledgewise Export Summary").font = Font(
         bold=True, size=13
     )
     meta_rows = [

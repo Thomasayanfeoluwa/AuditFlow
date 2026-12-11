@@ -82,7 +82,7 @@ def test_word_report_separates_currencies_and_embeds_chart(tmp_path: Path):
 
     parsed = DocxDocument(str(out_docx))
     full_text = "\n".join(p.text for p in parsed.paragraphs)
-    assert "AuditFlow" in full_text
+    assert "Ledgewise" in full_text
     # Table 1 = KPI, Table 2 = Currency Totals (USD & NGN separate), Table 3 = Items
     assert len(parsed.tables) == 3
     ccy_rows = [

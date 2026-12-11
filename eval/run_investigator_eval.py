@@ -259,7 +259,7 @@ def main() -> None:
     args = parser.parse_args()
 
     rep = run_investigator_eval(mode=args.mode)
-    print(f"\n=== AuditFlow Investigator Agent Evaluation ({rep['mode']}) ===")
+    print(f"\n=== Ledgewise Investigator Agent Evaluation ({rep['mode']}) ===")
     print(f"{'Case ID':<20} {'Trap':<20} {'Tools Called':<25} {'Result':<10}")
     print("-" * 75)
     for c in rep["cases"]:

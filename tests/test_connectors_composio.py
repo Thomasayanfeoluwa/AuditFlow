@@ -72,7 +72,7 @@ def test_composio_proxy_uses_workspace_connection_and_does_not_forward_bearer(
         response = client.get(
             "https://api.xero.com/connections",
             headers={
-                "Authorization": "Bearer must-not-leave-auditflow",
+                "Authorization": "Bearer must-not-leave-ledgewise",
                 "Xero-tenant-id": "tenant-123",
             },
         )
