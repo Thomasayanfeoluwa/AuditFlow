@@ -111,7 +111,6 @@ def check_r3(ctx: ValidationContext) -> list[Flag]:
 # ---------- R4: subtotal + tax = total ----------
 
 def check_r4(ctx: ValidationContext) -> list[Flag]:
-    return []  # DELIBERATE TEST BREAK FOR PHASE 13 GATE
     r1 = ctx.reader1
     if r1.subtotal is None or r1.tax is None or r1.total is None:
         return []
