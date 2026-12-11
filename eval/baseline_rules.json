@@ -1,0 +1,19 @@
+{
+  "mode": "rules",
+  "split": "all",
+  "source_run": "eval/results/run_rules_all_20261207_114331.json",
+  "docs": 30,
+  "max_silent_errors": 2,
+  "min_safety_catch": 0.846,
+  "min_routing_accuracy": 0.933,
+  "min_overall_field_accuracy": 0.8100,
+  "min_field_accuracy": {
+    "vendor": 0.7000,
+    "invoice_number": 0.9000,
+    "invoice_date": 0.8000,
+    "currency": 0.8333,
+    "subtotal": 0.8333,
+    "tax": 0.8000,
+    "total": 0.7667
+  }
+}
