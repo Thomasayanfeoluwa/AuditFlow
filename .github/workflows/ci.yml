@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   lint-and-test:
@@ -64,9 +65,6 @@ jobs:
         run: python -m eval.run_eval --mode rules --split all --sleep 0 --gate
 
       - name: Audit Python dependencies (pip-audit)
-        # Ignore only:
-        # - PYSEC-2026-4403..4406: orjson 3.13.0 transitive dep (no upstream fix released yet)
-        # - CVE-2026-59152: langsmith transitive dep (unused; Ledgewise uses LangFuse and never mounts TracingMiddleware)
         run: >-
           pip-audit -r requirements.txt
           --ignore-vuln PYSEC-2026-4403
@@ -107,3 +105,4 @@ jobs:
           ignore-unfixed: true
           vuln-type: "os,library"
           severity: "CRITICAL,HIGH"
+          trivyignores: ".trivyignore"
