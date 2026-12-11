@@ -1,3 +1,18 @@
+## [Phase 13] - Containerise and automate tests (CI) - 2026-12-11
+
+- Added deterministic exam gate (val/run_eval.py --gate) calibrated against real 30-document measured baseline (val/baseline_rules.json).
+- Added unit tests for the exam gate logic (	ests/test_eval_gate.py).
+- Upgraded .github/workflows/ci.yml with:
+  - Postgres + pgvector service container for Linux CI testing.
+  - Dependency vulnerability auditing via pip-audit.
+  - Secret scanning via gitleaks/gitleaks-action@v3 with pull-requests: read permission.
+  - Multi-stage Docker image build and vulnerability scanning via quasecurity/trivy-action@v0.36.0 with .trivyignore.
+- Created .github/workflows/frontend-ci.yml running Node 20 
+pm ci, 	sc --noEmit, slint src, itest run, ite build, and full Playwright E2E browser tests against a live backend.
+- Verified Phase 13 "Done when" gate proof on GitHub Actions:
+  - A pull request with a deliberately broken rule (broken Rule R4) failed the pipeline with exit code 1.
+  - Reverted rule passed all 4 workflow jobs 100% green.
+
 ## [Unreleased]
 
 ### Changed & Added (2026-12-11 — Ledgewise Rebrand & Hardening)
