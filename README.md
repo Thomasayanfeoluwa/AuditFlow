@@ -1116,7 +1116,7 @@ Every chart title is formatted as `Name - Currency (N records, YYYY-MM-DD to YYY
 
 LangFuse can be self-hosted, but it runs several services (web, worker, ClickHouse, PostgreSQL, Redis, blob storage), so use the free cloud plan first and keep it out of your app's Compose file.
 
-### [ ] Phase 13. Containerise and automate tests (CI)
+### [x] Phase 13. Containerise and automate tests (CI)
 *In plain words: every change is tested automatically.*
 1. Write the multi-stage `Dockerfile`, `.dockerignore`, and the `ci.yml` workflow from section 13.
 2. Set the exam gate from your first real measurement. Do not guess the numbers.
