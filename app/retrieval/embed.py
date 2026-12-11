@@ -1,4 +1,4 @@
-"""Multi-provider text embedding interface for AuditFlow retrieval.
+"""Multi-provider text embedding interface for Ledgewise retrieval.
 
 Supports:
 - Gemini (`gemini-embedding-2` and `gemini-embedding-001` via google-genai)

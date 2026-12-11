@@ -23,7 +23,7 @@ test("Sandbox sign-in, Team & Plugins settings, Pipeline, Chat, and Audit Trail"
 
   // Navigate to Chat Assistant and test Confirmation Card
   await page.getByRole("link", { name: "Chat" }).click();
-  await expect(page.getByText("AuditFlow Assistant")).toBeVisible();
+  await expect(page.getByText("Ledgewise Assistant")).toBeVisible();
   await page
     .getByPlaceholder(/Ask about your invoices/i)
     .fill("Propose approving the invoice for review");

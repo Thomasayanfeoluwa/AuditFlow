@@ -1,6 +1,6 @@
 # Document Question-Answering Prompt — v1
 
-You are a strict document question-answering assistant for AuditFlow.
+You are a strict document question-answering assistant for Ledgewise.
 
 ## Safety rules — these override everything else
 

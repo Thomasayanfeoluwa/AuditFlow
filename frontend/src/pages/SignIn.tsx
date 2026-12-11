@@ -20,15 +20,16 @@ import { AuditShowcasePanel } from "../components/auth/AuditShowcasePanel";
 
 interface SignInProps {
   onSignedIn: (user: User) => void;
+  onBackToLanding?: () => void;
 }
 
 type AuthTab = "signin" | "signup";
 
-const AUDITFLOW_CAPABILITIES = [
+const LEDGEWISE_CAPABILITIES = [
   "Dual-reader AI invoice extraction with line-item precision",
   "Automatic math, tax & duplicate bill verification",
   "Human-in-the-loop review queue with full audit trails",
-  "1-click sync to Xero, QuickBooks, Slack & Google Sheets",
+  "Direct sync to Xero, QuickBooks, Slack & Google Sheets",
   "AI ledger assistant for instant spend & vendor insights",
 ];
 
@@ -69,9 +70,9 @@ function useTypewriter(phrases: string[]) {
  * - Right column: AuditShowcasePanel (hidden below lg).
  * - Top-right corner: restrained low-profile White / Dark theme utility control.
  */
-export function SignIn({ onSignedIn }: SignInProps) {
+export function SignIn({ onSignedIn, onBackToLanding }: SignInProps) {
   const [tab, setTab] = useState<AuthTab>("signin");
-  const typedCapability = useTypewriter(AUDITFLOW_CAPABILITIES);
+  const typedCapability = useTypewriter(LEDGEWISE_CAPABILITIES);
   const [companyName, setCompanyName] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(
@@ -185,18 +186,29 @@ export function SignIn({ onSignedIn }: SignInProps) {
       {/* Left Column: Calm, Distraction-Free Credential Panel */}
       <div className="flex flex-col justify-between bg-white px-6 py-7 dark:bg-[#071324] sm:px-10 lg:px-14">
         {/* Brand Header */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B1F3A] text-white dark:bg-[#0F766E]">
-            <Landmark className="h-5 w-5 text-[#14B8A6] dark:text-white" />
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B1F3A] text-white dark:bg-[#0F766E]">
+              <Landmark className="h-5 w-5 text-[#14B8A6] dark:text-white" />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                Ledgewise
+              </span>
+              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300">
+                AP Controls
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              AuditFlow
-            </span>
-            <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:border-[#1E3352] dark:bg-[#0B192E] dark:text-slate-300">
-              AP Controls
-            </span>
-          </div>
+          {onBackToLanding && (
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              className="text-xs font-semibold text-slate-500 hover:text-[#0F766E] dark:text-slate-400 dark:hover:text-[#14B8A6]"
+            >
+              &larr; Overview
+            </button>
+          )}
         </div>
 
         {/* Form Container */}

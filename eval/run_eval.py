@@ -445,7 +445,7 @@ def save_run(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run AuditFlow 30-document exam")
+    parser = argparse.ArgumentParser(description="Run Ledgewise 30-document exam")
     parser.add_argument("--mode", choices=("rules", "r1", "r1_r2"), default="r1_r2")
     parser.add_argument("--split", choices=("dev", "locked", "all"), default="all")
     parser.add_argument("--sleep", type=float, default=None)

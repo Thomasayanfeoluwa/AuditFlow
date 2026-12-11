@@ -13,7 +13,9 @@ import { Audit } from "./pages/Audit";
 import { Chat } from "./pages/Chat";
 import { Dashboard } from "./pages/Dashboard";
 import { Downloads } from "./pages/Downloads";
+import { Help } from "./pages/Help";
 import { Inbox } from "./pages/Inbox";
+import { Landing } from "./pages/Landing";
 import { Pipeline } from "./pages/Pipeline";
 import { Review } from "./pages/Review";
 import { Settings } from "./pages/Settings";
@@ -43,6 +45,7 @@ function RequireRole({
 export function App() {
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [checking, setChecking] = useState<boolean>(() => Boolean(getStoredToken()));
+  const [showAuth, setShowAuth] = useState(false);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -81,7 +84,15 @@ export function App() {
   }
 
   if (!user) {
-    return <SignIn onSignedIn={(u) => setUser(u)} />;
+    if (!showAuth) {
+      return <Landing onGetStarted={() => setShowAuth(true)} />;
+    }
+    return (
+      <SignIn
+        onSignedIn={(u) => setUser(u)}
+        onBackToLanding={() => setShowAuth(false)}
+      />
+    );
   }
 
   return (
@@ -96,6 +107,7 @@ export function App() {
             element={<Inbox user={user} onRefreshUser={refreshUser} />}
           />
           <Route path="/chat" element={<Chat user={user} />} />
+          <Route path="/help" element={<Help user={user} />} />
 
           <Route
             path="/review"

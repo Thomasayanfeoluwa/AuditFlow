@@ -7,10 +7,8 @@ export type ConnectorBrandKey =
   | "quickbooks"
   | "outlook"
   | "onedrive"
-  | "sharepoint"
   | "dropbox"
   | "gmail"
-  | "yahoo"
   | "zoho"
   | "google_drive"
   | "box"
@@ -189,24 +187,6 @@ export function ConnectorLogo({
         </div>
       );
 
-    case "sharepoint":
-      return (
-        <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 p-1.5 dark:border-blue-900/60 dark:bg-blue-950/40`}
-        >
-          <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
-            <circle cx="14.5" cy="8.5" r="5.5" fill="#036C70" />
-            <circle cx="17" cy="14.5" r="4.5" fill="#1A9BA1" />
-            <circle cx="11.5" cy="17.5" r="3.5" fill="#37C6D0" />
-            <rect x="2" y="6.5" width="11" height="11" rx="2" fill="#038387" />
-            <path
-              fill="#FFF"
-              d="M7.6 14.8c-1.3 0-2.2-.5-2.6-1.3l1.1-.7c.3.5.8.8 1.5.8.7 0 1.1-.3 1.1-.7s-.3-.6-1.3-.9c-1.2-.3-2-.8-2-1.8 0-1.1.9-1.8 2.2-1.8 1.1 0 1.9.4 2.3 1.1l-1 .7c-.3-.4-.7-.6-1.3-.6s-.9.2-.9.6.3.5 1.3.8c1.2.4 2 .8 2 1.9 0 1.2-1 1.9-2.4 1.9z"
-            />
-          </svg>
-        </div>
-      );
-
     case "dropbox":
       return (
         <div
@@ -247,20 +227,6 @@ export function ConnectorLogo({
             <path
               fill="#C5221F"
               d="M1.5 6.4v2.1l4.2 3.2V5.2L4.2 4C3.1 3.2 1.5 4 1.5 6.4z"
-            />
-          </svg>
-        </div>
-      );
-
-    case "yahoo":
-      return (
-        <div
-          className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-[#6001D2] p-1.5 shadow-xs`}
-        >
-          <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
-            <path
-              fill="#FFF"
-              d="M4.2 6.5h2.9l2.8 5.2 2.8-5.2h2.8l-4.3 7.5v3.7H8.6V14L4.2 6.5zm13.4 0h2.4l-1.9 7h-1.8l1.3-7zm-1.1 8.8a1.3 1.3 0 1 1 2.6 0 1.3 1.3 0 0 1-2.6 0z"
             />
           </svg>
         </div>

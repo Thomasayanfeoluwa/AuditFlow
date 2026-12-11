@@ -1,19 +1,15 @@
-"""Automated tests for 1-Click OAuth flows, cloud sync, QBO push, and email webhooks."""
+"""Automated tests for Composio Managed Auth flows, cloud sync, QBO push, and legacy route removal."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
-import time
 import uuid
 from datetime import date
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
 
-from app.config import settings
 from app.connectors.base import ConnectorResult
+from app.connectors.oauth import sign_oauth_state
 from app.db.models import CompanyConnector, Document, Record
 from app.db.session import SessionLocal
 from app.main import app
@@ -93,49 +89,92 @@ def test_oauth_start_endpoints_and_rbac(monkeypatch):
     client = TestClient(app)
     a_hdr, r_hdr, u_hdr, comp_id = _signup_staff(client)
 
-    monkeypatch.setattr(settings, "slack_client_id", "mock-slack-client")
-    monkeypatch.setattr(settings, "google_client_id", "mock-google-client")
-    monkeypatch.setattr(settings, "quickbooks_client_id", "mock-qbo-client")
-    monkeypatch.setattr(settings, "microsoft_client_id", "mock-ms-client")
-    monkeypatch.setattr(settings, "dropbox_app_key", "mock-dropbox-key")
+    monkeypatch.setattr("app.connectors.routes.is_composio_ready", lambda _p: True)
+    monkeypatch.setattr(
+        "app.connectors.routes.create_composio_connect_link",
+        lambda _comp, prov, *, callback_url: (
+            f"https://connect.composio.dev/{prov}",
+            f"req-{prov}",
+        ),
+    )
 
-    for provider in ("slack", "sheets", "quickbooks", "microsoft", "dropbox"):
-        # Uploader cannot start OAuth
-        u_res = client.get(f"/connect/{provider}", headers=u_hdr)
+    for provider in (
+        "slack",
+        "sheets",
+        "quickbooks",
+        "dropbox",
+        "gmail",
+        "outlook",
+        "onedrive",
+        "google_drive",
+        "box",
+        "zoho_mail",
+        "zoho_books",
+        "freshbooks",
+        "teams",
+        "notion",
+        "airtable",
+        "xero",
+    ):
+        # Uploader cannot start Composio authorization
+        u_res = client.get(f"/connect/composio/{provider}", headers=u_hdr)
         assert u_res.status_code == 403
 
-        # Admin starts OAuth -> receives valid authorization URL
-        a_res = client.get(f"/connect/{provider}", headers=a_hdr)
+        # Reviewer cannot start Composio authorization
+        r_res = client.get(f"/connect/composio/{provider}", headers=r_hdr)
+        assert r_res.status_code == 403
+
+        # Admin starts Composio authorization -> receives valid hosted link
+        a_res = client.get(f"/connect/composio/{provider}", headers=a_hdr)
         assert a_res.status_code == 200
         data = a_res.json()
-        assert "authorize_url" in data
-        assert f"/connect/{provider}/callback" in data["redirect_uri"]
+        assert data["authorize_url"] == f"https://connect.composio.dev/{provider}"
+        assert f"/connect/composio/{provider}/callback" in data["redirect_uri"]
+
+    # Legacy microsoft provider is rejected
+    assert client.get("/connect/composio/microsoft", headers=a_hdr).status_code == 400
+    assert client.get("/connect/microsoft", headers=a_hdr).status_code == 400
 
 
 def test_oauth_callback_cancellation_returns_popup_html():
     client = TestClient(app)
-    # When user cancels or denies consent inside the popup
-    for provider in ("slack", "sheets", "quickbooks", "microsoft", "dropbox"):
+    # When user cancels or denies consent inside the Composio popup
+    for provider in ("slack", "sheets", "quickbooks", "dropbox", "gmail", "xero"):
         res = client.get(
-            f"/connect/{provider}/callback?error=access_denied&error_description=User+cancelled"
+            f"/connect/composio/{provider}/callback?error=access_denied&error_description=User+cancelled"
         )
         assert res.status_code == 200
         assert "text/html" in res.headers["content-type"]
         assert "Cancelled" in res.text
+        assert "connector_error" in res.text
         assert "window.close()" in res.text
+
+    # Tampered state renders failure popup HTML rather than saving
+    bad_state_res = client.get(
+        "/connect/composio/slack/callback?state=tampered.sig&connectedAccountId=ca_123&status=ACTIVE"
+    )
+    assert bad_state_res.status_code == 200
+    assert "connector_error" in bad_state_res.text
+
+    # Provider mismatch in state is rejected
+    wrong_provider_state = sign_oauth_state(str(uuid.uuid4()), "adm@demo.test", "gmail")
+    mismatch_res = client.get(
+        f"/connect/composio/slack/callback?state={wrong_provider_state}&connectedAccountId=ca_123&status=ACTIVE"
+    )
+    assert mismatch_res.status_code == 200
+    assert "connector_error" in mismatch_res.text
 
 
 def test_disconnect_connector_endpoint():
     client = TestClient(app)
     a_hdr, _, u_hdr, comp_id = _signup_staff(client)
 
-    # Seed an enabled connector
     with SessionLocal() as db:
         row = CompanyConnector(
             company_id=comp_id,
             connector_type="dropbox",
             enabled=True,
-            config={"access_token": "enc:v1:test"},
+            config={"auth_method": "composio", "connected_account_id": "ca_test_dbx"},
         )
         db.add(row)
         db.commit()
@@ -188,11 +227,11 @@ def test_cloud_sync_endpoints_rbac(monkeypatch):
     a_hdr, r_hdr, u_hdr, comp_id = _signup_staff(client)
 
     # Uploader cannot trigger sync
-    assert client.post("/connectors/microsoft/sync", headers=u_hdr).status_code == 403
+    assert client.post("/connectors/gmail/sync", headers=u_hdr).status_code == 403
     assert client.post("/connectors/dropbox/sync", headers=u_hdr).status_code == 403
 
     monkeypatch.setattr(
-        "app.connectors.routes.sync_microsoft_invoices",
+        "app.connectors.routes.sync_gmail_invoices",
         lambda *a, **kw: {"ok": True, "queued_count": 2, "skipped_count": 0},
     )
     monkeypatch.setattr(
@@ -200,66 +239,25 @@ def test_cloud_sync_endpoints_rbac(monkeypatch):
         lambda *a, **kw: {"ok": True, "queued_count": 1, "skipped_count": 1},
     )
 
-    # Reviewer and Admin can sync
-    ms_res = client.post("/connectors/microsoft/sync?source=outlook", headers=r_hdr)
-    assert ms_res.status_code == 200
-    assert ms_res.json()["queued_count"] == 2
+    # Reviewer and Admin can sync Composio sources
+    gm_res = client.post("/connectors/gmail/sync", headers=r_hdr)
+    assert gm_res.status_code == 200
+    assert gm_res.json()["queued_count"] == 2
 
     db_res = client.post("/connectors/dropbox/sync", headers=a_hdr)
     assert db_res.status_code == 200
     assert db_res.json()["queued_count"] == 1
 
+    # Legacy microsoft sync is rejected
+    assert client.post("/connectors/microsoft/sync", headers=a_hdr).status_code == 400
 
-def test_inbound_email_activation_and_webhook(monkeypatch):
+
+def test_legacy_native_oauth_and_inbound_email_routes_removed():
     client = TestClient(app)
-    a_hdr, _, u_hdr, comp_id = _signup_staff(client)
+    a_hdr, _, _, _ = _signup_staff(client)
 
-    # Activation requires Admin
-    assert client.post("/connectors/inbound_email/activate", headers=u_hdr).status_code == 403
-    act_res = client.post("/connectors/inbound_email/activate", headers=a_hdr)
-    assert act_res.status_code == 200
-    inbound_addr = act_res.json()["config"]["inbound_address"]
-    assert "@" in inbound_addr
-
-    # Svix signature verification test
-    webhook_secret = "whsec_dGVzdHNlY3JldDEyMzQ1Njc4OWFiY2RlZg=="
-    monkeypatch.setattr(settings, "resend_webhook_secret", webhook_secret)
-
-    raw_body = b'{"type":"email.received","data":{"to":["' + inbound_addr.encode() + b'"],"attachments":[]}}'
-    now_ts = str(int(time.time()))
-    msg_id = "msg_test_01"
-    secret_bytes = base64.b64decode("dGVzdHNlY3JldDEyMzQ1Njc4OWFiY2RlZg==")
-    sig = base64.b64encode(
-        hmac.new(
-            secret_bytes,
-            f"{msg_id}.{now_ts}.{raw_body.decode()}".encode(),
-            hashlib.sha256,
-        ).digest()
-    ).decode()
-
-    # Tampered signature rejected
-    bad_res = client.post(
-        "/webhooks/inbound-email",
-        content=raw_body,
-        headers={
-            "svix-id": msg_id,
-            "svix-timestamp": now_ts,
-            "svix-signature": "v1,badsignature",
-            "Content-Type": "application/json",
-        },
-    )
-    assert bad_res.status_code == 401
-
-    # Valid signature accepted
-    good_res = client.post(
-        "/webhooks/inbound-email",
-        content=raw_body,
-        headers={
-            "svix-id": msg_id,
-            "svix-timestamp": now_ts,
-            "svix-signature": f"v1,{sig}",
-            "Content-Type": "application/json",
-        },
-    )
-    assert good_res.status_code == 200
-    assert good_res.json()["status"] == "ignored"  # no attachments in sample payload
+    assert client.post("/connectors/inbound_email/activate", headers=a_hdr).status_code in (404, 405, 410)
+    assert client.post("/webhooks/inbound-email", json={}).status_code in (404, 405, 410)
+    for provider in ("slack", "sheets", "quickbooks", "dropbox", "xero"):
+        assert client.get(f"/connect/{provider}/callback?code=x&state=y").status_code == 404
+    assert client.get("/callback?code=x&state=y").status_code == 404

@@ -21,7 +21,7 @@ from app.connectors.provider_common import create_provider_client
 from app.db.models import Record
 
 AIRTABLE_API = "https://api.airtable.com/v0"
-IDEMPOTENCY_FIELD = "AuditFlow Record ID"
+IDEMPOTENCY_FIELD = "Ledgewise Record ID"
 
 
 def _record_fields(payload: dict[str, Any]) -> dict[str, Any]:

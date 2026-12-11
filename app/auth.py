@@ -103,7 +103,7 @@ def ensure_creator_account(db: Session) -> UserAccount:
         return existing
 
     company = Company(
-        name="AuditFlow Creator Workspace",
+        name="Ledgewise Creator Workspace",
         is_creator=True,
         usage_count=0,
         usage_limit=999_999,
@@ -244,7 +244,7 @@ def create_sandbox_workspace(db: Session) -> tuple[User, dict[str, Any]]:
 
     user_row = UserAccount(
         company_id=company.id,
-        email=f"sandbox-{suffix}@sandbox.auditflow.local",
+        email=f"sandbox-{suffix}@sandbox.ledgewise.local",
         name=f"Sandbox Admin ({suffix.upper()})",
         password_hash=hash_password(secrets.token_urlsafe(16)),
         role=Role.admin.value,

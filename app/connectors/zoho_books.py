@@ -79,10 +79,10 @@ def _decimal(value: object, field: str) -> Decimal:
         amount = Decimal(str(value))
     except (InvalidOperation, ValueError) as exc:
         raise PermanentConnectorError(
-            f"AuditFlow {field} is not a valid amount."
+            f"Ledgewise {field} is not a valid amount."
         ) from exc
     if not amount.is_finite() or amount < 0:
-        raise PermanentConnectorError(f"AuditFlow {field} is not a valid amount.")
+        raise PermanentConnectorError(f"Ledgewise {field} is not a valid amount.")
     return amount
 
 
@@ -208,7 +208,7 @@ def push_record_to_zoho_books(
                     "deduplicated": True,
                 }
 
-            description = str(payload.get("filename") or "AuditFlow verified invoice")
+            description = str(payload.get("filename") or "Ledgewise verified invoice")
             line_items = payload.get("line_items") or []
             if line_items:
                 description += ": " + "; ".join(
@@ -219,7 +219,7 @@ def push_record_to_zoho_books(
             bill_body: dict[str, Any] = {
                 "vendor_id": vendor_id,
                 "bill_number": bill_number,
-                "reference_number": f"AuditFlow:{payload['record_id']}",
+                "reference_number": f"Ledgewise:{payload['record_id']}",
                 "line_items": [
                     {
                         "account_id": account_id,

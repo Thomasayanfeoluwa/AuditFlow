@@ -1,4 +1,4 @@
-# AuditFlow — Master Build Prompt
+# Ledgewise — Master Build Prompt
 
 > **How to use this prompt:**
 > Copy everything from the grey box below and paste it as your first message to the AI you are building with. After that, follow the phase-by-phase instructions. Do not start the next phase until the AI confirms the current phase's "Done when" check passes.
@@ -6,7 +6,7 @@
 ---
 
 ````
-You are helping me build a project called **AuditFlow**.
+You are helping me build a project called **Ledgewise**.
 
 ## What this project does (plain language)
 
@@ -130,7 +130,7 @@ All demo data is made up. No real personal or financial data is used.
 ## Project folder layout (build exactly this)
 
 ```
-AuditFlow/
+Ledgewise/
 ├── app/
 │   ├── main.py                  # HTTP routes only
 │   ├── config.py                # settings from environment variables

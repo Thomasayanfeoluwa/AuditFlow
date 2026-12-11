@@ -1,1 +1,1 @@
-"""AuditFlow Agent application package."""
+"""Ledgewise Agent application package."""

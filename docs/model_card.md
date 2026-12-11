@@ -1,4 +1,4 @@
-# AuditFlow — Model Card
+# Ledgewise — Model Card
 
 **Last updated:** Phase 9 (Embeddings & Search)  
 **Scope:** Synthetic portfolio demonstration only (no real personal or financial data).

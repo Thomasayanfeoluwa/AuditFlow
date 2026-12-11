@@ -37,7 +37,7 @@ from app.analytics.catalog import (
 )
 from app.db.models import Decision, Record, RunEvent
 
-# Professional AuditFlow Color Palette
+# Professional Ledgewise Color Palette
 TEAL = "#0f766e"
 LIGHT_TEAL = "#14b8a6"
 CYAN = "#0284c7"

@@ -1,12 +1,12 @@
-# AuditFlow Reviewer Guide
+# Ledgewise Reviewer Guide
 
-**Welcome to AuditFlow.** This tool reads your incoming invoices automatically, checks the math and details twice, and only asks you to check the few documents that look doubtful.
+**Welcome to Ledgewise.** This tool reads your incoming invoices automatically, checks the math and details twice, and only asks you to check the few documents that look doubtful.
 
 ---
 
 ## 1. Signing In
 
-If you are visiting to evaluate AuditFlow, click Launch Sandbox on the sign-in page to start an isolated workspace instantly with 3 free trial uploads. New companies can click Create workspace to register their business as an Admin.
+If you are visiting to evaluate Ledgewise, click Launch Sandbox on the sign-in page to start an isolated workspace instantly with 3 free trial uploads. New companies can click Create workspace to register their business as an Admin.
 
 Open the web app and sign in with your email and password. Your role decides what you can see and do:
 
@@ -86,7 +86,7 @@ Click **Pipeline** in the left menu to see the visual flow chart:
 
 ## 7. Sending to Your Tools (Connectors) & Downloading Proof
 
-* **Automatic & Manual Delivery (Connectors):** Once you approve an invoice, AuditFlow can send the verified details to your connected tools:
+* **Automatic & Manual Delivery (Connectors):** Once you approve an invoice, Ledgewise can send the verified details to your connected tools:
   * **Slack:** Posts notifications when an invoice needs review, is saved, or if a delivery fails.
   * **Excel & Google Sheets:** Appends one clean row per approved invoice to your spreadsheet.
   * **Word & PDF Reports:** Builds summary reports and downloadable evidence packs.
@@ -121,12 +121,12 @@ These screenshots were captured from the local UI (`localhost:5173`) in a fresh 
 
 ### Inbox & Upload
 
-![AuditFlow Inbox and Upload screen](reviewer-guide-screenshots/inbox.png)
+![Ledgewise Inbox and Upload screen](reviewer-guide-screenshots/inbox.png)
 
 ### Dashboard
 
-![AuditFlow Dashboard and Analytics screen](reviewer-guide-screenshots/dashboard.png)
+![Ledgewise Dashboard and Analytics screen](reviewer-guide-screenshots/dashboard.png)
 
 ### Pipeline
 
-![AuditFlow Pipeline overview screen](reviewer-guide-screenshots/pipeline.png)
+![Ledgewise Pipeline overview screen](reviewer-guide-screenshots/pipeline.png)

@@ -317,9 +317,7 @@ export type ConnectorType =
   | "word"
   | "xero"
   | "quickbooks"
-  | "microsoft"
   | "dropbox"
-  | "inbound_email"
   | "gmail"
   | "notion"
   | "outlook"
@@ -627,7 +625,6 @@ export type OAuthConnectorProvider =
   | "sheets"
   | "xero"
   | "quickbooks"
-  | "microsoft"
   | "dropbox"
   | "gmail"
   | "notion"
@@ -641,6 +638,28 @@ export type OAuthConnectorProvider =
   | "airtable"
   | "zoho_mail";
 
+export interface ConnectorOptionChoice {
+  value: string;
+  label: string;
+}
+
+export interface ConnectorOptionField {
+  key: string;
+  label: string;
+  required: boolean;
+  options: ConnectorOptionChoice[];
+  blocker?: string | null;
+  hint?: string | null;
+  selected?: string | null;
+}
+
+export interface ConnectorOptionsResponse {
+  ok: boolean;
+  provider: string;
+  blocker?: string | null;
+  fields: ConnectorOptionField[];
+}
+
 export async function fetchComposioStatus(): Promise<{
   configured: boolean;
   providers: Record<string, boolean>;
@@ -650,12 +669,26 @@ export async function fetchComposioStatus(): Promise<{
   );
 }
 
-export async function startConnectorOAuth(
+export async function fetchConnectorOptions(
   provider: OAuthConnectorProvider,
-  useComposio = false
+  params?: Record<string, string | undefined>
+): Promise<ConnectorOptionsResponse> {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v && v.trim()) qs.set(k, v.trim());
+  }
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  return request<ConnectorOptionsResponse>(
+    `/connectors/${provider}/options${query}`
+  );
+}
+
+export async function startConnectorOAuth(
+  provider: OAuthConnectorProvider
 ): Promise<{ authorize_url: string; redirect_uri: string }> {
-  const path = useComposio ? `/connect/composio/${provider}` : `/connect/${provider}`;
-  return request<{ authorize_url: string; redirect_uri: string }>(path);
+  return request<{ authorize_url: string; redirect_uri: string }>(
+    `/connect/composio/${provider}`
+  );
 }
 
 export async function disconnectConnector(
@@ -678,27 +711,15 @@ export interface ConnectorSyncResult {
 
 export async function syncConnector(
   provider:
-    | "microsoft"
     | "dropbox"
     | "gmail"
     | "outlook"
     | "onedrive"
     | "google_drive"
     | "box"
-    | "zoho_mail",
-  source = "all"
+    | "zoho_mail"
 ): Promise<ConnectorSyncResult> {
-  const qs = source !== "all" ? `?source=${source}` : "";
-  return request<ConnectorSyncResult>(`/connectors/${provider}/sync${qs}`, {
-    method: "POST",
-  });
-}
-
-export async function activateInboundEmail(
-  regenerate = false
-): Promise<ConnectorInfo> {
-  const qs = regenerate ? "?regenerate=true" : "";
-  return request<ConnectorInfo>(`/connectors/inbound_email/activate${qs}`, {
+  return request<ConnectorSyncResult>(`/connectors/${provider}/sync`, {
     method: "POST",
   });
 }
@@ -1333,7 +1354,7 @@ export async function downloadRecordsExcel(params?: {
 }): Promise<{ blob: Blob; filename: string }> {
   return downloadAuthenticatedFile(
     `/records/export.xlsx${buildExportQuery(params)}`,
-    "auditflow_records.xlsx"
+    "ledgewise_records.xlsx"
   );
 }
 
@@ -1345,7 +1366,7 @@ export async function downloadRecordsCsv(params?: {
 }): Promise<{ blob: Blob; filename: string }> {
   return downloadAuthenticatedFile(
     `/records/export.csv${buildExportQuery(params)}`,
-    "auditflow_records.csv"
+    "ledgewise_records.csv"
   );
 }
 
@@ -1357,7 +1378,7 @@ export async function downloadRecordsJson(params?: {
 }): Promise<{ blob: Blob; filename: string }> {
   return downloadAuthenticatedFile(
     `/records/export.json${buildExportQuery(params)}`,
-    "auditflow_records.json"
+    "ledgewise_records.json"
   );
 }
 
@@ -1369,7 +1390,7 @@ export async function downloadExecutiveReportPdf(
     : "";
   return downloadAuthenticatedFile(
     `/report.pdf${qs}`,
-    "auditflow_executive_report.pdf"
+    "ledgewise_executive_report.pdf"
   );
 }
 

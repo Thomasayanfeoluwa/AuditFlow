@@ -39,10 +39,10 @@ def _amount(value: object, field: str) -> Decimal:
         amount = Decimal(str(value))
     except (InvalidOperation, ValueError) as exc:
         raise PermanentConnectorError(
-            f"AuditFlow {field} is not a valid amount."
+            f"Ledgewise {field} is not a valid amount."
         ) from exc
     if not amount.is_finite() or amount < 0:
-        raise PermanentConnectorError(f"AuditFlow {field} is not a valid amount.")
+        raise PermanentConnectorError(f"Ledgewise {field} is not a valid amount.")
     return amount
 
 
@@ -183,7 +183,7 @@ def _push_bill(
         for item in payload.get("line_items") or []
         if str(item.get("description") or "").strip()
     ]
-    description = "AuditFlow verified invoice"
+    description = "Ledgewise verified invoice"
     if line_descriptions:
         description += ": " + "; ".join(line_descriptions[:10])
     bill: dict[str, Any] = {
@@ -249,7 +249,7 @@ def _push_expense(
         client.get(
             endpoint,
             params={
-                "notes": f"AuditFlow record {record_id}",
+                "notes": f"Ledgewise record {record_id}",
                 "per_page": 100,
             },
         ),
@@ -257,7 +257,7 @@ def _push_expense(
     )
     existing_expenses = existing_result.get("expenses") or []
     for expense in existing_expenses:
-        if f"AuditFlow record {record_id}" not in str(expense.get("notes") or ""):
+        if f"Ledgewise record {record_id}" not in str(expense.get("notes") or ""):
             continue
         existing_total = _amount(
             (expense.get("amount") or {}).get("amount"),
@@ -265,7 +265,7 @@ def _push_expense(
         )
         if existing_total != total:
             raise PermanentConnectorError(
-                "A FreshBooks expense already exists for this AuditFlow record, "
+                "A FreshBooks expense already exists for this Ledgewise record, "
                 "but its total differs from the approved invoice."
             )
         expense_id = str(expense.get("expenseid") or expense.get("id") or "")
@@ -277,7 +277,7 @@ def _push_expense(
             "deduplicated": True,
         }
 
-    notes = f"AuditFlow record {record_id}"
+    notes = f"Ledgewise record {record_id}"
     if payload.get("invoice_number"):
         notes += f"; invoice {str(payload['invoice_number'])[:100]}"
     expense: dict[str, Any] = {

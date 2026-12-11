@@ -1,4 +1,4 @@
-"""Shared bridge feeding files fetched by intake connectors into AuditFlow's pipeline."""
+"""Shared bridge feeding files fetched by intake connectors into Ledgewise's pipeline."""
 
 from __future__ import annotations
 
