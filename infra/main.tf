@@ -792,7 +792,7 @@ resource "aws_sns_topic_subscription" "email" {
 resource "aws_cloudwatch_log_metric_filter" "production_errors" {
   name           = "${var.project_name}-production-errors"
   log_group_name = aws_cloudwatch_log_group.production.name
-  pattern        = "?\"ERROR\" ?\"http.request.error\" ?\"500\""
+  pattern = "{ $.level = \"ERROR\" }"
 
   metric_transformation {
     name      = "ProductionErrorCount"
@@ -845,11 +845,21 @@ resource "aws_sns_topic_policy" "allow_events" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "events.amazonaws.com" }
-      Action    = "sns:Publish"
-      Resource  = aws_sns_topic.alerts.arn
-    }]
+    Statement = [
+      {
+        Sid       = "AllowCloudWatchAlarms"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.alerts.arn
+      },
+      {
+        Sid       = "AllowEventBridge"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.alerts.arn
+      }
+    ]
   })
 }
