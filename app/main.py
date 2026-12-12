@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import UTC, date, datetime
@@ -182,10 +183,29 @@ async def structured_request_logging(request: Request, call_next):
         )
         return response
 
-_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+
+def _parse_cors_origins(raw: str) -> tuple[list[str], str | None]:
+    """Split CORS_ORIGINS into exact origins and an anchored regex for '*' wildcards."""
+    exact: list[str] = []
+    regex_parts: list[str] = []
+    for item in raw.split(","):
+        origin = item.strip().rstrip("/")
+        if not origin or origin == "*":
+            continue
+        if "*" in origin:
+            escaped = re.escape(origin).replace(r"\*", r"[A-Za-z0-9-]+")
+            regex_parts.append(f"(?:{escaped})")
+        else:
+            exact.append(origin)
+    origin_regex = f"^(?:{'|'.join(regex_parts)})$" if regex_parts else None
+    return exact, origin_regex
+
+
+_exact_origins, _origin_regex = _parse_cors_origins(settings.cors_origins)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_origins,
+    allow_origins=_exact_origins,
+    allow_origin_regex=_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -228,6 +248,7 @@ _SECRET_CONFIG_KEYS = {
 
 # Request schemas
 
+
 class SignInRequest(BaseModel):
     email: str
     password: str
@@ -246,6 +267,7 @@ class CreateUserRequest(BaseModel):
     password: str
     role: Role
 
+
 class AskRequest(BaseModel):
     question: str
     record_id: str | None = None
@@ -253,6 +275,7 @@ class AskRequest(BaseModel):
     date_from: str | None = None
     date_to: str | None = None
     top_k: int = 5
+
 
 class UpdateUserRequest(BaseModel):
     role: Role | None = None
@@ -279,6 +302,7 @@ class InvestigatorAnswerRequest(BaseModel):
     answer: str
     user_id: str | None = None
 
+
 class CreateChatThreadRequest(BaseModel):
     title: str | None = None
     record_id: str | None = None
@@ -287,7 +311,9 @@ class CreateChatThreadRequest(BaseModel):
 class ChatFeedbackRequest(BaseModel):
     vote: str
 
+
 # Internal helpers
+
 
 def _to_json_dict(val: Any) -> dict[str, Any] | None:
     if val is None:
@@ -299,9 +325,7 @@ def _to_json_dict(val: Any) -> dict[str, Any] | None:
     return None
 
 
-def _assert_record_access(
-    user: User, doc: Document | None, rec: Record | None = None
-) -> None:
+def _assert_record_access(user: User, doc: Document | None, rec: Record | None = None) -> None:
     """Enforce company boundary and uploader file ownership."""
     if user.company_id and rec is not None and rec.company_id != uuid.UUID(user.company_id):
         raise HTTPException(
@@ -381,6 +405,7 @@ def _load_checkpoint_values(record_id: str) -> dict[str, Any]:
 
 
 # Health, Sign Up, Sandbox, Sign In & Team Management routes
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -529,18 +554,12 @@ def update_user(
 
     with SessionLocal() as db:
         row = db.get(UserAccount, target_uuid)
-        if row is None or (
-            admin.company_id and row.company_id != uuid.UUID(admin.company_id)
-        ):
+        if row is None or (admin.company_id and row.company_id != uuid.UUID(admin.company_id)):
             raise HTTPException(status_code=404, detail="user not found")
         if row.is_creator:
-            raise HTTPException(
-                status_code=403, detail="Creator account cannot be modified here"
-            )
+            raise HTTPException(status_code=403, detail="Creator account cannot be modified here")
         if str(row.id) == admin.id and body.is_active is False:
-            raise HTTPException(
-                status_code=400, detail="You cannot deactivate your own account"
-            )
+            raise HTTPException(status_code=400, detail="You cannot deactivate your own account")
 
         if body.role is not None:
             row.role = body.role.value
@@ -573,6 +592,7 @@ def update_user(
 
 
 # Self-Service Plugins & Connectors (per company)
+
 
 @app.get("/connectors")
 def list_connectors(
@@ -771,9 +791,7 @@ def list_connector_logs(
 ) -> dict[str, Any]:
     safe_limit = max(1, min(limit, 200))
     with SessionLocal() as db:
-        stmt = select(ConnectorLog).outerjoin(
-            Record, ConnectorLog.record_id == Record.id
-        )
+        stmt = select(ConnectorLog).outerjoin(Record, ConnectorLog.record_id == Record.id)
         count_stmt = select(func.count(ConnectorLog.id)).outerjoin(
             Record, ConnectorLog.record_id == Record.id
         )
@@ -789,14 +807,10 @@ def list_connector_logs(
 
         if connector_name:
             stmt = stmt.where(ConnectorLog.connector_name == connector_name.strip())
-            count_stmt = count_stmt.where(
-                ConnectorLog.connector_name == connector_name.strip()
-            )
+            count_stmt = count_stmt.where(ConnectorLog.connector_name == connector_name.strip())
         if status_filter:
             stmt = stmt.where(ConnectorLog.status == status_filter.strip())
-            count_stmt = count_stmt.where(
-                ConnectorLog.status == status_filter.strip()
-            )
+            count_stmt = count_stmt.where(ConnectorLog.status == status_filter.strip())
         if record_id:
             try:
                 rec_uuid = uuid.UUID(record_id)
@@ -914,9 +928,6 @@ def push_record_xero_route(
         }
 
 
-
-
-
 @app.post("/export/docx")
 def export_docx_report(
     user: Annotated[User, Depends(require_role(Role.reviewer))],
@@ -940,9 +951,7 @@ def export_docx_report(
         # Generate eligible charts to embed in the Word report
         plots_result = generate_all_eligible_charts(db, company_uuid)
         chart_paths = [
-            g["file_path"]
-            for g in plots_result.get("generated", [])
-            if g.get("file_path")
+            g["file_path"] for g in plots_result.get("generated", []) if g.get("file_path")
         ]
 
         res = export_word_report(
@@ -961,14 +970,13 @@ def export_docx_report(
 
     return FileResponse(
         path=out_path,
-        media_type=(
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        ),
+        media_type=("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
         filename=out_path.name,
     )
 
 
 # Records & Review routes (company-scoped)
+
 
 @app.get("/records")
 def list_records(
@@ -980,9 +988,7 @@ def list_records(
 ) -> dict[str, Any]:
     with SessionLocal() as db:
         stmt = select(Record, Document).join(Document, Record.document_id == Document.id)
-        count_stmt = select(func.count(Record.id)).join(
-            Document, Record.document_id == Document.id
-        )
+        count_stmt = select(func.count(Record.id)).join(Document, Record.document_id == Document.id)
 
         if user.company_id:
             comp_uuid = uuid.UUID(user.company_id)
@@ -1008,9 +1014,7 @@ def list_records(
             count_stmt = count_stmt.where(cond)
 
         total = db.scalar(count_stmt) or 0
-        rows = db.execute(
-            stmt.order_by(Record.created_at.desc()).offset(offset).limit(limit)
-        ).all()
+        rows = db.execute(stmt.order_by(Record.created_at.desc()).offset(offset).limit(limit)).all()
 
         items = [_serialize_record_summary(rec, doc) for rec, doc in rows]
         return {"items": items, "total": total}
@@ -1078,9 +1082,7 @@ def get_record_detail(
             ):
                 if summary.get(fld) is None and r1_vals.get(fld) is not None:
                     summary[fld] = (
-                        str(r1_vals[fld])
-                        if fld in ("subtotal", "tax", "total")
-                        else r1_vals[fld]
+                        str(r1_vals[fld]) if fld in ("subtotal", "tax", "total") else r1_vals[fld]
                     )
 
         db_lines = [
@@ -1322,6 +1324,7 @@ async def get_record_events(
 
 # Pipeline Overview & Audit Trail routes (company-scoped)
 
+
 @app.get("/pipeline/overview")
 def get_pipeline_overview(
     user: Annotated[User, Depends(require_role(Role.reviewer))],
@@ -1438,6 +1441,7 @@ def list_audit_events(
 
 # Human Decision & Investigator Resume routes
 
+
 @app.post("/records/{record_id}/decision")
 def submit_decision(
     record_id: str,
@@ -1478,11 +1482,7 @@ def submit_decision(
         record = db.get(Record, record_uuid)
         if record is None:
             raise HTTPException(status_code=404, detail="record not found")
-        if (
-            user is not None
-            and user.company_id
-            and record.company_id != uuid.UUID(user.company_id)
-        ):
+        if user is not None and user.company_id and record.company_id != uuid.UUID(user.company_id):
             raise HTTPException(status_code=403, detail="Access denied")
 
         try:
@@ -1491,13 +1491,8 @@ def submit_decision(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
         snapshot = graph.get_state(config)
-        if (
-            not snapshot.interrupts
-            or str(snapshot.values.get("record_id")) != record_id
-        ):
-            raise HTTPException(
-                status_code=409, detail="record is not awaiting review"
-            )
+        if not snapshot.interrupts or str(snapshot.values.get("record_id")) != record_id:
+            raise HTTPException(status_code=409, detail="record is not awaiting review")
     finally:
         db.close()
 
@@ -1594,13 +1589,8 @@ def submit_investigator_answer(
     config = {"configurable": {"thread_id": record_id}}
 
     snapshot = graph.get_state(config)
-    if (
-        not snapshot.interrupts
-        or str(snapshot.values.get("record_id")) != record_id
-    ):
-        raise HTTPException(
-            status_code=409, detail="record is not awaiting an investigator answer"
-        )
+    if not snapshot.interrupts or str(snapshot.values.get("record_id")) != record_id:
+        raise HTTPException(status_code=409, detail="record is not awaiting an investigator answer")
 
     cb, _ = get_langgraph_callback(record_id=record_id)
     run_config: dict[str, Any] = {**config, "callbacks": [cb]} if cb is not None else config
@@ -1620,13 +1610,12 @@ def submit_investigator_answer(
             graph.invoke(Command(resume=body.answer.strip()), config=run_config)
     except Exception as exc:
         logger.exception("investigator answer resume failed: %s", exc)
-        raise HTTPException(
-            status_code=500, detail=f"resume failed: {exc}"
-        ) from exc
+        raise HTTPException(status_code=500, detail=f"resume failed: {exc}") from exc
     finally:
         flush_langfuse()
 
     return {"status": "accepted", "record_id": record_id}
+
 
 @app.post("/ask")
 def ask_documents(
@@ -1651,15 +1640,11 @@ def ask_documents(
         if body.date_to:
             parsed_to = date.fromisoformat(body.date_to)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=400, detail="dates must use YYYY-MM-DD format"
-        ) from exc
+        raise HTTPException(status_code=400, detail="dates must use YYYY-MM-DD format") from exc
 
     company_uuid = uuid.UUID(user.company_id) if user.company_id else None
     if company_uuid is None and not getattr(user, "is_creator", False):
-        raise HTTPException(
-            status_code=403, detail="Company workspace required"
-        )
+        raise HTTPException(status_code=403, detail="Company workspace required")
 
     safe_top_k = max(1, min(int(body.top_k or 5), 20))
 
@@ -1706,9 +1691,8 @@ def ask_documents(
 
 # Chat Assistant routes
 
-def _load_owned_thread(
-    db: Any, thread_id: str, user: User
-) -> ChatThread:
+
+def _load_owned_thread(db: Any, thread_id: str, user: User) -> ChatThread:
     try:
         tid = uuid.UUID(thread_id)
     except (ValueError, TypeError) as exc:
@@ -1950,9 +1934,8 @@ def submit_chat_feedback(
     user: Annotated[User, Depends(require_role(Role.uploader))],
 ) -> dict[str, Any]:
     with SessionLocal() as db:
-        return record_message_feedback(
-            db, message_id=message_id, vote=body.vote, user=user
-        )
+        return record_message_feedback(db, message_id=message_id, vote=body.vote, user=user)
+
 
 @app.get("/metrics")
 def get_system_metrics(
@@ -1961,7 +1944,9 @@ def get_system_metrics(
     with SessionLocal() as db:
         return compute_system_metrics(db, company_id=user.company_id)
 
+
 # Creator-Only Platform Overview (metadata & aggregate counts only — zero invoice data)
+
 
 @app.get("/creator/overview")
 def get_creator_overview(
@@ -1981,19 +1966,13 @@ def get_creator_overview(
                 detail="Creator access required",
             )
 
-        companies = db.scalars(
-            select(Company).order_by(Company.created_at.desc())
-        ).all()
-        users = db.scalars(
-            select(UserAccount).order_by(UserAccount.created_at.asc())
-        ).all()
+        companies = db.scalars(select(Company).order_by(Company.created_at.desc())).all()
+        users = db.scalars(select(UserAccount).order_by(UserAccount.created_at.asc())).all()
 
         rec_counts = {
             cid: int(cnt)
             for cid, cnt in db.execute(
-                select(Record.company_id, func.count(Record.id)).group_by(
-                    Record.company_id
-                )
+                select(Record.company_id, func.count(Record.id)).group_by(Record.company_id)
             ).all()
             if cid is not None
         }
@@ -2065,9 +2044,7 @@ def get_creator_overview(
                     "usage_count": comp.usage_count,
                     "usage_limit": None if comp.is_creator else comp.usage_limit,
                     "remaining": (
-                        None
-                        if comp.is_creator
-                        else max(0, comp.usage_limit - comp.usage_count)
+                        None if comp.is_creator else max(0, comp.usage_limit - comp.usage_count)
                     ),
                     "user_count": len(comp_users),
                     "record_count": r_cnt,
