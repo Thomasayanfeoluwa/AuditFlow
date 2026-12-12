@@ -1,6 +1,5 @@
 """Storage abstraction — one interface, multiple backends.
 
-Only LocalStorage exists in v0.5. Phase 14 adds S3Storage.
 Callers use get_storage().save() and .path_for() — never import a backend directly.
 """
 
@@ -21,6 +20,18 @@ class StorageBackend(ABC):
 
 
 def get_storage() -> StorageBackend:
-    """Factory. Settings-driven in Phase 14; local-only for now."""
+    """Factory driven by settings.storage_backend (local | s3)."""
+    from app.config import settings
+
+    if settings.storage_backend.lower() == "s3":
+        from app.storage.s3 import S3Storage
+
+        return S3Storage(
+            bucket=settings.s3_bucket,
+            region=settings.aws_region,
+            endpoint_url=settings.s3_endpoint_url,
+        )
+
     from app.storage.local import LocalStorage
+
     return LocalStorage()

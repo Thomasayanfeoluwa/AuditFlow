@@ -147,5 +147,10 @@ class Settings(BaseSettings):
     export_max_rows: int = 50000
     export_link_ttl_minutes: int = 15
 
+    # Storage
+    storage_backend: str = "local"  # local | s3
+    s3_bucket: str = ""
+    s3_endpoint_url: str = ""       # optional: used for S3-compatible buckets
+    aws_region: str = "eu-north-1"
 
 settings = Settings()

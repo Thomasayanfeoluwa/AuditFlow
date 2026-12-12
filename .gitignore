@@ -34,3 +34,11 @@ frontend/.vite/
 
 # Per-run eval artifacts (keep folder, ignore contents)
 eval/results/*.json
+# Terraform
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+crash.log
