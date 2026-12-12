@@ -13,7 +13,7 @@ variable "project_name" {
 variable "github_repo" {
   description = "GitHub repository allowed to deploy via OIDC (owner/repo)"
   type        = string
-  default     = "Thomasayanfeoluwa/AuditFlow"
+  default     = "Thomasayanfeoluwa/LedgeWise"
 }
 
 variable "alert_email" {
