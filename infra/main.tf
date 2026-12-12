@@ -431,7 +431,11 @@ resource "aws_iam_role" "github_deploy" {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         }
         StringLike = {
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:*"
+          # Match both classic and post-July-2026 GitHub OIDC sub formats (owner@id/repo@id)
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:${var.github_repo}:*",
+            "repo:Thomasayanfeoluwa@179270478/AuditFlow@1464051806:*"
+          ]
         }
       }
     }]
