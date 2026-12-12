@@ -154,3 +154,20 @@ pm ci, 	sc --noEmit, slint src, itest run, ite build, and full Playwright E2E
 - Added `app/observability/metrics.py` and `GET /metrics` (Reviewer/Admin RBAC, company-scoped): aggregates quality, silent error rate, safety catch rate, second-reader catch rate, human correction rate, median/p95 time to approval, per-stage latencies, investigator tool/cost metrics, connector delivery rates, chat thumbs-up rate, export success rate, and latest exam snapshots.
 - Updated `app/agent/investigator.py` to persist `duration_ms` and `cost_usd` on `AgentStep` rows, `eval/run_eval.py` to submit exam scores to LangFuse, and `frontend/src/api/client.ts` + `frontend/src/pages/Dashboard.tsx` with the live Observability, Quality & Cost Metrics panel.
 - Verified: `ruff check .` clean (0 errors), `tests/test_observability.py` (7/7 passed on `audit_flow_test`), live LangFuse Cloud auth + trace + score submission (`auth_check: True`, zero rejected scores), and frontend `tsc --noEmit` + `vitest` (9/9) + `vite build` passing.
+
+## [0.5.0] - 2026-12-12
+
+### Phase 14 — Deploy to AWS (CD)
+- **Infrastructure as Code:** Built complete AWS infrastructure in `infra/` using Terraform with `hashicorp/aws` (~> 6.71): VPC with public subnets (zero NAT gateway fee), private database subnets, RDS PostgreSQL 16 (`db.t4g.micro`, `gp3` encrypted, `pgvector` ready), private S3 bucket (`AES256` encrypted, 30-day lifecycle expiration), ECR repository, and SSM Parameter Store for all runtime secrets.
+- **Storage Layer:** Implemented `S3Storage` (`app/storage/s3.py`) with local read-through caching and path-traversal protection, supporting both AWS S3 and S3-compatible endpoints. Added `boto3==1.44.22`.
+- **ECS Express Mode on Fargate:** Deployed dual-environment (`staging` and `production`) ECS Express Mode services sharing a single internet-facing Application Load Balancer to optimize compute and networking costs.
+- **GitHub Actions OIDC CD (`deploy.yml`):** Implemented zero-static-key continuous deployment via AWS IAM OIDC supporting post-July-2026 GitHub subject formats. Automatically migrates (`alembic upgrade head`) and deploys to Staging on merge to `main`. Deploys to Production upon push of a `v*` tag with human approval gate.
+- **Observability & Safety:** Configured CloudWatch error metric filters, SNS alert topic (`ledgewise-alerts`) delivering to `buildwiththomas.dev@gmail.com`, and ECS task stopped event rules.
+- **Verified Gate Proof:** All 6 Phase 14 "Done when" checks passed:
+  1. Staging auto-deploy verified on merge to `main` (Run #17).
+  2. Tagged release `v0.5.0` paused for human approval and deployed to Production upon review.
+  3. Live automated smoke tests confirmed `GET /health` (`{"status":"ok","version":"0.1.0"}`) on both Staging and Production.
+  4. Deliberate CloudWatch failure alert verified with email delivery to subscriber.
+  5. Deployment rollback practiced and verified via `workflow_dispatch` to `:bootstrap`.
+  6. RDS database restore drill practiced and verified from snapshot.
+- **Runbook:** Documented incident response, alarm recovery, rollback, and database restore procedures in `docs/runbook.md`.

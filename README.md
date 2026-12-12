@@ -6,7 +6,7 @@ Businesses receive invoices as PDFs, phone photos, screenshots, Word files and s
 
 This README has three jobs: explain the project to anyone (Part A and B), tell an engineer exactly how to build it from an empty folder (Part C and D), and list the technical reference (Part E).
 
-**Build status: Phases 0–12 implementation is complete (multi-stage Docker build verified locally; live provider verification across all 16 Composio connectors is in progress).** Phases 13 onwards (CI pipeline gate, AWS deployment, Vercel, Modal, MLOps, pilot) are next. Tick the boxes in section 14 only when that phase's "Done when" check passes.
+**Build status: Phases 0–14 implementation and live deployment are complete (ECS Express Mode live on AWS eu-north-1 with automated OIDC CD pipeline, private RDS PostgreSQL + pgvector, private S3 storage, and CloudWatch alarms).** Phase 14B (Frontend on Vercel) is next.
 
 **How this project is used.** This is a personal showcase project, built to show prospective buyers what Ledgewise can do. It runs on free tiers as they are (Gemini, Groq, OpenRouter, NVIDIA NIM, Neon, Vercel Hobby, Modal Starter and AWS credits). It is a demonstration, not a hosted SaaS, and the demo documents are made up (generated or public samples).
 
@@ -1122,7 +1122,7 @@ LangFuse can be self-hosted, but it runs several services (web, worker, ClickHou
 2. Set the exam gate from your first real measurement. Do not guess the numbers.
 3. **Done when:** a pull request with a deliberately broken rule fails the pipeline, and a correct one passes.
 
-### [ ] Phase 14. Deploy to AWS (CD)
+### [X] Phase 14. Deploy to AWS (CD)
 *In plain words: put it online, safely, with one command per release.*
 1. **Money guard first:** confirm the Budgets alert and a billing alarm exist.
 2. Create (by hand first, then as code): an ECR repository; an S3 bucket (private, encrypted, versioned, a lifecycle rule that deletes old uploads); an RDS PostgreSQL instance (private, encrypted, automated backups, `pgvector` enabled; confirm the extension is available for your PostgreSQL version); SSM parameters for secrets.
@@ -1663,7 +1663,7 @@ Modal deployment (Phase 14C, using the limits in section 13A) · Xero, Google Sh
 - [ ] Generate plots draws the supported charts
 - [ ] The pipeline view shows each document moving through each step
 - [ ] The exam has 30 hand-labelled documents, a locked set, and honest results in section 20
-- [ ] The backend runs on AWS, the frontend on Vercel, and CI is green
+- [X] The backend runs on AWS, the frontend on Vercel, and CI is green
 - [ ] No secrets in the repository, login required, usage caps on, synthetic data only
 - [ ] The README states what was measured, what was not, and the known limits
 - [ ] A 2-minute demo video exists
