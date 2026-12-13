@@ -107,3 +107,21 @@ aws rds create-db-snapshot `
   In `infra/terraform.tfvars`, set `deploy_ecs_services = true` and run `terraform apply`.
 - **Zero-Cost Teardown:**
   Run `terraform destroy` in `infra/` to tear down all AWS infrastructure and drop burn to $0.00. Re-running `terraform apply` restores everything in ~6 minutes.
+
+---
+
+## 6. MLOps: Weekly Drift Checks & Learning Loop (Phase 15)
+
+### Weekly Scheduled Exam (`.github/workflows/weekly-eval.yml`)
+- Runs every **Sunday at 06:00 UTC** (and on manual `workflow_dispatch`) against live models using `eval/baseline_r1_r2.json` (`max_silent_errors: 0`).
+- Posts pass/fail, silent error count, safety catch rate, routing accuracy, and fallback triggers to Slack (`SLACK_WEBHOOK_URL`).
+
+### When a Drift Alert Fires
+1. **Fallback spike (`fallback_reasons` non-empty):** Check Groq / Gemini quotas and status pages; confirm `R14` is safely routing disagreements to human review rather than auto-approving.
+2. **Accuracy drop or `silent_errors > 0`:** Download the workflow's `weekly-eval-results-*.json` artifact, inspect which documents changed behavior, and check if an upstream provider updated a model snapshot. Do not ship prompt or model changes until `--gate` passes again.
+
+### Monthly Learning Loop
+1. Export the most-corrected documents from `decisions` (`action = 'modify'` or edited on `'approve'`).
+2. Redact all sensitive/personal details (keep synthetic/redacted text only).
+3. Add a new entry to `eval/docs/`, `eval/labels/`, and `eval/cases.json` (like `learning_01.pdf`).
+4. Improve prompts under `app/prompts/v1/` (or bump to `v2`) and verify both `ci.yml` (`--mode rules --gate`) and `weekly-eval.yml` (`--mode r1_r2 --gate`) pass.

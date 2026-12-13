@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import logging
+import os
+import subprocess
 import uuid
+from functools import lru_cache
 from typing import Any
 
+from app.config import settings
 from app.connectors import deliver_approved_record, notify_record_status
 from app.db.models import Document, Record
 from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
+from app.graph.nodes.extract import PROMPT_VERSION as R1_PROMPT_VERSION
+from app.graph.nodes.second_read import PROMPT_VERSION as R2_PROMPT_VERSION
 from app.observability.logging import bind_log_context, log_event
 from app.observability.tracing import (
     flush_langfuse,
@@ -28,6 +34,25 @@ _ROUTE_TO_STATUS = {
     "needs_review_note": "needs_review_note",
     "blocked": "blocked",
 }
+
+
+@lru_cache(maxsize=1)
+def _resolve_git_sha() -> str:
+    env_sha = (settings.git_sha or os.environ.get("GIT_SHA") or "").strip()
+    if env_sha:
+        return env_sha[:40]
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2,
+        ).strip()
+        if out:
+            return out[:40]
+    except Exception:
+        pass
+    return "unknown"
 
 
 def _get_graph():
@@ -110,7 +135,14 @@ def run_pipeline(record_id: str) -> None:
                 f.model_dump(mode="json") if hasattr(f, "model_dump") else f
                 for f in (final.get("validation_flags") or [])
             ]
+            inv_source = final.get("inv_source") or "failed"
+            record.reader1_model_id = (
+                settings.gemini_model if inv_source == "gemini" else inv_source
+            )[:128]
+            record.reader1_prompt_version = R1_PROMPT_VERSION[:32]
             record.reader2_model_id = (final.get("r2_model") or "")[:128] or None
+            record.reader2_prompt_version = R2_PROMPT_VERSION[:32]
+            record.git_sha = _resolve_git_sha()
             db.commit()
             log_event(
                 logger,

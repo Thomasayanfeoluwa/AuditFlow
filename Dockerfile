@@ -15,6 +15,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip wheel --default-timeout=180 --retries 10 --wheel-dir /wheels -r requirements.txt
 
 FROM base AS runtime
+ARG GIT_SHA=dev
+ENV GIT_SHA=${GIT_SHA}
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     libmagic1 \
     tesseract-ocr \

@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     app_name: str = "Audit Flow"
     app_version: str = "0.1.0"
     environment: str = "development"
+    git_sha: str = ""
     log_level: str = "INFO"
     database_url: str = (
         "postgresql+psycopg://postgres:postgres@db:5432/audit_flow"

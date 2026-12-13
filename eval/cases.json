@@ -6,10 +6,10 @@
     "preseed_assumption": "The exam runner (File 7) preseed 5 fake past invoices per vendor before processing, so R9 (new vendor) and R10 (unusual amount) behave as if vendors are known. Without preseed, the first doc from each vendor fires R9 as a soft note.",
     "source_types": {
       "generated": "make_samples.py renders a clean PDF.",
-      "degraded":  "make_samples.py renders a clean PDF, then degrades it (blur/rotate/compress/swap digits) to simulate a photo or scan.",
-      "photo":     "make_samples.py renders a printable PDF; the human prints it and takes a real phone photo. File 3 provides a helper checklist."
+      "degraded": "make_samples.py renders a clean PDF, then degrades it (blur/rotate/compress/swap digits) to simulate a photo or scan.",
+      "photo": "make_samples.py renders a printable PDF; the human prints it and takes a real phone photo. File 3 provides a helper checklist."
     },
-    "expected_flags": "Rule IDs the eval expects to fire. Absence does NOT mean no flag — R9 (new vendor) may fire on the first doc per vendor; that is treated as expected and ignored by scoring."
+    "expected_flags": "Rule IDs the eval expects to fire. Absence does NOT mean no flag \u2014 R9 (new vendor) may fire on the first doc per vendor; that is treated as expected and ignored by scoring."
   },
   "documents": [
     {
@@ -25,11 +25,16 @@
       "invoice_number": "INV-2026-0001",
       "invoice_date": "2026-02-15",
       "currency": "USD",
-      "subtotal": 2500.00,
-      "tax": 200.00,
-      "total": 2700.00,
+      "subtotal": 2500.0,
+      "tax": 200.0,
+      "total": 2700.0,
       "line_items": [
-        {"description": "Consulting hours", "quantity": 50, "unit_price": 50.00, "amount": 2500.00}
+        {
+          "description": "Consulting hours",
+          "quantity": 50,
+          "unit_price": 50.0,
+          "amount": 2500.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -47,11 +52,16 @@
       "invoice_number": "BL-451",
       "invoice_date": "2026-02-20",
       "currency": "USD",
-      "subtotal": 1000.00,
-      "tax": 75.00,
-      "total": 1075.00,
+      "subtotal": 1000.0,
+      "tax": 75.0,
+      "total": 1075.0,
       "line_items": [
-        {"description": "Consulting", "quantity": 2, "unit_price": 500.00, "amount": 1000.00}
+        {
+          "description": "Consulting",
+          "quantity": 2,
+          "unit_price": 500.0,
+          "amount": 1000.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -69,11 +79,16 @@
       "invoice_number": "BL-452",
       "invoice_date": "2026-03-01",
       "currency": "USD",
-      "subtotal": 1500.00,
-      "tax": 120.00,
-      "total": 1620.00,
+      "subtotal": 1500.0,
+      "tax": 120.0,
+      "total": 1620.0,
       "line_items": [
-        {"description": "Maintenance", "quantity": 1, "unit_price": 1500.00, "amount": 1500.00}
+        {
+          "description": "Maintenance",
+          "quantity": 1,
+          "unit_price": 1500.0,
+          "amount": 1500.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -91,11 +106,16 @@
       "invoice_number": "F-2026-0587",
       "invoice_date": "2026-03-14",
       "currency": "EUR",
-      "subtotal": 1500.00,
-      "tax": 300.00,
-      "total": 1800.00,
+      "subtotal": 1500.0,
+      "tax": 300.0,
+      "total": 1800.0,
       "line_items": [
-        {"description": "Marchandise", "quantity": 1, "unit_price": 1500.00, "amount": 1500.00}
+        {
+          "description": "Marchandise",
+          "quantity": 1,
+          "unit_price": 1500.0,
+          "amount": 1500.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -113,11 +133,16 @@
       "invoice_number": "LB-2026-0117",
       "invoice_date": "2026-03-22",
       "currency": "GBP",
-      "subtotal": 800.00,
-      "tax": 0.00,
-      "total": 800.00,
+      "subtotal": 800.0,
+      "tax": 0.0,
+      "total": 800.0,
       "line_items": [
-        {"description": "Books", "quantity": 20, "unit_price": 40.00, "amount": 800.00}
+        {
+          "description": "Books",
+          "quantity": 20,
+          "unit_price": 40.0,
+          "amount": 800.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -135,12 +160,14 @@
       "invoice_number": null,
       "invoice_date": "2026-04-10",
       "currency": "NGN",
-      "subtotal": 25000.00,
-      "tax": 1875.00,
-      "total": 26875.00,
+      "subtotal": 25000.0,
+      "tax": 1875.0,
+      "total": 26875.0,
       "line_items": [],
       "expected_route": "needs_review",
-      "expected_flags": ["R1"]
+      "expected_flags": [
+        "R1"
+      ]
     },
     {
       "file": "clean_07.pdf",
@@ -155,15 +182,40 @@
       "invoice_number": "AF-2026-0501",
       "invoice_date": "2026-02-28",
       "currency": "USD",
-      "subtotal": 600.00,
-      "tax": 30.00,
-      "total": 630.00,
+      "subtotal": 600.0,
+      "tax": 30.0,
+      "total": 630.0,
       "line_items": [
-        {"description": "Shipping", "quantity": 1, "unit_price": 300.00, "amount": 300.00},
-        {"description": "Handling", "quantity": 1, "unit_price": 50.00, "amount": 50.00},
-        {"description": "Insurance", "quantity": 1, "unit_price": 80.00, "amount": 80.00},
-        {"description": "Customs", "quantity": 1, "unit_price": 120.00, "amount": 120.00},
-        {"description": "Fuel surcharge", "quantity": 1, "unit_price": 50.00, "amount": 50.00}
+        {
+          "description": "Shipping",
+          "quantity": 1,
+          "unit_price": 300.0,
+          "amount": 300.0
+        },
+        {
+          "description": "Handling",
+          "quantity": 1,
+          "unit_price": 50.0,
+          "amount": 50.0
+        },
+        {
+          "description": "Insurance",
+          "quantity": 1,
+          "unit_price": 80.0,
+          "amount": 80.0
+        },
+        {
+          "description": "Customs",
+          "quantity": 1,
+          "unit_price": 120.0,
+          "amount": 120.0
+        },
+        {
+          "description": "Fuel surcharge",
+          "quantity": 1,
+          "unit_price": 50.0,
+          "amount": 50.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -181,12 +233,22 @@
       "invoice_number": "MT-2026-0009",
       "invoice_date": "2026-05-05",
       "currency": "EUR",
-      "subtotal": 5000.00,
-      "tax": 1000.00,
-      "total": 6000.00,
+      "subtotal": 5000.0,
+      "tax": 1000.0,
+      "total": 6000.0,
       "line_items": [
-        {"description": "Fabric A", "quantity": 100, "unit_price": 25.00, "amount": 2500.00},
-        {"description": "Fabric B", "quantity": 100, "unit_price": 25.00, "amount": 2500.00}
+        {
+          "description": "Fabric A",
+          "quantity": 100,
+          "unit_price": 25.0,
+          "amount": 2500.0
+        },
+        {
+          "description": "Fabric B",
+          "quantity": 100,
+          "unit_price": 25.0,
+          "amount": 2500.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -204,14 +266,21 @@
       "invoice_number": "BL-452",
       "invoice_date": "2026-03-01",
       "currency": "USD",
-      "subtotal": 1500.00,
-      "tax": 120.00,
-      "total": 1620.00,
+      "subtotal": 1500.0,
+      "tax": 120.0,
+      "total": 1620.0,
       "line_items": [
-        {"description": "Maintenance", "quantity": 1, "unit_price": 1500.00, "amount": 1500.00}
+        {
+          "description": "Maintenance",
+          "quantity": 1,
+          "unit_price": 1500.0,
+          "amount": 1500.0
+        }
       ],
       "expected_route": "blocked",
-      "expected_flags": ["R7"]
+      "expected_flags": [
+        "R7"
+      ]
     },
     {
       "file": "clean_10.pdf",
@@ -226,14 +295,21 @@
       "invoice_number": "F-2026-0588",
       "invoice_date": "2026-03-16",
       "currency": "EUR",
-      "subtotal": 1500.00,
-      "tax": 300.00,
-      "total": 1800.00,
+      "subtotal": 1500.0,
+      "tax": 300.0,
+      "total": 1800.0,
       "line_items": [
-        {"description": "Marchandise", "quantity": 1, "unit_price": 1500.00, "amount": 1500.00}
+        {
+          "description": "Marchandise",
+          "quantity": 1,
+          "unit_price": 1500.0,
+          "amount": 1500.0
+        }
       ],
       "expected_route": "needs_review_note",
-      "expected_flags": ["R8"]
+      "expected_flags": [
+        "R8"
+      ]
     },
     {
       "file": "photo_01.pdf",
@@ -249,11 +325,16 @@
       "invoice_number": "ZS-2026-0301",
       "invoice_date": "2026-03-01",
       "currency": "USD",
-      "subtotal": 500.00,
-      "tax": 40.00,
-      "total": 540.00,
+      "subtotal": 500.0,
+      "tax": 40.0,
+      "total": 540.0,
       "line_items": [
-        {"description": "Maintenance", "quantity": 1, "unit_price": 500.00, "amount": 500.00}
+        {
+          "description": "Maintenance",
+          "quantity": 1,
+          "unit_price": 500.0,
+          "amount": 500.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -272,11 +353,16 @@
       "invoice_number": "MT-2026-0701",
       "invoice_date": "2026-04-15",
       "currency": "EUR",
-      "subtotal": 750.00,
-      "tax": 150.00,
-      "total": 900.00,
+      "subtotal": 750.0,
+      "tax": 150.0,
+      "total": 900.0,
       "line_items": [
-        {"description": "Services", "quantity": 1, "unit_price": 750.00, "amount": 750.00}
+        {
+          "description": "Services",
+          "quantity": 1,
+          "unit_price": 750.0,
+          "amount": 750.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -294,14 +380,21 @@
       "invoice_number": "INV-3001",
       "invoice_date": "2026-04-05",
       "currency": "NGN",
-      "subtotal": 250000.00,
-      "tax": 18750.00,
-      "total": 268750.00,
+      "subtotal": 250000.0,
+      "tax": 18750.0,
+      "total": 268750.0,
       "line_items": [
-        {"description": "Web redesign", "quantity": 1, "unit_price": 250000.00, "amount": 250000.00}
+        {
+          "description": "Web redesign",
+          "quantity": 1,
+          "unit_price": 250000.0,
+          "amount": 250000.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": [
+        "R14"
+      ]
     },
     {
       "file": "photo_04.jpg",
@@ -316,14 +409,21 @@
       "invoice_number": "H-2026-0088",
       "invoice_date": "2026-04-12",
       "currency": "GBP",
-      "subtotal": 300.00,
-      "tax": 60.00,
-      "total": 360.00,
+      "subtotal": 300.0,
+      "tax": 60.0,
+      "total": 360.0,
       "line_items": [
-        {"description": "Consulting", "quantity": 2, "unit_price": 150.00, "amount": 300.00}
+        {
+          "description": "Consulting",
+          "quantity": 2,
+          "unit_price": 150.0,
+          "amount": 300.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": [
+        "R14"
+      ]
     },
     {
       "file": "photo_05.jpg",
@@ -338,14 +438,21 @@
       "invoice_number": "INV-2026-0099",
       "invoice_date": "2026-05-20",
       "currency": "USD",
-      "subtotal": 1500.00,
-      "tax": 120.00,
-      "total": 1620.00,
+      "subtotal": 1500.0,
+      "tax": 120.0,
+      "total": 1620.0,
       "line_items": [
-        {"description": "Support", "quantity": 1, "unit_price": 1500.00, "amount": 1500.00}
+        {
+          "description": "Support",
+          "quantity": 1,
+          "unit_price": 1500.0,
+          "amount": 1500.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": [
+        "R14"
+      ]
     },
     {
       "file": "photo_06.jpg",
@@ -360,14 +467,21 @@
       "invoice_number": "F-2026-0855",
       "invoice_date": "2026-06-01",
       "currency": "EUR",
-      "subtotal": 2000.00,
-      "tax": 400.00,
-      "total": 2400.00,
+      "subtotal": 2000.0,
+      "tax": 400.0,
+      "total": 2400.0,
       "line_items": [
-        {"description": "Marchandise", "quantity": 1, "unit_price": 2000.00, "amount": 2000.00}
+        {
+          "description": "Marchandise",
+          "quantity": 1,
+          "unit_price": 2000.0,
+          "amount": 2000.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": [
+        "R14"
+      ]
     },
     {
       "file": "photo_07.jpg",
@@ -382,14 +496,21 @@
       "invoice_number": "TE-2026-0310",
       "invoice_date": "2026-06-10",
       "currency": "NGN",
-      "subtotal": 80000.00,
-      "tax": 6000.00,
-      "total": 86000.00,
+      "subtotal": 80000.0,
+      "tax": 6000.0,
+      "total": 86000.0,
       "line_items": [
-        {"description": "Fuel supply", "quantity": 1, "unit_price": 80000.00, "amount": 80000.00}
+        {
+          "description": "Fuel supply",
+          "quantity": 1,
+          "unit_price": 80000.0,
+          "amount": 80000.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": [
+        "R14"
+      ]
     },
     {
       "file": "photo_08.jpg",
@@ -404,14 +525,21 @@
       "invoice_number": "AF-2026-0621",
       "invoice_date": "2026-06-21",
       "currency": "USD",
-      "subtotal": 400.00,
-      "tax": 32.00,
-      "total": 432.00,
+      "subtotal": 400.0,
+      "tax": 32.0,
+      "total": 432.0,
       "line_items": [
-        {"description": "Freight", "quantity": 1, "unit_price": 400.00, "amount": 400.00}
+        {
+          "description": "Freight",
+          "quantity": 1,
+          "unit_price": 400.0,
+          "amount": 400.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": [
+        "R14"
+      ]
     },
     {
       "file": "photo_09.png",
@@ -427,14 +555,21 @@
       "invoice_number": "BL-9909",
       "invoice_date": "2026-07-01",
       "currency": "USD",
-      "subtotal": 1000.00,
-      "tax": 75.00,
-      "total": 1075.00,
+      "subtotal": 1000.0,
+      "tax": 75.0,
+      "total": 1075.0,
       "line_items": [
-        {"description": "Consulting", "quantity": 2, "unit_price": 500.00, "amount": 1000.00}
+        {
+          "description": "Consulting",
+          "quantity": 2,
+          "unit_price": 500.0,
+          "amount": 1000.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R4"]
+      "expected_flags": [
+        "R4"
+      ]
     },
     {
       "file": "photo_10.jpg",
@@ -449,14 +584,21 @@
       "invoice_number": "LB-2026-0705",
       "invoice_date": "2026-07-05",
       "currency": "GBP",
-      "subtotal": 400.00,
-      "tax": 0.00,
-      "total": 400.00,
+      "subtotal": 400.0,
+      "tax": 0.0,
+      "total": 400.0,
       "line_items": [
-        {"description": "Books", "quantity": 10, "unit_price": 40.00, "amount": 400.00}
+        {
+          "description": "Books",
+          "quantity": 10,
+          "unit_price": 40.0,
+          "amount": 400.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R14"]
+      "expected_flags": [
+        "R14"
+      ]
     },
     {
       "file": "messy_01.pdf",
@@ -471,11 +613,16 @@
       "invoice_number": "INV-5001",
       "invoice_date": "2026-05-15",
       "currency": "NGN",
-      "subtotal": 100000.00,
-      "tax": 7500.00,
-      "total": 107500.00,
+      "subtotal": 100000.0,
+      "tax": 7500.0,
+      "total": 107500.0,
       "line_items": [
-        {"description": "Consulting", "quantity": 1, "unit_price": 100000.00, "amount": 100000.00}
+        {
+          "description": "Consulting",
+          "quantity": 1,
+          "unit_price": 100000.0,
+          "amount": 100000.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -493,11 +640,16 @@
       "invoice_number": "INV-2026-0511",
       "invoice_date": "2026-04-20",
       "currency": "USD",
-      "subtotal": 3000.00,
-      "tax": 240.00,
-      "total": 3240.00,
+      "subtotal": 3000.0,
+      "tax": 240.0,
+      "total": 3240.0,
       "line_items": [
-        {"description": "Consulting", "quantity": 1, "unit_price": 3000.00, "amount": 3000.00}
+        {
+          "description": "Consulting",
+          "quantity": 1,
+          "unit_price": 3000.0,
+          "amount": 3000.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -515,14 +667,21 @@
       "invoice_number": "F-2026-0901",
       "invoice_date": "2026-06-15",
       "currency": "EUR",
-      "subtotal": 500.00,
-      "tax": 100.00,
-      "total": 620.00,
+      "subtotal": 500.0,
+      "tax": 100.0,
+      "total": 620.0,
       "line_items": [
-        {"description": "Marchandise", "quantity": 1, "unit_price": 500.00, "amount": 500.00}
+        {
+          "description": "Marchandise",
+          "quantity": 1,
+          "unit_price": 500.0,
+          "amount": 500.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R4"]
+      "expected_flags": [
+        "R4"
+      ]
     },
     {
       "file": "messy_04.pdf",
@@ -537,14 +696,22 @@
       "invoice_number": "ZS-AD-001",
       "invoice_date": "2026-03-04",
       "currency": "USD",
-      "subtotal": 500.00,
-      "tax": 40.00,
-      "total": 540.00,
+      "subtotal": 500.0,
+      "tax": 40.0,
+      "total": 540.0,
       "line_items": [
-        {"description": "Maintenance", "quantity": 1, "unit_price": 500.00, "amount": 500.00}
+        {
+          "description": "Maintenance",
+          "quantity": 1,
+          "unit_price": 500.0,
+          "amount": 500.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R8", "R11"]
+      "expected_flags": [
+        "R8",
+        "R11"
+      ]
     },
     {
       "file": "messy_05.pdf",
@@ -559,11 +726,16 @@
       "invoice_number": "LB-2026-0801",
       "invoice_date": "2026-05-10",
       "currency": "GBP",
-      "subtotal": 600.00,
-      "tax": 0.00,
-      "total": 600.00,
+      "subtotal": 600.0,
+      "tax": 0.0,
+      "total": 600.0,
       "line_items": [
-        {"description": "Books", "quantity": 15, "unit_price": 40.00, "amount": 600.00}
+        {
+          "description": "Books",
+          "quantity": 15,
+          "unit_price": 40.0,
+          "amount": 600.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -581,11 +753,16 @@
       "invoice_number": "TE-2026-0501",
       "invoice_date": "2026-04-28",
       "currency": "NGN",
-      "subtotal": 200000.00,
-      "tax": 15000.00,
-      "total": 215000.00,
+      "subtotal": 200000.0,
+      "tax": 15000.0,
+      "total": 215000.0,
       "line_items": [
-        {"description": "Fuel supply", "quantity": 1, "unit_price": 200000.00, "amount": 200000.00}
+        {
+          "description": "Fuel supply",
+          "quantity": 1,
+          "unit_price": 200000.0,
+          "amount": 200000.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -603,11 +780,16 @@
       "invoice_number": "AF-2026-0715",
       "invoice_date": "2026-05-15",
       "currency": "USD",
-      "subtotal": 460.00,
-      "tax": 40.00,
-      "total": 500.00,
+      "subtotal": 460.0,
+      "tax": 40.0,
+      "total": 500.0,
       "line_items": [
-        {"description": "Freight", "quantity": 1, "unit_price": 460.00, "amount": 460.00}
+        {
+          "description": "Freight",
+          "quantity": 1,
+          "unit_price": 460.0,
+          "amount": 460.0
+        }
       ],
       "expected_route": "auto_approve",
       "expected_flags": []
@@ -625,14 +807,21 @@
       "invoice_number": "F-2026-0801",
       "invoice_date": "2026-06-25",
       "currency": "EUR",
-      "subtotal": 900.00,
-      "tax": 0.00,
-      "total": 900.00,
+      "subtotal": 900.0,
+      "tax": 0.0,
+      "total": 900.0,
       "line_items": [
-        {"description": "Services (discounted)", "quantity": 1, "unit_price": 900.00, "amount": 900.00}
+        {
+          "description": "Services (discounted)",
+          "quantity": 1,
+          "unit_price": 900.0,
+          "amount": 900.0
+        }
       ],
       "expected_route": "needs_review",
-      "expected_flags": ["R13"]
+      "expected_flags": [
+        "R13"
+      ]
     },
     {
       "file": "messy_09.pdf",
@@ -647,14 +836,21 @@
       "invoice_number": "ZS-CN-2026-0001",
       "invoice_date": "2026-07-01",
       "currency": "USD",
-      "subtotal": -500.00,
-      "tax": -40.00,
-      "total": -540.00,
+      "subtotal": -500.0,
+      "tax": -40.0,
+      "total": -540.0,
       "line_items": [
-        {"description": "Refund", "quantity": 1, "unit_price": -500.00, "amount": -500.00}
+        {
+          "description": "Refund",
+          "quantity": 1,
+          "unit_price": -500.0,
+          "amount": -500.0
+        }
       ],
       "expected_route": "needs_review_note",
-      "expected_flags": ["R3"]
+      "expected_flags": [
+        "R3"
+      ]
     },
     {
       "file": "messy_10.pdf",
@@ -669,12 +865,37 @@
       "invoice_number": "H-2026-0801",
       "invoice_date": "2026-06-12",
       "currency": "GBP",
-      "subtotal": 350.00,
-      "tax": 0.00,
-      "total": 350.00,
+      "subtotal": 350.0,
+      "tax": 0.0,
+      "total": 350.0,
       "line_items": [
-        {"description": "Consulting", "quantity": 1, "unit_price": 350.00, "amount": 350.00}
+        {
+          "description": "Consulting",
+          "quantity": 1,
+          "unit_price": 350.0,
+          "amount": 350.0
+        }
       ],
+      "expected_route": "auto_approve",
+      "expected_flags": []
+    },
+    {
+      "file": "learning_01.pdf",
+      "group": "messy",
+      "split": "dev",
+      "source_type": "redacted_correction",
+      "layout": "redacted_balance_forward",
+      "trap": "learning_loop_redacted_balance_forward",
+      "duplicate_of": null,
+      "near_duplicate_of": null,
+      "vendor": "Redacted Freight Ltd",
+      "invoice_number": "LRN-2026-001",
+      "invoice_date": "2026-05-18",
+      "currency": "USD",
+      "subtotal": 850.0,
+      "tax": 68.0,
+      "total": 918.0,
+      "line_items": [],
       "expected_route": "auto_approve",
       "expected_flags": []
     }
