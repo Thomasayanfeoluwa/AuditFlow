@@ -14,7 +14,7 @@ Businesses receive invoices as PDFs, phone photos, screenshots, Word documents, 
 2. **Independent dual-reader consensus:** Reader 1 (`gemini-3.5-flash-lite`) extracts structured fields from text or images; Reader 2 (`openai/gpt-oss-120b` via Groq, blind to Reader 1) independently extracts the same fields with verbatim evidence quotes verified in code. Any disagreement triggers a review flag.
 3. **15 deterministic safety rules (`R1–R15`):** Pure-code checks validate arithmetic, ISO currencies, plausible tax rates, date ambiguity, duplicates, and line-item totals.
 4. **Bounded investigation & durable HITL:** Flagged documents trigger a read-only LangGraph Investigator agent (capped tool calls, timeout, and cost) and pause cleanly via PostgreSQL checkpoints (`PostgresSaver`) for human **Approve / Reject / Modify** decisions—surviving container restarts and deployments without re-running extraction.
-5. **Action-gated AI assistant & delivery:** A streaming Chat Assistant answers document questions with `[filename p.N]` citations (via `pgvector` + `gemini-embedding-2`) and proposes actions through confirmation cards. Approved records flow to Excel, Word, Slack, Google Sheets, Xero, and 15+ cloud connectors.
+5. **Action-gated AI assistant, batch workflows & delivery:** Supports single and multi-file batch uploads (`POST /batches`), a streaming Chat Assistant answering questions with `[filename p.N]` citations (via `pgvector` + `gemini-embedding-2`) and confirmation-gated actions, plus local Excel/CSV/Word exports and **16 Composio-managed OAuth cloud connectors** (Gmail, Outlook, OneDrive, Google Drive, Box, Dropbox, Zoho Mail, Slack, Microsoft Teams, Google Sheets, QuickBooks Online, Xero, Zoho Books, FreshBooks, Notion, and Airtable).
 
 > **Project Scope:** Personal showcase system running on synthetic/demo data with free-tier/credit cloud services. Live frontend: [ledgewise-ai.vercel.app](https://ledgewise-ai.vercel.app).
 
@@ -60,7 +60,7 @@ Document Upload (PDF / Image / Screenshot / DOCX / XLSX / CSV / TXT)
    └── Any flag (R1–R15 or R14 disagreement)                       ▼
           │                                                 9. DELIVER (Excel, Slack, Sheets, Xero...)
           ▼                                                        │
-   6. INVESTIGATE  Bounded LangGraph Agent (6 read-only tools)     ▼
+   6. INVESTIGATE  Bounded LangGraph Agent (7 read-only tools)     ▼
           │                                                10. OBSERVE & LEARN (LangFuse, Plots, Eval Loop)
           ▼
    7. HUMAN REVIEW LangGraph interrupt() persisted in PostgreSQL
@@ -74,7 +74,7 @@ Document Upload (PDF / Image / Screenshot / DOCX / XLSX / CSV / TXT)
 | **Reader 1 (Extractor)** | Extracts 7 fields + line items from file/image | No | `gemini-3.5-flash-lite` | Strict JSON schema + rules fallback |
 | **Reader 2 (Verifier)** | Blind re-read + verbatim evidence quotes | No | `openai/gpt-oss-120b` (Groq → NIM → OpenRouter) | Quotes verified in source text; outage → `needs_review` |
 | **Rule Book (`R1–R15`)** | Arithmetic, dates, currency, duplicates, line items | No | Pure Python (`app/validation/rules.py`) | Runs on every path, including human edits |
-| **Investigator** | Researches flagged docs & asks at most 1 question | **Yes** | LangGraph + Gemini | 6 read-only tools, step/time/cost caps |
+| **Investigator** | Researches flagged docs & asks at most 1 question | **Yes** | LangGraph + Gemini | 7 read-only tools, step/time/cost caps |
 | **Chat Assistant** | Q&A over docs/DB + proposes workspace actions | **Yes** | LangGraph + Gemini (SSE) | Citations required; actions require UI Confirm card |
 
 ---
@@ -98,7 +98,7 @@ Ledgewise routes every model call through a single settings-driven interface (no
 
 ## Evaluation & Benchmarks
 
-All metrics below are measured on the project's **30-document synthetic exam** (`eval/cases.json`: 20 dev, 10 locked—including real phone photos and adversarial trap cases like "Order Date before Invoice Date", "Bill-To above Vendor", "Amount Due with prior balance", European decimals, and prompt injections; expanded to **31 documents** in Phase 15 with `learning_01.pdf`) plus the **40-question retrieval** and **40-case chat** benchmarks.
+All metrics below are measured across **116 structured synthetic evaluation cases**: a **30-document synthetic exam** (`eval/cases.json`: 20 dev, 10 locked—including real phone photos and adversarial trap cases like "Order Date before Invoice Date", "Bill-To above Vendor", "Amount Due with prior balance", European decimals, and prompt injections; expanded to **31 documents** in Phase 15 with `learning_01.pdf`), **5 Investigator Agent trap cases**, **40 Retrieval questions**, and **40 Chat Assistant cases**.
 
 ### 1. Extraction & Consensus (30-Doc 3-Way Comparison)
 
@@ -135,7 +135,7 @@ Measured via `python -m eval.run_eval` (`run_rules_all_20261207_114331.json`, `r
 ### 2. Investigator Agent, Retrieval & Chat Assistant
 
 - **Investigator Agent (`eval/run_investigator_eval.py`):** **100.0% (5/5)** proposal accuracy (mock & live Gemini), `1.2` avg tool calls/doc (cap: 5), `<$0.002`/doc (cap: `$0.02`), `0.0%` silent error delta.
-- **Retrieval Benchmark (`eval/run_retrieval_eval.py`, 40 questions across 44 page-chunks from 36 synthetic PDFs in `eval/docs/` + `eval/retrieval_docs/`):** Selected **`gemini-embedding-2` (1536d)** with `hit@1 = 1.000`, `hit@3 = 1.000`, `MRR = 1.000`, `refusal_accuracy = 0.900` (`3.3%` false refusal at `RETRIEVAL_MIN_SCORE=0.73`), `787.1 ms` latency. Benchmarked against `all-MiniLM-L6-v2` (`0.933` hit@1), `gemini-embedding-001` (`16.7%` false refusal), and `nvidia/nemotron-3.5-embed-1b` (`26.7%` false refusal). Dropped `nvidia/nemotron-3.5-rerank-1b` (`+663 ms` latency, `0.000` `hit@1` gain).
+- **Retrieval Benchmark (`eval/run_retrieval_eval.py`, 40 questions across 44 page-chunks from `eval/docs/` + `eval/retrieval_docs/` [6 synthetic multi-page contracts]):** Selected **`gemini-embedding-2` (1536d)** with `hit@1 = 1.000`, `hit@3 = 1.000`, `MRR = 1.000`, `refusal_accuracy = 0.900` (`3.3%` false refusal at `RETRIEVAL_MIN_SCORE=0.73`), `787.1 ms` latency. Benchmarked against `all-MiniLM-L6-v2` (`0.933` hit@1), `gemini-embedding-001` (`16.7%` false refusal), and `nvidia/nemotron-3.5-embed-1b` (`26.7%` false refusal). Dropped `nvidia/nemotron-3.5-rerank-1b` (`+663 ms` latency, `0.000` `hit@1` gain).
 - **Chat Assistant (`eval/run_chat_eval.py`, 40 live cases):** **97.5% (39/40)** overall accuracy, **97.5%** tool-choice accuracy, **100.0% (10/10)** refusal accuracy, **90.0% (9/10)** citation validity, **0.0% (0/40)** wrong-action rate, `0` prompt injections executed.
 - **Automated Test Suites:** **221/221** backend tests (`pytest -q`), `ruff check .` clean, frontend TypeScript + Vitest + Playwright E2E passing.
 
@@ -150,10 +150,10 @@ Measured via `python -m eval.run_eval` (`run_rules_all_20261207_114331.json`, `r
 | **3. Exam & Rules (`R1–R15`)** | 30-doc hand-labelled exam (20 dev / 10 locked) + pure-code validation rule book & evaluation harness | Done |
 | **4. Intake & Parsers** | Magic-byte checks, SHA-256 dedup, deterministic CSV/XLSX/DOCX/PDF parsers, `pypdfium2` + Tesseract OCR | Done |
 | **5–6. Dual-Reader Pipeline** | Gemini Reader 1 + rules fallback; blind Reader 2 (`gpt-oss-120b` cascade) + verbatim quote verification (`R14`) | Done |
-| **7 & 7B. Agent & Durable HITL** | LangGraph `PostgresSaver`, 6-tool read-only Investigator, `interrupt()` pause, Approve/Reject/Modify + `409` optimistic locking | Done |
+| **7 & 7B. Agent & Durable HITL** | LangGraph `PostgresSaver`, 7-tool read-only Investigator, `interrupt()` pause, Approve/Reject/Modify + `409` optimistic locking | Done |
 | **8. UI, RBAC & Pipeline View** | React/TypeScript app (11 pages, dark/light themes), multi-company RBAC (`Admin`/`Reviewer`/`Uploader`), `@xyflow/react` pipeline | Done |
 | **9 & 9B. RAG Q&A & Chat** | `pgvector` page-chunk retrieval, SQL intent routing, SSE streaming chat, propose-and-confirm action cards | Done |
-| **10. Connectors** | Local Excel/CSV/Word + 16 Composio cloud connectors (Xero, QBO, Zoho, FreshBooks, Sheets, Slack, Teams, Drive, Gmail, etc.) | Done |
+| **10. Connectors** | Local Excel/CSV/Word + 16 Composio-managed OAuth cloud connectors (Xero, QBO, Zoho, FreshBooks, Sheets, Slack, Teams, Drive, Gmail, etc.) | Done |
 | **11 & 11B. Analytics & Exports** | 13-chart `matplotlib` catalog (`POST /plots`), `reportlab` evidence-pack & executive PDFs, formula-safe Excel/CSV/JSON, signed background exports | Done |
 | **12. Observability & Metrics** | LangFuse v5 tracing with PII/secret masking, structured JSON logs (`X-Request-ID`), `GET /metrics` dashboard | Done |
 | **13. Container & CI Gates** | Multi-stage Dockerfile, GitHub Actions CI (`ruff`, `pytest`, exam gate, `pip-audit`, `gitleaks`, Trivy, frontend Vitest + Playwright) | Done |
@@ -228,13 +228,13 @@ npm run dev                   # Starts Vite dev server on http://localhost:5173
 | `GET /health` | Health check (app + DB) | Public |
 | `POST /signup`, `POST /signin`, `POST /sandbox` | Auth & isolated workspace creation | Public |
 | `POST /ingest`, `POST /batches` | Upload single or batch documents (async background run) | Uploader+ |
-| `GET /records`, `GET /records/{id}` | List/inspect extracted records, flags & readers | Reviewer+ |
+| `GET /records`, `GET /records/{id}` | List/inspect extracted records, flags & readers | Uploader+ *(own uploads for Uploader; workspace-wide for Reviewer+)* |
 | `POST /records/{id}/decision` | `approve`, `reject`, or `modify` (resumes LangGraph) | Reviewer+ |
 | `GET /records/{id}/events`, `GET /pipeline/overview` | Live SSE pipeline events & stage timings | Uploader+ / Reviewer+ |
 | `POST /ask` | Grounded document & DB Q&A | Reviewer+ |
 | `POST /chat/threads`, `POST /chat/threads/{id}/messages` | Streaming SSE chat + file attach | Uploader+ |
 | `POST /chat/actions/{id}/confirm` | Execute a proposed chat action | Action owner + role |
-| `POST /plots`, `GET /plots/catalog` | Generate 13 currency-safe analytics charts | Reviewer+ |
+| `POST /plots`, `GET /plots/catalog` | Generate 13 currency-safe analytics charts / list catalog | Reviewer+ (`POST`) / Uploader+ (`GET`) |
 | `GET /records/{id}/export.pdf`, `GET /records/export.xlsx` | Evidence-pack PDF & formula-safe Excel/CSV/JSON | Reviewer+ |
 | `GET /metrics` | Quality, latency, cost & connector telemetry | Admin / Reviewer |
 
@@ -242,9 +242,8 @@ npm run dev                   # Starts Vite dev server on http://localhost:5173
 
 ## Known Limitations
 
-- **Synthetic Evaluation vs. Live Pilot:** Benchmarks reflect a 30/31-document synthetic exam; a live business pilot on real-world production invoices has not yet been conducted.
-- **V1 Scope:** One invoice per file, English only; no handwriting or legacy `.doc` / `.xls` formats; line items are checked arithmetically (`R13`/`R15`) but not matched to purchase orders.
-- **Connector Live Verification:** Mocked connector tests pass, but live Composio OAuth verification against production provider accounts has not yet been performed.
+- **Synthetic Evaluation vs. Live Pilot:** Benchmarks reflect **116** synthetic evaluation cases (`31` extraction invoices, `5` investigator traps, `40` retrieval questions, `40` chat cases); a formal multi-week business pilot on live production accounting volume has not yet been conducted.
+- **V1 Scope:** Supports single and multi-file batch uploads (`POST /batches`), while each uploaded PDF/image file is processed as one invoice document (multi-invoice splitting within a single PDF is out of scope); English documents only; no handwriting or legacy `.doc` / `.xls` formats; line items are checked arithmetically (`R13`/`R15`) rather than matched to purchase orders.
 - **No Self-Service Email Verification / Reset in v1.0:** Outbound transactional email requires a verified custom sending domain; visitors can sign up or start a Sandbox workspace immediately while Admins manage team accounts in Settings.
 - **Cloud Cost Profile:** ECS Express Mode on Fargate does not scale to zero while running; free-tier LLM quotas (`RPM`/`TPD`) require pacing on batch runs.
 
@@ -252,7 +251,7 @@ npm run dev                   # Starts Vite dev server on http://localhost:5173
 
 ## Documentation & Repository Layout
 
-- **[`app/`](app/)** — FastAPI backend: `intake/`, `extraction/`, `validation/`, `agent/`, `graph/`, `hitl/`, `retrieval/`, `chat/`, `connectors/`, `analytics/`, `exports/`, `observability/`, `prompts/v1/`
+- **[`app/`](app/)** — FastAPI backend: `intake/`, `parsers/`, `validation/`, `graph/`, `agent/`, `hitl/`, `retrieval/`, `chat/`, `connectors/`, `analytics/`, `exports/`, `observability/`, `storage/`, `db/`, `prompts/v1/`, `static/`
 - **[`frontend/`](frontend/)** — React + TypeScript + Vite web application
 - **[`eval/`](eval/)** — 31-doc extraction exam (`docs/`, `labels/`), 6 synthetic contract PDFs (`retrieval_docs/`), 40-question retrieval benchmark, 40-case chat exam, and baseline gates
 - **[`infra/`](infra/)** — Terraform AWS infrastructure (VPC, RDS, S3, ECR, SSM, ECS Express Mode, CloudWatch)
