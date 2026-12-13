@@ -20,13 +20,15 @@ import json
 import logging
 import os
 import re
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from app.config import settings
 from app.db.models import RunEvent
@@ -59,9 +61,7 @@ def _compute_route(flags: list[Flag]) -> str:
 
 
 def node_extract(state: GraphState) -> dict[str, Any]:
-    inv, source = extract_with_source(
-        state["text"], state.get("img_bytes"), state["mime"]
-    )
+    inv, source = extract_with_source(state["text"], state.get("img_bytes"), state["mime"])
     return {"inv": inv, "inv_source": source}
 
 
@@ -98,12 +98,12 @@ def node_validate(state: GraphState) -> dict[str, Any]:
 def node_route(state: GraphState) -> dict[str, Any]:
     return {"route": _compute_route(state.get("validation_flags", []))}
 
-def _write_run_event(
-    record_id, step: str, status: str, *, model_id: str | None = None
-) -> RunEvent:
+
+def _write_run_event(record_id, step: str, status: str, *, model_id: str | None = None) -> RunEvent:
     """Insert one run_events row. Caller owns the session and commits."""
     ev = RunEvent(record_id=record_id, step=step, status=status, model_id=model_id)
     return ev
+
 
 def _extract_pending_question(messages: list[dict[str, Any]]) -> str:
     """Find the last assistant message that requested ask_reviewer."""
@@ -131,11 +131,7 @@ def node_investigate(state: GraphState) -> dict[str, Any]:
     if not record_id_str:
         return {"investigation_summary": None, "investigation_paused": False}
     try:
-        record_id = (
-            _uuid.UUID(record_id_str)
-            if isinstance(record_id_str, str)
-            else record_id_str
-        )
+        record_id = _uuid.UUID(record_id_str) if isinstance(record_id_str, str) else record_id_str
     except (ValueError, TypeError):
         return {"investigation_summary": None, "investigation_paused": False}
 
@@ -211,9 +207,8 @@ def node_pause_for_reviewer(state: GraphState) -> dict[str, Any]:
     answer = interrupt(question)
     return {"reviewer_answer": answer}
 
-def _mark_run_event_done(
-    event_id, *, status: str, model_id: str | None = None
-) -> None:
+
+def _mark_run_event_done(event_id, *, status: str, model_id: str | None = None) -> None:
     """Update an existing run_events row to finished/failed. Own session."""
     db = SessionLocal()
     try:
@@ -244,9 +239,7 @@ def _with_events(step_name: str, fn: NodeFn) -> NodeFn:
 
         try:
             record_id = (
-                _uuid.UUID(record_id_str)
-                if isinstance(record_id_str, str)
-                else record_id_str
+                _uuid.UUID(record_id_str) if isinstance(record_id_str, str) else record_id_str
             )
         except (ValueError, TypeError):
             # record_id is not a valid UUID (e.g. test thread ids).
@@ -289,6 +282,8 @@ def _default_nodes() -> dict[str, NodeFn]:
 # Durable checkpointer (Uses the PostgreSQL checkpointer)
 
 _checkpointer_cache: dict[str, PostgresSaver] = {}
+_pool_cache: dict[str, ConnectionPool] = {}
+_checkpointer_lock = threading.Lock()
 
 
 def _resolve_db_url() -> str:
@@ -301,16 +296,62 @@ def _to_psycopg_dsn(url: str) -> str:
     return re.sub(r"^postgresql\+psycopg2?://", "postgresql://", url)
 
 
+def _checkpoint_tables_ready(pool: ConnectionPool) -> bool:
+    try:
+        with pool.connection(timeout=5.0) as conn:
+            row = conn.execute(
+                """
+                SELECT (
+                    to_regclass('public.checkpoints') IS NOT NULL
+                    AND to_regclass('public.checkpoint_blobs') IS NOT NULL
+                    AND to_regclass('public.checkpoint_writes') IS NOT NULL
+                    AND to_regclass('public.checkpoint_migrations') IS NOT NULL
+                ) AS ready
+                """
+            ).fetchone()
+            return bool(row and row.get("ready"))
+    except Exception as exc:
+        logger.warning("Could not probe checkpoint tables: %s", exc)
+        return False
+
+
 def get_checkpointer() -> PostgresSaver:
-    """One connection per process. Creates checkpoint tables on first call."""
+    """Thread-safe connection pool checkpointer for multi-threaded FastAPI."""
     db_url = _resolve_db_url()
     if db_url in _checkpointer_cache:
         return _checkpointer_cache[db_url]
-    conn = psycopg.connect(_to_psycopg_dsn(db_url), autocommit=True)
-    cp = PostgresSaver(conn)
-    cp.setup()
-    _checkpointer_cache[db_url] = cp
-    return cp
+
+    with _checkpointer_lock:
+        if db_url in _checkpointer_cache:
+            return _checkpointer_cache[db_url]
+
+        dsn = _to_psycopg_dsn(db_url)
+        pool = ConnectionPool(
+            conninfo=dsn,
+            min_size=1,
+            max_size=10,
+            open=True,
+            timeout=10.0,
+            max_idle=300.0,
+            check=ConnectionPool.check_connection,
+            kwargs={
+                "autocommit": True,
+                "prepare_threshold": 0,
+                "row_factory": dict_row,
+                "connect_timeout": 10,
+                "options": "-c lock_timeout=5000 -c statement_timeout=15000",
+            },
+        )
+        cp = PostgresSaver(pool)
+        try:
+            if not _checkpoint_tables_ready(pool):
+                cp.setup()
+        except Exception:
+            pool.close()
+            raise
+        _pool_cache[db_url] = pool
+        _checkpointer_cache[db_url] = cp
+        return cp
 
 
 def build_graph_persistent(node_registry: dict[str, NodeFn] | None = None):
@@ -373,41 +414,38 @@ def build_graph(
     builder.add_node("validate_after_approve", validate_fn)
 
     def _after_approve(state: GraphState) -> str:
-            d = state.get("decision") or {}
-            action = d.get("action")
-            if action == "approve":
-                if d.get("edits"):
-                    return "validate_after_approve"
-                flags = state.get("validation_flags") or []
-                from app.schemas import FlagSeverity
+        d = state.get("decision") or {}
+        action = d.get("action")
+        if action == "approve":
+            if d.get("edits"):
+                return "validate_after_approve"
+            flags = state.get("validation_flags") or []
+            from app.schemas import FlagSeverity
 
-                reason = (d.get("reason") or "").strip()
-                role = d.get("role") or ""
+            reason = (d.get("reason") or "").strip()
+            role = d.get("role") or ""
 
-                r7_flags = [f for f in flags if f.rule_id == "R7"]
-                if r7_flags and (role != "admin" or not reason):
-                    return "approve"
+            r7_flags = [f for f in flags if f.rule_id == "R7"]
+            if r7_flags and (role != "admin" or not reason):
+                return "approve"
 
-                other_hard = [
-                    f for f in flags
-                    if f.severity == FlagSeverity.hard and f.rule_id != "R7"
-                ]
-                if other_hard:
-                    return "approve"
+            other_hard = [f for f in flags if f.severity == FlagSeverity.hard and f.rule_id != "R7"]
+            if other_hard:
+                return "approve"
 
-                soft = [f for f in flags if f.severity == FlagSeverity.soft]
-                if soft and not reason:
-                    return "approve"
+            soft = [f for f in flags if f.severity == FlagSeverity.soft]
+            if soft and not reason:
+                return "approve"
 
-                return "commit"
-            if action == "reject":
-                return "commit"
-            if action == "modify":
-                rounds = state.get("decision_rounds") or 0
-                if rounds >= settings.modify_max_rounds:
-                    return "approve"
-                return "validate_after_modify"
-            return "approve"
+            return "commit"
+        if action == "reject":
+            return "commit"
+        if action == "modify":
+            rounds = state.get("decision_rounds") or 0
+            if rounds >= settings.modify_max_rounds:
+                return "approve"
+            return "validate_after_modify"
+        return "approve"
 
     def _after_validate_approve(state: GraphState) -> str:
         d = state.get("decision") or {}
@@ -421,10 +459,7 @@ def build_graph(
         if r7_flags and (role != "admin" or not reason):
             return "approve"
 
-        other_hard = [
-            f for f in flags
-            if f.severity == FlagSeverity.hard and f.rule_id != "R7"
-        ]
+        other_hard = [f for f in flags if f.severity == FlagSeverity.hard and f.rule_id != "R7"]
         if other_hard:
             return "approve"
 
