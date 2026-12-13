@@ -6,7 +6,7 @@ Businesses receive invoices as PDFs, phone photos, screenshots, Word files and s
 
 This README has three jobs: explain the project to anyone (Part A and B), tell an engineer exactly how to build it from an empty folder (Part C and D), and list the technical reference (Part E).
 
-**Build status: Phases 0–14 implementation and live deployment are complete (ECS Express Mode live on AWS eu-north-1 with automated OIDC CD pipeline, private RDS PostgreSQL + pgvector, private S3 storage, and CloudWatch alarms).** Phase 14B (Frontend on Vercel) is next.
+**Build status: Phases 0–14 implementation and live deployment are complete (ECS Express Mode live on AWS eu-north-1 with automated OIDC CD pipeline, private RDS PostgreSQL + pgvector, private S3 storage, and CloudWatch alarms).** Phase 14B is complete with live frontend at https://ledgewise-ai.vercel.app.
 
 **How this project is used.** This is a personal showcase project, built to show prospective buyers what Ledgewise can do. It runs on free tiers as they are (Gemini, Groq, OpenRouter, NVIDIA NIM, Neon, Vercel Hobby, Modal Starter and AWS credits). It is a demonstration, not a hosted SaaS, and the demo documents are made up (generated or public samples).
 
@@ -1132,7 +1132,7 @@ LangFuse can be self-hosted, but it runs several services (web, worker, ClickHou
 6. Move the setup into Terraform or CDK so the environment can be rebuilt or deleted in one command.
 7. **Done when:** a merge deploys to staging automatically, a tagged release deploys to production after approval, the smoke test passes, a deliberate failure triggers an alarm, a rollback works, and a database restore has been practised.
 
-### [ ] Phase 14B. Frontend on Vercel
+### [x] Phase 14B. Frontend on Vercel
 *In plain words: put the screens online with a shareable link.*
 1. Keep the repository under your personal GitHub account (the Hobby plan cannot connect to organisation repositories; confirm in Vercel's docs).
 2. Import the repository in Vercel, set Root Directory to `frontend`, use the Vite preset, set `VITE_API_URL` to the AWS backend URL.
