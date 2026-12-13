@@ -42,6 +42,7 @@ function RequireRole({
   return children;
 }
 
+// Phase 14B: Vercel PR Preview Verification
 export function App() {
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [checking, setChecking] = useState<boolean>(() => Boolean(getStoredToken()));
