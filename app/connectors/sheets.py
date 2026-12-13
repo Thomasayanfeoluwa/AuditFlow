@@ -557,4 +557,3 @@ def verify_sheets_connection(
     )
 
 
-ensure_auditflow_spreadsheet = ensure_ledgewise_spreadsheet

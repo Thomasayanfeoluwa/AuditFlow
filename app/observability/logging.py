@@ -15,13 +15,13 @@ from app.config import settings
 from app.observability.tracing import mask_sensitive_data
 
 _request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
-    "auditflow_request_id", default=None
+    "ledgewise_request_id", default=None
 )
 _record_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
-    "auditflow_record_id", default=None
+    "ledgewise_record_id", default=None
 )
 _user_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
-    "auditflow_user_id", default=None
+    "ledgewise_user_id", default=None
 )
 
 _RESERVED_LOG_RECORD_ATTRS = frozenset({
@@ -60,7 +60,7 @@ class JsonLogFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
-            "service": "auditflow",
+            "service": "ledgewise",
             "environment": settings.environment,
             "version": settings.app_version,
         }
@@ -95,7 +95,7 @@ def configure_logging(level: str | None = None) -> logging.Logger:
     root.setLevel(numeric_level)
 
     has_json_handler = any(
-        getattr(h, "_auditflow_json", False) for h in root.handlers
+        getattr(h, "_ledgewise_json", False) for h in root.handlers
     )
     if not has_json_handler:
         kept: list[logging.Handler] = []
@@ -107,7 +107,7 @@ def configure_logging(level: str | None = None) -> logging.Logger:
 
         handler = logging.StreamHandler(sys.stdout)
         handler.setFormatter(JsonLogFormatter())
-        handler._auditflow_json = True  # type: ignore[attr-defined]
+        handler._ledgewise_json = True  # type: ignore[attr-defined]
         root.addHandler(handler)
 
     return root

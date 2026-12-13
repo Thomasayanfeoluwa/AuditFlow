@@ -42,3 +42,17 @@ infra/.terraform/
 !*.tfvars.example
 *.tfplan
 crash.log
+
+# Clutter & Internal Prompts
+verify*
+*.log
+*.ps1
+AI-BUILD-PROMPT.md
+BUILD-CHECKLIST.md
+
+# Python uv lockfile
+uv.lock
+
+# Personal standard & legacy README backup (never commit)
+AI-WORKFLOW-STANDARD.md
+README.legacy.md

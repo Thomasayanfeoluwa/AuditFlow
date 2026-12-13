@@ -542,7 +542,7 @@ export function Settings({ user }: SettingsProps) {
       const res = await startConnectorOAuth(provider);
       const popup = window.open(
         res.authorize_url,
-        "auditflow_oauth",
+        "ledgewise_oauth",
         "width=600,height=720,menubar=no,toolbar=no,status=no"
       );
       if (!popup || popup.closed) {

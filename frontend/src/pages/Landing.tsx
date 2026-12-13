@@ -78,7 +78,7 @@ const INTEGRATIONS = {
 
 export function Landing({ onGetStarted }: LandingProps) {
   const [dark, setDark] = useState<boolean>(() => {
-    const saved = localStorage.getItem("auditflow_theme");
+    const saved = localStorage.getItem("ledgewise_theme");
     return saved ? saved === "dark" : false;
   });
 
@@ -86,10 +86,10 @@ export function Landing({ onGetStarted }: LandingProps) {
     const root = document.documentElement;
     if (dark) {
       root.classList.add("dark");
-      localStorage.setItem("auditflow_theme", "dark");
+      localStorage.setItem("ledgewise_theme", "dark");
     } else {
       root.classList.remove("dark");
-      localStorage.setItem("auditflow_theme", "light");
+      localStorage.setItem("ledgewise_theme", "light");
     }
   }, [dark]);
 
