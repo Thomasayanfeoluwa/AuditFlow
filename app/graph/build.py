@@ -306,6 +306,13 @@ def _checkpoint_tables_ready(pool: ConnectionPool) -> bool:
                     AND to_regclass('public.checkpoint_blobs') IS NOT NULL
                     AND to_regclass('public.checkpoint_writes') IS NOT NULL
                     AND to_regclass('public.checkpoint_migrations') IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1
+                        FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND table_name = 'checkpoint_writes'
+                          AND column_name = 'task_path'
+                    )
                 ) AS ready
                 """
             ).fetchone()
@@ -313,6 +320,35 @@ def _checkpoint_tables_ready(pool: ConnectionPool) -> bool:
     except Exception as exc:
         logger.warning("Could not probe checkpoint tables: %s", exc)
         return False
+
+
+def _ensure_checkpoint_schema(pool: ConnectionPool, cp: PostgresSaver) -> None:
+    if _checkpoint_tables_ready(pool):
+        return
+    try:
+        cp.setup()
+    except Exception as exc:
+        logger.warning(
+            "cp.setup() hit lock/index issue (%s); applying safe column/index fallback", exc
+        )
+        with pool.connection(timeout=5.0) as conn:
+            conn.execute(
+                "ALTER TABLE IF EXISTS checkpoint_writes ADD COLUMN IF NOT EXISTS task_path TEXT NOT NULL DEFAULT '';"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS checkpoints_thread_id_idx ON checkpoints(thread_id);"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS checkpoint_blobs_thread_id_idx ON checkpoint_blobs(thread_id);"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS checkpoint_writes_thread_id_idx ON checkpoint_writes(thread_id);"
+            )
+    if not _checkpoint_tables_ready(pool):
+        with pool.connection(timeout=5.0) as conn:
+            conn.execute(
+                "ALTER TABLE IF EXISTS checkpoint_writes ADD COLUMN IF NOT EXISTS task_path TEXT NOT NULL DEFAULT '';"
+            )
 
 
 def get_checkpointer() -> PostgresSaver:
@@ -344,8 +380,7 @@ def get_checkpointer() -> PostgresSaver:
         )
         cp = PostgresSaver(pool)
         try:
-            if not _checkpoint_tables_ready(pool):
-                cp.setup()
+            _ensure_checkpoint_schema(pool, cp)
         except Exception:
             pool.close()
             raise
