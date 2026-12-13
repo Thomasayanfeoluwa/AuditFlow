@@ -104,14 +104,13 @@ async def stream_chat_turn(
 
     thread = threading.Thread(target=_worker, daemon=True)
     thread.start()
+    yield format_sse("status", {"type": "status", "message": "Thinking..."})
 
     while True:
         if request is not None and await request.is_disconnected():
             break
         try:
-            item = await asyncio.wait_for(
-                queue.get(), timeout=heartbeat_interval_seconds
-            )
+            item = await asyncio.wait_for(queue.get(), timeout=heartbeat_interval_seconds)
         except TimeoutError:
             yield ": heartbeat\n\n"
             continue

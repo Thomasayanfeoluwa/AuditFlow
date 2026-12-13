@@ -1879,15 +1879,19 @@ async def post_chat_message(
         check_daily_chat_limit(db, user)
 
     if not wants_stream:
-        with SessionLocal() as db:
-            return run_chat_turn(
-                db,
-                thread_id=thread_id,
-                user=user,
-                user_message=message_text,
-                attached_record_id=attached_record_id,
-                attached_filename=attached_filename,
-            )
+
+        def _run_sync() -> dict[str, Any]:
+            with SessionLocal() as db:
+                return run_chat_turn(
+                    db,
+                    thread_id=thread_id,
+                    user=user,
+                    user_message=message_text,
+                    attached_record_id=attached_record_id,
+                    attached_filename=attached_filename,
+                )
+
+        return await asyncio.to_thread(_run_sync)
 
     return StreamingResponse(
         stream_chat_turn(
