@@ -1,3 +1,14 @@
+# Changelog
+
+## [Phase 14B] - 2026-12-13
+### Added
+- Live frontend deployment on Vercel at `https://ledgewise-ai.vercel.app`.
+- Vercel Web Analytics tracking (`@vercel/analytics@2.0.1`) integrated into root React tree.
+- Wildcard CORS origin matching for dynamic Vercel PR preview URLs (`https://ledgewise-*-thomasayanfeoluwa.vercel.app`).
+- Thread-safe LangGraph checkpointer `ConnectionPool` with statement/lock timeouts.
+- Synchronous Alembic migration `4d9e8a21c7f0` ensuring `checkpoint_writes.task_path` exists on RDS.
+- Automated server startup recovery re-queuing interrupted `processing` / `queued` records.
+
 ## [Unreleased]
 
 ### Changed & Added (2026-12-11 — Ledgewise Rebrand & Hardening)
