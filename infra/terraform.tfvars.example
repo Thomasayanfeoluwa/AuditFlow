@@ -1,6 +1,6 @@
 aws_region  = "eu-north-1"
 github_repo = "Thomasayanfeoluwa/LedgeWise"
-alert_email = "buildwiththomas.dev@gmail.com"
+alert_email = "alerts@example.com"
 
 # Keep false on the very first apply, push bootstrap image to ECR, then set true
 deploy_ecs_services = false

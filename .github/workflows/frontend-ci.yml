@@ -32,7 +32,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/audit_flow
       CREATOR_EMAIL: ci-creator@example.test
       CREATOR_PASSWORD: ci-only-test-password
-      AUTH_SECRET: auditflow-ci-only-secret-not-for-production-2026
+      AUTH_SECRET: ledgewise-ci-only-secret-not-for-production-2026
       VITE_API_URL: http://localhost:8000
 
     steps:

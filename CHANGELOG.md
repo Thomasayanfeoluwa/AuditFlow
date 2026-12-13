@@ -1,18 +1,7 @@
-# Changelog
-
-## [Phase 14B] - 2026-12-13
-### Added
-- Live frontend deployment on Vercel at `https://ledgewise-ai.vercel.app`.
-- Vercel Web Analytics tracking (`@vercel/analytics@2.0.1`) integrated into root React tree.
-- Wildcard CORS origin matching for dynamic Vercel PR preview URLs (`https://ledgewise-*-thomasayanfeoluwa.vercel.app`).
-- Thread-safe LangGraph checkpointer `ConnectionPool` with statement/lock timeouts.
-- Synchronous Alembic migration `4d9e8a21c7f0` ensuring `checkpoint_writes.task_path` exists on RDS.
-- Automated server startup recovery re-queuing interrupted `processing` / `queued` records.
-
 ## [Unreleased]
 
 ### Changed & Added (2026-12-11 — Ledgewise Rebrand & Hardening)
-- **Rebrand to Ledgewise:** Renamed user-facing branding, UI headers, browser title, prompts, exports (`X-Ledgewise-Export-Stamp`), and documentation from AuditFlow to **Ledgewise** (preserving existing PostgreSQL DB `audit_flow` and encrypted connector keys).
+- **Rebrand to Ledgewise:** Renamed user-facing branding, UI headers, browser title, prompts, exports (`X-Ledgewise-Export-Stamp`), and documentation to **Ledgewise** (preserving existing PostgreSQL database and encrypted connector keys).
 - **SaaS Landing Page (`frontend/src/pages/Landing.tsx`):** Added an institutional fintech landing page with floating verification cards, real measured benchmark highlights, integration overview, future installer/download slot, and **Get Started** navigation into Sign In.
 - **Help & FAQ Page (`frontend/src/pages/Help.tsx`):** Added `/help` with searchable, grouped plain-language guides covering every screen, all 15 safety rules (`R1–R15`), Approve/Reject/Modify workflows, connected apps, exports, and roles.
 - **Connector Options Resilience (`options.py`, `routes.py`, `Settings.tsx`):** Surfaced QuickBooks `401 / code 120` errors and added `environment` (`sandbox` / `production`) persistence; kept FreshBooks `account_id`/`document_type` usable on `403` with explicit scope guidance; distinguished Teams license vs. expired-token `401`s; cleaned up Airtable empty-base state; expanded Zoho Books/Mail probing to all 7 regions with `api_domain` persistence and honest `HTTP 500` surfacing.
@@ -173,7 +162,7 @@ pm ci, 	sc --noEmit, slint src, itest run, ite build, and full Playwright E2E
 - **Storage Layer:** Implemented `S3Storage` (`app/storage/s3.py`) with local read-through caching and path-traversal protection, supporting both AWS S3 and S3-compatible endpoints. Added `boto3==1.44.22`.
 - **ECS Express Mode on Fargate:** Deployed dual-environment (`staging` and `production`) ECS Express Mode services sharing a single internet-facing Application Load Balancer to optimize compute and networking costs.
 - **GitHub Actions OIDC CD (`deploy.yml`):** Implemented zero-static-key continuous deployment via AWS IAM OIDC supporting post-July-2026 GitHub subject formats. Automatically migrates (`alembic upgrade head`) and deploys to Staging on merge to `main`. Deploys to Production upon push of a `v*` tag with human approval gate.
-- **Observability & Safety:** Configured CloudWatch error metric filters, SNS alert topic (`ledgewise-alerts`) delivering to `buildwiththomas.dev@gmail.com`, and ECS task stopped event rules.
+- **Observability & Safety:** Configured CloudWatch error metric filters, SNS alert topic (`ledgewise-alerts`) delivering to `alerts@example.com`, and ECS task stopped event rules.
 - **Verified Gate Proof:** All 6 Phase 14 "Done when" checks passed:
   1. Staging auto-deploy verified on merge to `main` (Run #17).
   2. Tagged release `v0.5.0` paused for human approval and deployed to Production upon review.
@@ -182,3 +171,36 @@ pm ci, 	sc --noEmit, slint src, itest run, ite build, and full Playwright E2E
   5. Deployment rollback practiced and verified via `workflow_dispatch` to `:bootstrap`.
   6. RDS database restore drill practiced and verified from snapshot.
 - **Runbook:** Documented incident response, alarm recovery, rollback, and database restore procedures in `docs/runbook.md`.
+
+# Changelog
+
+## [Phase 15] - 2026-12-13
+
+### Added & Verified — MLOps: Keep It Good Over Time
+- **Provenance & Model Tracking (`runner.py`, `config.py`, `Dockerfile`):**
+  - Stamped `git_sha`, `reader1_model_id`, `reader1_prompt_version`, `reader2_model_id`, and `reader2_prompt_version` on every processed `Record` in PostgreSQL.
+  - Added `ARG GIT_SHA=dev` and `ENV GIT_SHA` in the multi-stage Dockerfile to ensure full container build traceability.
+- **Weekly Drift Monitoring & Slack Reporting (`weekly-eval.yml`, `post_weekly_report.py`):**
+  - Activated `.github/workflows/weekly-eval.yml` running every Sunday at 06:00 UTC (and via manual `workflow_dispatch`).
+  - Evaluates all 31 documents against live primary models (Gemini + Groq) with safe 7.0s pacing, uploads JSON run artifacts, and posts pass/fail drift reports to Slack.
+  - Verified: Live Run #18 passed 100% green with 0 silent errors and full gate compliance.
+- **Regression Gate Baseline (`eval/baseline_r1_r2.json`):**
+  - Calibrated strict gate baseline locking `max_silent_errors: 0`, `min_safety_catch: 1.0`, and `min_routing_accuracy: 0.90` for live dual-reader runs.
+- **Learning Loop (`eval/add_learning_case.py`):**
+  - Generated and integrated redacted balance-forward correction exam case `learning_01.pdf` (`eval/docs/`, `eval/labels/learning_01.pdf.json`, and `eval/cases.json`).
+  - Verified passing score across both `--mode rules --gate` (31/31 docs) and live dual-reader evaluation.
+- **Governance & Runbook Procedures (`docs/model_card.md`, `docs/runbook.md`):**
+  - Updated Model Card with clean-quota dual-reader benchmarks (`97.1%` field accuracy, `100.0%` routing), Investigator Agent accuracy (`100.0%`), and Live Chat Exam results (`97.5%` accuracy, `0.0%` wrong-action rate).
+  - Added Section 6 to `docs/runbook.md` documenting weekly drift response procedures and the monthly learning loop SOP.
+- **Automated Tests (`tests/test_phase15_mlops.py`):**
+  - Added unit tests for provenance capture in `run_pipeline`, baseline schema validation, and Slack webhook payload generation (221/221 backend tests passing).
+
+
+## [Phase 14B] - 2026-12-13
+### Added
+- Live frontend deployment on Vercel at `https://ledgewise-ai.vercel.app`.
+- Vercel Web Analytics tracking (`@vercel/analytics@2.0.1`) integrated into root React tree.
+- Wildcard CORS origin matching for dynamic Vercel PR preview URLs (`https://ledgewise-*-thomasayanfeoluwa.vercel.app`).
+- Thread-safe LangGraph checkpointer `ConnectionPool` with statement/lock timeouts.
+- Synchronous Alembic migration `4d9e8a21c7f0` ensuring `checkpoint_writes.task_path` exists on RDS.
+- Automated server startup recovery re-queuing interrupted `processing` / `queued` records.

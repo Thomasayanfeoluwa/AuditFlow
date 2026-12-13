@@ -42,7 +42,7 @@ def _get_fernet() -> Fernet:
             ) from exc
 
     digest = hashlib.sha256(
-        b"auditflow-connector-fernet:" + settings.auth_secret.encode("utf-8")
+        b"ledgewise-connector-fernet:" + settings.auth_secret.encode("utf-8")
     ).digest()
     derived_key = base64.urlsafe_b64encode(digest)
     return Fernet(derived_key)

@@ -9,7 +9,7 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
-    app_name: str = "Audit Flow"
+    app_name: str = "Ledgewise"
     app_version: str = "0.1.0"
     environment: str = "development"
     git_sha: str = ""

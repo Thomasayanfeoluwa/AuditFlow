@@ -76,18 +76,18 @@ export function SignIn({ onSignedIn, onBackToLanding }: SignInProps) {
   const [companyName, setCompanyName] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(
-    () => localStorage.getItem("auditflow_remember_email") || ""
+    () => localStorage.getItem("ledgewise_remember_email") || ""
   );
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(() =>
-    Boolean(localStorage.getItem("auditflow_remember_email"))
+    Boolean(localStorage.getItem("ledgewise_remember_email"))
   );
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [dark, setDark] = useState<boolean>(() => {
-    const saved = localStorage.getItem("auditflow_theme");
+    const saved = localStorage.getItem("ledgewise_theme");
     return saved ? saved === "dark" : false;
   });
 
@@ -95,10 +95,10 @@ export function SignIn({ onSignedIn, onBackToLanding }: SignInProps) {
     const root = document.documentElement;
     if (dark) {
       root.classList.add("dark");
-      localStorage.setItem("auditflow_theme", "dark");
+      localStorage.setItem("ledgewise_theme", "dark");
     } else {
       root.classList.remove("dark");
-      localStorage.setItem("auditflow_theme", "light");
+      localStorage.setItem("ledgewise_theme", "light");
     }
   }, [dark]);
 
@@ -110,9 +110,9 @@ export function SignIn({ onSignedIn, onBackToLanding }: SignInProps) {
     try {
       const cleanEmail = email.trim();
       if (rememberMe && cleanEmail) {
-        localStorage.setItem("auditflow_remember_email", cleanEmail);
+        localStorage.setItem("ledgewise_remember_email", cleanEmail);
       } else {
-        localStorage.removeItem("auditflow_remember_email");
+        localStorage.removeItem("ledgewise_remember_email");
       }
 
       const user =

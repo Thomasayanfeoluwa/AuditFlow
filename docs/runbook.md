@@ -13,7 +13,7 @@ This runbook defines operational procedures for the Ledgewise backend running on
 | **Database** | `ledgewise-postgres.cpk0cuaewgp9.eu-north-1.rds.amazonaws.com:5432` | Private RDS PostgreSQL 16 (`db.t4g.micro`), `gp3` encrypted, `pgvector` enabled |
 | **Object Storage** | `ledgewise-uploads-786197525179` | Private S3 bucket, AES256 encrypted, 30-day lifecycle expiration |
 | **ECR Registry** | `786197525179.dkr.ecr.eu-north-1.amazonaws.com/ledgewise` | Immutable tag container registry |
-| **Monitoring & Alarms** | `ledgewise-production-errors-alarm` | CloudWatch alarm delivering to SNS topic `ledgewise-alerts` (`buildwiththomas.dev@gmail.com`) |
+| **Monitoring & Alarms** | `ledgewise-production-errors-alarm` | CloudWatch alarm delivering to SNS topic `ledgewise-alerts` (`alerts@example.com`) |
 
 ---
 
@@ -55,7 +55,7 @@ This runbook defines operational procedures for the Ledgewise backend running on
 
 ### Practiced Rollback Procedure (Zero Downtime, No Rebuilding)
 If a release introduces a regression:
-1. Open GitHub: `https://github.com/Thomasayanfeoluwa/AuditFlow/actions/workflows/deploy.yml`
+1. Open GitHub: `https://github.com/Thomasayanfeoluwa/LedgeWise/actions/workflows/deploy.yml`
 2. Click **Run workflow**:
    - **Target environment:** Select `production` (or `staging`).
    - **ECR image tag / commit SHA:** Enter the previous known-good commit SHA or image tag (e.g., `1fd8fe4` or `bootstrap`).

@@ -19,7 +19,7 @@ variable "github_repo" {
 variable "alert_email" {
   description = "Email address for CloudWatch / SNS operational alerts"
   type        = string
-  default     = "buildwiththomas.dev@gmail.com"
+  default     = "alerts@example.com"
 }
 
 variable "retention_days" {

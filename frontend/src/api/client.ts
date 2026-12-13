@@ -2,8 +2,8 @@ export const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ||
   "http://localhost:8000";
 
-const TOKEN_KEY = "auditflow_session_token";
-const USER_KEY = "auditflow_session_user";
+const TOKEN_KEY = "ledgewise_session_token";
+const USER_KEY = "ledgewise_session_user";
 
 export type Role = "uploader" | "reviewer" | "admin";
 

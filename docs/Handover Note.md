@@ -1,4 +1,4 @@
-AuditFlow — Complete Handover Note (End of Phase 9)
+Ledgewise — Complete Handover Note (End of Phase 9)
 ================================================================
 
 FOLLOW-UP WORK STATUS (2026-12-05)
@@ -40,8 +40,8 @@ NEXT STAGE AND REMAINING WORK
 -----------------
 - Phases 0 through 9 are COMPLETE, VERIFIED, and PUSHED to `origin/main`.
 - Local Docker stack:
-  * auditflow-db-1: pgvector/pgvector:pg16 on host port 5433 (Alembic rev 2b19d4ef0a11)
-  * auditflow-app-1: Python 3.12 + FastAPI + libmagic1 + tesseract-ocr + matplotlib on port 8000
+  * ledgewise-db-1: pgvector/pgvector:pg16 on host port 5433 (Alembic rev 2b19d4ef0a11)
+  * ledgewise-app-1: Python 3.12 + FastAPI + libmagic1 + tesseract-ocr + matplotlib on port 8000
   * Dockerfile updated with BuildKit pip cache + 180s timeout / 10 retries (`ce5f10e`).
 - Verification status:
   * Backend tests (`$env:DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5433/audit_flow"; .venv\Scripts\pytest.exe -q`): 113 passed (0 failed, 0 skipped).
