@@ -6,6 +6,7 @@ import logging
 import re
 import time
 import uuid
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -111,7 +112,49 @@ from app.storage import get_storage
 
 logger = logging.getLogger("app.main")
 
-app = FastAPI(title=settings.app_name, version=settings.app_version)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Server lifecycle manager: recovers abandoned mid-run records on startup."""
+
+    def _recover_abandoned_records() -> None:
+        try:
+            with SessionLocal() as db:
+                stuck = db.scalars(
+                    select(Record).where(Record.status.in_(("processing", "queued")))
+                ).all()
+                if not stuck:
+                    return
+                stuck_ids = [str(r.id) for r in stuck]
+                log_event(
+                    logger,
+                    logging.INFO,
+                    "startup.recovery",
+                    f"Startup recovery: re-queuing {len(stuck_ids)} abandoned records from previous run",
+                    count=len(stuck_ids),
+                    record_ids=stuck_ids,
+                )
+
+            from app.graph.runner import run_pipeline
+
+            for rid in stuck_ids:
+                try:
+                    run_pipeline(rid)
+                except Exception as exc:
+                    logger.exception("Startup recovery failed for record %s: %s", rid, exc)
+        except Exception as exc:
+            logger.warning("Startup recovery scan skipped: %s", exc)
+
+    recovery_task = asyncio.create_task(asyncio.to_thread(_recover_abandoned_records))
+    yield
+    recovery_task.cancel()
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    lifespan=lifespan,
+)
 
 configure_logging()
 
