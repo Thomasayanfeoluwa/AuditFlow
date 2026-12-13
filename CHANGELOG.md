@@ -1,18 +1,3 @@
-## [Phase 13] - Containerise and automate tests (CI) - 2026-12-11
-
-- Added deterministic exam gate (val/run_eval.py --gate) calibrated against real 30-document measured baseline (val/baseline_rules.json).
-- Added unit tests for the exam gate logic (	ests/test_eval_gate.py).
-- Upgraded .github/workflows/ci.yml with:
-  - Postgres + pgvector service container for Linux CI testing.
-  - Dependency vulnerability auditing via pip-audit.
-  - Secret scanning via gitleaks/gitleaks-action@v3 with pull-requests: read permission.
-  - Multi-stage Docker image build and vulnerability scanning via quasecurity/trivy-action@v0.36.0 with .trivyignore.
-- Created .github/workflows/frontend-ci.yml running Node 20 
-pm ci, 	sc --noEmit, slint src, itest run, ite build, and full Playwright E2E browser tests against a live backend.
-- Verified Phase 13 "Done when" gate proof on GitHub Actions:
-  - A pull request with a deliberately broken rule (broken Rule R4) failed the pipeline with exit code 1.
-  - Reverted rule passed all 4 workflow jobs 100% green.
-
 ## [Unreleased]
 
 ### Changed & Added (2026-12-11 — Ledgewise Rebrand & Hardening)
@@ -154,6 +139,21 @@ pm ci, 	sc --noEmit, slint src, itest run, ite build, and full Playwright E2E
 - Added `app/observability/metrics.py` and `GET /metrics` (Reviewer/Admin RBAC, company-scoped): aggregates quality, silent error rate, safety catch rate, second-reader catch rate, human correction rate, median/p95 time to approval, per-stage latencies, investigator tool/cost metrics, connector delivery rates, chat thumbs-up rate, export success rate, and latest exam snapshots.
 - Updated `app/agent/investigator.py` to persist `duration_ms` and `cost_usd` on `AgentStep` rows, `eval/run_eval.py` to submit exam scores to LangFuse, and `frontend/src/api/client.ts` + `frontend/src/pages/Dashboard.tsx` with the live Observability, Quality & Cost Metrics panel.
 - Verified: `ruff check .` clean (0 errors), `tests/test_observability.py` (7/7 passed on `audit_flow_test`), live LangFuse Cloud auth + trace + score submission (`auth_check: True`, zero rejected scores), and frontend `tsc --noEmit` + `vitest` (9/9) + `vite build` passing.
+
+## [Phase 13] - Containerise and automate tests (CI) - 2026-12-11
+
+- Added deterministic exam gate (val/run_eval.py --gate) calibrated against real 30-document measured baseline (val/baseline_rules.json).
+- Added unit tests for the exam gate logic (	ests/test_eval_gate.py).
+- Upgraded .github/workflows/ci.yml with:
+  - Postgres + pgvector service container for Linux CI testing.
+  - Dependency vulnerability auditing via pip-audit.
+  - Secret scanning via gitleaks/gitleaks-action@v3 with pull-requests: read permission.
+  - Multi-stage Docker image build and vulnerability scanning via quasecurity/trivy-action@v0.36.0 with .trivyignore.
+- Created .github/workflows/frontend-ci.yml running Node 20 
+pm ci, 	sc --noEmit, slint src, itest run, ite build, and full Playwright E2E browser tests against a live backend.
+- Verified Phase 13 "Done when" gate proof on GitHub Actions:
+  - A pull request with a deliberately broken rule (broken Rule R4) failed the pipeline with exit code 1.
+  - Reverted rule passed all 4 workflow jobs 100% green.
 
 ## [0.5.0] - 2026-12-12
 
