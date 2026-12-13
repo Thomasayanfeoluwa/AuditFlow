@@ -1,6 +1,6 @@
 # Ledgewise — Model Card
 
-**Last updated:** Phase 9 (Embeddings & Search)  
+**Last updated:** Phase 15 (MLOps & Governance)  
 **Scope:** Synthetic portfolio demonstration only (no real personal or financial data).
 
 ---
@@ -20,6 +20,7 @@
 | **Reader 1 (Extractor)** | Google Gemini (`gemini-3.5-flash-lite`) | Structured JSON extraction of 7 fields + line items; rules-based fallback on outage |
 | **Reader 2 (Second Reader)** | Groq (`openai/gpt-oss-120b`, fallback `gpt-oss-20b` → NVIDIA NIM → OpenRouter) | Independent blind read with verbatim evidence quotes; verified by code (`R14`) |
 | **Investigator Agent** | Google Gemini | Bounded read-only tools only (`max_tool_calls=5`, `timeout=30s`, `cost_cap=$0.02`) |
+| **Chat Assistant** | Google Gemini (`gemini-3.5-flash-lite`) | Tool-calling assistant with confirmation-gated actions (`wrong_action_rate=0.0%`) |
 | **Embeddings (Phase 9 Winner)** | Google Gemini (`gemini-embedding-2`, 1536 dims) | Selected via 40-question retrieval benchmark (`hit@1=1.000`, `false_refusal=0.033`) |
 | **Offline Embedding Fallback** | Local `sentence-transformers/all-MiniLM-L6-v2` via `fastembed` (384 dims) | Baseline benchmarked; never mixed into the 1536-dim `pgvector` index |
 | **Keyword Outage Fallback** | PostgreSQL `tsvector` / `ts_rank_cd` | Automatically takes over if the embedding API raises `EmbeddingError` |
@@ -33,6 +34,12 @@
   - **Silent errors:** `0 / 30 (0.0%)`
   - **Safety catch rate:** `4 / 4 (100%)`
   - **Routing accuracy:** `29 / 30 (96.7%)` *(1 rate-limit fallback case routed safely to `needs_review`)*
+- **Phase 6/15 Clean-Quota Extraction (`eval/results/run_r1_r2_all_20261207_120433.json`, `--sleep 7.0`, 0 fallbacks):**
+  - **Field accuracy (7 fields):** `204 / 210 (97.1%)` | **Line items:** `34 / 34 (100.0%)`
+  - **Safety catch rate:** `4 / 4 (100.0%)` | **Silent errors:** `0 / 30 (0.0%)` | **False alarms:** `0 / 15 (0.0%)`
+  - **Routing accuracy:** `30 / 30 (100.0%)` (`dev: 20/20`, `locked: 10/10`)
+- **Phase 7 Investigator Agent (`eval/results/investigator_eval_latest.json`):** `5/5 (100.0%)` proposal accuracy, `0.0%` silent error delta, `<$0.002` per investigated doc.
+- **Phase 9B Live Chat Exam (`eval/results/chat_eval_live_latest.json`, 40 cases):** `39/40 (97.5%)` correctness, `10/10 (100.0%)` refusal accuracy, **`0/40 (0.0%)` wrong-action rate**.
 
 ---
 
@@ -59,4 +66,4 @@ Evaluated on **40 grounded synthetic questions** (`15 exact_value`, `15 paraphra
 ## 5. Known Limits & Upcoming Updates
 
 - **Synthetic benchmark scope:** Evaluated on 30 synthetic invoices (extraction) and 44 page-chunks across 36 synthetic PDFs (retrieval); real customer documents in the Phase 16 pilot will differ and should be measured before adjusting thresholds.
-- **Upcoming sections:** Phase 9B Chat Exam results (`eval/chat_cases.json`) and final Phase 15 locked-set / clean-quota extraction results will be added as those phases complete.
+- **Learning loop (`learning_01.pdf`):** Redacted prior-balance correction case added in Phase 15 and protected by CI/weekly exam gates.

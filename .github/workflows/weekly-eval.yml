@@ -1,0 +1,78 @@
+name: Weekly MLOps Evaluation
+
+on:
+  schedule:
+    - cron: "0 6 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  weekly-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/audit_flow
+      CREATOR_EMAIL: ci-creator@example.test
+      CREATOR_PASSWORD: ci-only-test-password
+      AUTH_SECRET: auditflow-ci-only-secret-not-for-production-2026
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_HOST: https://cloud.langfuse.com
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libmagic1 tesseract-ocr
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run live R1+R2 exam with gate
+        id: run_exam
+        continue-on-error: true
+        run: |
+          python -m eval.run_eval \
+            --mode r1_r2 \
+            --split all \
+            --sleep 7.0 \
+            --gate \
+            --baseline eval/baseline_r1_r2.json
+
+      - name: Post weekly drift report to Slack
+        env:
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          EXIT_CODE=0
+          if [ "${{ steps.run_exam.outcome }}" != "success" ]; then
+            EXIT_CODE=1
+          fi
+          python -m eval.post_weekly_report --gate-exit-code "$EXIT_CODE"
+
+      - name: Upload exam run results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-eval-results-${{ github.run_id }}
+          path: eval/results/run_r1_r2_*.json
+          retention-days: 30
+
+      - name: Enforce exam gate
+        if: steps.run_exam.outcome != 'success'
+        run: exit 1

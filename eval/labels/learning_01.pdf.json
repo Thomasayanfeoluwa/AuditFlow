@@ -1,0 +1,15 @@
+{
+  "file": "learning_01.pdf",
+  "group": "messy",
+  "split": "dev",
+  "vendor": "Redacted Freight Ltd",
+  "invoice_number": "LRN-2026-001",
+  "invoice_date": "2026-05-18",
+  "currency": "USD",
+  "subtotal": 850.0,
+  "tax": 68.0,
+  "total": 918.0,
+  "line_items": [],
+  "expected_route": "auto_approve",
+  "trap": "learning_loop_redacted_balance_forward"
+}
