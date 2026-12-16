@@ -13,6 +13,7 @@ from app.db.models import AuditEvent, Decision, Record
 logger = logging.getLogger("app.hitl.decision")
 
 ALLOWED_ACTIONS = {"approve", "reject", "modify"}
+ALLOWED_INSTRUCTION_MODES = {"note", "research"}
 REJECT_REASONS = {
     "wrong_company", "suspected_fake", "duplicate",
     "wrong_amount", "other",
@@ -35,9 +36,53 @@ def validate_payload(payload: dict[str, Any]) -> dict[str, Any]:
     edits = payload.get("edits")
     if edits is not None and not isinstance(edits, dict):
         raise ValueError("edits must be an object")
+    if edits is not None:
+        from datetime import date as _date
+        from decimal import Decimal, InvalidOperation
+
+        cleaned_edits: dict[str, Any] = {}
+        for k, v in edits.items():
+            if isinstance(v, str):
+                s = v.strip()
+                if not s:
+                    cleaned_edits[k] = None
+                elif k in ("subtotal", "tax", "total"):
+                    normalized = s.replace(",", "")
+                    try:
+                        Decimal(normalized)
+                    except InvalidOperation as exc:
+                        raise ValueError(f"{k} must be a valid number") from exc
+                    cleaned_edits[k] = normalized
+                elif k == "invoice_date":
+                    try:
+                        _date.fromisoformat(s)
+                    except ValueError as exc:
+                        raise ValueError("invoice_date must be YYYY-MM-DD") from exc
+                    cleaned_edits[k] = s
+                elif k == "currency":
+                    if len(s) != 3:
+                        raise ValueError("currency must be a 3-letter code")
+                    cleaned_edits[k] = s.upper()
+                else:
+                    cleaned_edits[k] = s
+            else:
+                cleaned_edits[k] = v
+        edits = cleaned_edits
     instruction = payload.get("instruction")
     if instruction is not None and not isinstance(instruction, str):
         raise ValueError("instruction must be a string")
+    raw_mode = payload.get("instruction_mode")
+    if raw_mode is None or (isinstance(raw_mode, str) and not raw_mode.strip()):
+        instruction_mode = "note"
+    elif (
+        isinstance(raw_mode, str)
+        and raw_mode.strip().lower() in ALLOWED_INSTRUCTION_MODES
+    ):
+        instruction_mode = raw_mode.strip().lower()
+    else:
+        raise ValueError(
+            f"instruction_mode must be one of {sorted(ALLOWED_INSTRUCTION_MODES)}"
+        )
     return {
         "action": action,
         "decision_key": key,
@@ -45,6 +90,7 @@ def validate_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "reason": reason,
         "edits": edits,
         "instruction": instruction,
+        "instruction_mode": instruction_mode,
         "user_id": payload.get("user_id") or "unknown",
         "user_role": payload.get("user_role") or "reviewer",
     }

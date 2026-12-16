@@ -43,6 +43,10 @@ def _norm_str(s: str | None) -> str:
     return (s or "").strip().lower()
 
 
+def _norm_ws(s: str | None) -> str:
+    return " ".join((s or "").split())
+
+
 def _ambiguous_dates(text: str) -> list[str]:
     found = []
     for m in _DATE_PATTERN.finditer(text):
@@ -299,8 +303,13 @@ def check_r14(ctx: ValidationContext) -> list[Flag]:
             ))
 
     if ctx.reader2_quotes and ctx.document_text:
+        norm_doc = _norm_ws(ctx.document_text)
         for name, q in ctx.reader2_quotes.items():
-            if q.quote and q.quote not in ctx.document_text:
+            if (
+                q.quote
+                and q.quote not in ctx.document_text
+                and _norm_ws(q.quote) not in norm_doc
+            ):
                 flags.append(Flag(
                     rule_id="R14", field=name, severity=FlagSeverity.hard,
                     message=f"Reader 2 quote for {name} not found in document",
@@ -321,7 +330,10 @@ def check_r15(ctx: ValidationContext) -> list[Flag]:
         if li.quantity is None or li.unit_price is None or li.amount is None:
             continue
         expected = li.quantity * li.unit_price
-        if not _money_eq(expected, li.amount, tol):
+        match = _money_eq(expected, li.amount, tol) or (
+            li.amount < 0 and _money_eq(expected, -li.amount, tol)
+        )
+        if not match:
             flags.append(Flag(
                 rule_id="R15", field="line_items", severity=FlagSeverity.hard,
                 message=f"Line {idx + 1}: qty({li.quantity}) * unit_price({li.unit_price}) = {expected} != amount({li.amount})",

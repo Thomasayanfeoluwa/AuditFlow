@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+import time
 import uuid
 from typing import Any
 
@@ -82,12 +84,43 @@ COMPOSIO_PROVIDER_HOSTS: dict[str, frozenset[str]] = {
 }
 
 
-def get_composio_client() -> Composio:
-    """Return an initialized Composio SDK client from COMPOSIO_API_KEY."""
+COMPOSIO_DEFAULT_TIMEOUT_SECONDS = 10
+COMPOSIO_DEFAULT_MAX_RETRIES = 1
+COMPOSIO_VERIFY_CACHE_TTL_SECONDS = 300
+
+_composio_client_cache: dict[tuple[str, int, int], Composio] = {}
+_composio_client_lock = threading.Lock()
+
+
+def reset_composio_client_cache() -> None:
+    """Clear cached Composio SDK clients (used in unit tests)."""
+    with _composio_client_lock:
+        _composio_client_cache.clear()
+
+
+def get_composio_client(
+    *,
+    timeout: int = COMPOSIO_DEFAULT_TIMEOUT_SECONDS,
+    max_retries: int = COMPOSIO_DEFAULT_MAX_RETRIES,
+) -> Composio:
+    """Return a cached, timeout-bounded Composio SDK client from COMPOSIO_API_KEY."""
     api_key = (settings.composio_api_key or "").strip()
     if not api_key:
         raise ValueError("COMPOSIO_API_KEY is not configured on the server.")
-    return Composio(api_key=api_key)
+    key = (api_key, int(timeout), int(max_retries))
+    cached = _composio_client_cache.get(key)
+    if cached is not None:
+        return cached
+    with _composio_client_lock:
+        cached = _composio_client_cache.get(key)
+        if cached is None:
+            cached = Composio(
+                api_key=api_key,
+                timeout=int(timeout),
+                max_retries=int(max_retries),
+            )
+            _composio_client_cache[key] = cached
+        return cached
 
 
 def get_auth_config_id(provider: str) -> str:
@@ -168,6 +201,7 @@ def save_composio_connection(
         "composio_user_id": f"company:{company_id}",
         "auth_config_id": auth_config_id,
         "composio_status": status,
+        "composio_last_verified_at": int(time.time()),
     }
     if connected_account_id:
         updates["connected_account_id"] = connected_account_id
@@ -313,6 +347,10 @@ def create_composio_proxy_transport(
                     user_id=user_id,
                     parameters=parameters,
                 )
+            except httpx.TimeoutException as exc:
+                raise TransientConnectorError(
+                    f"Composio proxy timed out for {provider}."
+                ) from exc
             except (SDKError, ComposioError) as exc:
                 status_code = getattr(exc, "status_code", None)
                 if status_code == 429 or (
@@ -489,6 +527,44 @@ def verify_composio_connection(
     if include_provider_metadata:
         result["provider_metadata"] = provider_metadata
     return result
+
+
+def verify_composio_connection_cached(
+    *,
+    company_id: uuid.UUID,
+    provider: str,
+    connector_config: dict[str, Any],
+    live: bool = False,
+    ttl_seconds: int = COMPOSIO_VERIFY_CACHE_TTL_SECONDS,
+    verify_fn: Any = None,
+) -> dict[str, Any]:
+    """Verify a Composio connection, using recent cached status unless live=True."""
+    if not live and provider in COMPOSIO_PROVIDERS:
+        account_id = str(connector_config.get("connected_account_id") or "").strip()
+        expected_user_id = f"company:{company_id}"
+        last_verified = int(connector_config.get("composio_last_verified_at") or 0)
+        is_fresh = last_verified > 0 and (time.time() - last_verified) < ttl_seconds
+        if (
+            is_fresh
+            and str(connector_config.get("auth_method") or "").lower() == "composio"
+            and account_id.startswith("ca_")
+            and str(connector_config.get("composio_user_id") or "") == expected_user_id
+            and str(connector_config.get("composio_provider") or "") == provider
+            and str(connector_config.get("auth_config_id") or "")
+            == get_auth_config_id(provider)
+            and str(connector_config.get("composio_status") or "").upper() == "ACTIVE"
+        ):
+            return {
+                "ok": True,
+                "message": f"{COMPOSIO_PROVIDERS[provider][1]} is connected through Composio.",
+                "cached": True,
+            }
+    fn = verify_fn or verify_composio_connection
+    return fn(
+        company_id=company_id,
+        provider=provider,
+        connector_config=connector_config,
+    )
 
 
 def list_composio_auth_configs() -> dict[str, bool]:

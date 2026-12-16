@@ -56,3 +56,9 @@ uv.lock
 # Personal standard & legacy README backup (never commit)
 AI-WORKFLOW-STANDARD.md
 README.legacy.md
+
+# Ignore changelog
+CHANGELOG.md
+
+# Ignore internal notes
+*Handover Note.md

@@ -58,13 +58,38 @@ class ConnectorResult:
     error_message: str | None = None
 
 
+def _extract_error_summary(response: httpx.Response) -> str:
+    text = response.text or ""
+    try:
+        data = response.json()
+    except Exception:
+        return text[:300]
+    if isinstance(data, dict):
+        msgs: list[str] = []
+        for el in data.get("Elements") or []:
+            if not isinstance(el, dict):
+                continue
+            for ve in el.get("ValidationErrors") or []:
+                if isinstance(ve, dict) and ve.get("Message"):
+                    msgs.append(str(ve["Message"]))
+            for li in el.get("LineItems") or []:
+                if not isinstance(li, dict):
+                    continue
+                for ve in li.get("ValidationErrors") or []:
+                    if isinstance(ve, dict) and ve.get("Message"):
+                        msgs.append(str(ve["Message"]))
+        if msgs:
+            return "; ".join(dict.fromkeys(msgs))[:500]
+    return text[:300]
+
+
 def raise_for_http_status(response: httpx.Response, service_name: str) -> None:
     """Classify an HTTP response into OK, transient retry, or permanent failure."""
     code = response.status_code
     if 200 <= code < 300:
         return
 
-    snippet = (response.text or "")[:300]
+    snippet = _extract_error_summary(response)
     msg = f"{service_name} returned HTTP {code}: {snippet}".strip()
     if code == 429 or 500 <= code < 600:
         raise TransientConnectorError(msg)

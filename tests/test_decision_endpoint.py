@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 import app.agent.investigator as inv_mod
 from app.db.models import AuditEvent, Decision, Document, Record
@@ -54,6 +54,7 @@ def _seed_record() -> uuid.UUID:
         db.add(rec)
         db.commit()
         db.refresh(rec)
+        _CREATED_RECORD_IDS.append(rec.id)
         return rec.id
     finally:
         db.close()
@@ -105,6 +106,36 @@ def db_reachable():
         db.close()
     except Exception as e:
         pytest.skip(f"DB not reachable: {e}")
+
+
+_CREATED_RECORD_IDS: list[uuid.UUID] = []
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_seeded_records():
+    yield
+    if not _CREATED_RECORD_IDS:
+        return
+    ids = list(_CREATED_RECORD_IDS)
+    _CREATED_RECORD_IDS.clear()
+    db = SessionLocal()
+    try:
+        doc_ids = list(
+            db.scalars(select(Record.document_id).where(Record.id.in_(ids))).all()
+        )
+        db.execute(delete(AuditEvent).where(AuditEvent.record_id.in_(ids)))
+        for rid in ids:
+            rec = db.get(Record, rid)
+            if rec is not None:
+                db.delete(rec)
+        db.flush()
+        for did in doc_ids:
+            doc = db.get(Document, did)
+            if doc is not None:
+                db.delete(doc)
+        db.commit()
+    finally:
+        db.close()
 
 
 @pytest.fixture
@@ -706,13 +737,14 @@ def test_modify_edit_introducing_hard_flag_reblocks_approve(client):
     snapshot = graph.get_state({"configurable": {"thread_id": str(rid)}})
     assert snapshot.interrupts, "Graph did not pause back at approve after hard flag"
 
-# 3. Now Approve with edits fixing the invoice_number -> should succeed and commit
+    # 3. Now Approve with edits fixing the invoice_number -> should succeed and commit
+    fixed_invoice_number = f"INV-VALID-FIXED-{uuid.uuid4().hex[:8]}"
     r_fix = client.post(
         f"/records/{rid}/decision",
         json={
             "action": "approve",
             "reason": "Fixed invoice number in review",
-            "edits": {"invoice_number": "INV-VALID-FIXED"},
+            "edits": {"invoice_number": fixed_invoice_number},
             "record_version": version,
             "decision_key": uuid.uuid4().hex,
         },
@@ -723,7 +755,7 @@ def test_modify_edit_introducing_hard_flag_reblocks_approve(client):
     try:
         rec = db.get(Record, rid)
         assert rec.status == "approved", "Record failed to approve after fixing hard flag"
-        assert rec.invoice_number == "INV-VALID-FIXED"
+        assert rec.invoice_number == fixed_invoice_number
     finally:
         db.close()
 
@@ -778,3 +810,245 @@ def test_decision_and_audit_not_written_if_graph_invoke_fails(client, monkeypatc
         assert audit is None, "Audit was written despite graph failure!"
     finally:
         db.close()
+
+
+def test_date_r11_r14_hard_flags_require_reason_and_write_rule_override_audit(client):
+    """R11 and R14 on invoice_date are blocked without reason, allowed with reason,
+    and write rule_override audit rows."""
+    from app.schemas import Flag, FlagSeverity
+
+    rid = _seed_record()
+    date_flags = [
+        Flag(
+            rule_id="R11",
+            field="invoice_date",
+            severity=FlagSeverity.hard,
+            message="Ambiguous date(s) in document: 09/03/2026",
+        ),
+        Flag(
+            rule_id="R14",
+            field="invoice_date",
+            severity=FlagSeverity.hard,
+            message="Readers disagree on invoice_date: '2026-03-09' vs 'None'",
+        ),
+    ]
+
+    original_gemini = inv_mod._default_gemini_call
+    inv_mod._default_gemini_call = lambda m: json.dumps(
+        {"action": "done", "summary": "date needs human confirmation"}
+    )
+    try:
+        graph = build_graph_persistent(node_registry={
+            "extract": lambda s: {"inv": _seed_invoice(), "inv_source": "mock"},
+            "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
+            "compare": lambda s: {"r14_flags": []},
+            "validate": lambda s: {"validation_flags": date_flags},
+            "route": lambda s: {"route": "needs_review"},
+        })
+        seed_text = "Calanque Hardware SARL Invoice AC-87051 Date 09/03/2026 Total 100.00 EUR"
+        cfg = {"configurable": {"thread_id": str(rid)}}
+        graph.invoke(
+            {
+                "record_id": str(rid),
+                "text": seed_text,
+                "img_bytes": None,
+                "mime": "text/plain",
+                "ocr_text": seed_text,
+            },
+            config=cfg,
+        )
+    finally:
+        inv_mod._default_gemini_call = original_gemini
+
+    with SessionLocal() as db:
+        version = db.get(Record, rid).version
+
+    # Without reason -> still blocked at approve
+    r_no_reason = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "approve",
+            "record_version": version,
+            "decision_key": uuid.uuid4().hex,
+        },
+    )
+    assert r_no_reason.status_code == 200, r_no_reason.text
+    with SessionLocal() as db:
+        rec = db.get(Record, rid)
+        assert rec.status != "approved"
+        version = rec.version
+
+    # With reason -> approved and rule_override audit rows written
+    r_with_reason = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "approve",
+            "reason": "Confirmed French dd/mm/yyyy date is 2026-03-09",
+            "record_version": version,
+            "decision_key": uuid.uuid4().hex,
+            "user_id": "reviewer-date@example.com",
+        },
+    )
+    assert r_with_reason.status_code == 200, r_with_reason.text
+    with SessionLocal() as db:
+        assert db.get(Record, rid).status == "approved"
+        overrides = db.scalars(
+            select(AuditEvent).where(
+                AuditEvent.record_id == rid,
+                AuditEvent.event_type == "rule_override",
+            )
+        ).all()
+        assert {(o.payload.get("rule_id"), o.payload.get("field")) for o in overrides} == {
+            ("R11", "invoice_date"),
+            ("R14", "invoice_date"),
+        }
+        assert all(
+            o.payload.get("reason") == "Confirmed French dd/mm/yyyy date is 2026-03-09"
+            and o.payload.get("actor") == "reviewer-date@example.com"
+            for o in overrides
+        )
+
+
+def test_non_date_r14_hard_flag_remains_blocked_even_with_reason(client):
+    """R14 on non-date fields (e.g. total) must stay blocked even with a reason."""
+    from app.schemas import Flag, FlagSeverity
+
+    rid = _seed_record()
+    total_flag = Flag(
+        rule_id="R14",
+        field="total",
+        severity=FlagSeverity.hard,
+        message="Readers disagree on total: '100.00' vs '120.00'",
+    )
+
+    original_gemini = inv_mod._default_gemini_call
+    inv_mod._default_gemini_call = lambda m: json.dumps(
+        {"action": "done", "summary": "total mismatch"}
+    )
+    try:
+        graph = build_graph_persistent(node_registry={
+            "extract": lambda s: {"inv": _seed_invoice(), "inv_source": "mock"},
+            "second_read": lambda s: {"inv2": None, "quotes2": {}, "r2_model": "mock"},
+            "compare": lambda s: {"r14_flags": []},
+            "validate": lambda s: {"validation_flags": [total_flag]},
+            "route": lambda s: {"route": "needs_review"},
+        })
+        seed_text = "Acme Invoice INV-DEC Date 2026-01-01 Total 100.00 USD"
+        graph.invoke(
+            {
+                "record_id": str(rid),
+                "text": seed_text,
+                "img_bytes": None,
+                "mime": "text/plain",
+                "ocr_text": seed_text,
+            },
+            config={"configurable": {"thread_id": str(rid)}},
+        )
+    finally:
+        inv_mod._default_gemini_call = original_gemini
+
+    with SessionLocal() as db:
+        version = db.get(Record, rid).version
+
+    r = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "approve",
+            "reason": "Trying to bypass total mismatch",
+            "record_version": version,
+            "decision_key": uuid.uuid4().hex,
+        },
+    )
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        assert db.get(Record, rid).status != "approved"
+
+
+def test_modify_instruction_default_note_skips_investigator(client):
+    """Modify with instruction text and default/note mode skips AI Investigator."""
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    with SessionLocal() as db:
+        version = db.get(Record, rid).version
+
+    investigator_calls = 0
+    original_gemini = inv_mod._default_gemini_call
+
+    def counting_gemini(_messages):
+        nonlocal investigator_calls
+        investigator_calls += 1
+        return json.dumps({"action": "done", "summary": "should not run"})
+
+    inv_mod._default_gemini_call = counting_gemini
+    try:
+        r = client.post(
+            f"/records/{rid}/decision",
+            json={
+                "action": "modify",
+                "edits": {"vendor": "Acme Updated"},
+                "instruction": "yes, looks fine",
+                "record_version": version,
+                "decision_key": uuid.uuid4().hex,
+            },
+        )
+        assert r.status_code == 200, r.text
+        assert investigator_calls == 0, "Investigator should NOT run for note mode"
+    finally:
+        inv_mod._default_gemini_call = original_gemini
+
+    with SessionLocal() as db:
+        dec = db.scalar(select(Decision).where(Decision.record_id == rid))
+        assert dec is not None
+        assert dec.instruction == "yes, looks fine"
+
+
+def test_modify_instruction_mode_research_runs_investigator(client):
+    """Modify with instruction_mode='research' and instruction runs Investigator."""
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    with SessionLocal() as db:
+        version = db.get(Record, rid).version
+
+    investigator_calls = 0
+    original_gemini = inv_mod._default_gemini_call
+
+    def counting_gemini(_messages):
+        nonlocal investigator_calls
+        investigator_calls += 1
+        return json.dumps({"action": "done", "summary": "re-checked page 2"})
+
+    inv_mod._default_gemini_call = counting_gemini
+    try:
+        r = client.post(
+            f"/records/{rid}/decision",
+            json={
+                "action": "modify",
+                "instruction": "Check the invoice date on page 2",
+                "instruction_mode": "research",
+                "record_version": version,
+                "decision_key": uuid.uuid4().hex,
+            },
+        )
+        assert r.status_code == 200, r.text
+        assert investigator_calls == 1, "Investigator should run once for research mode"
+    finally:
+        inv_mod._default_gemini_call = original_gemini
+
+
+def test_modify_invalid_instruction_mode_returns_400(client):
+    rid = _seed_record()
+    _seed_paused_thread(rid)
+    with SessionLocal() as db:
+        version = db.get(Record, rid).version
+
+    r = client.post(
+        f"/records/{rid}/decision",
+        json={
+            "action": "modify",
+            "instruction": "check",
+            "instruction_mode": "invalid_mode",
+            "record_version": version,
+            "decision_key": uuid.uuid4().hex,
+        },
+    )
+    assert r.status_code == 400

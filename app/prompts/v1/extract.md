@@ -39,9 +39,9 @@ You MUST NOT return any field that is not listed above. No extra fields, no comm
 - Format: YYYY-MM-DD. If the year is printed as two digits, expand to four.
 
 ### currency
-- A 3-letter code. Look for a symbol (£, €, ₦, $) and a country context.
-- If only the symbol is shown and the country is unclear, return `null`.
-- Uppercase only. `NGN`, `USD`, `EUR`, `GBP`. Never `ngn` or `Naira`.
+- A 3-letter ISO 4217 code, uppercase (`NGN`, `USD`, `EUR`, `GBP`, `INR`, etc.). Never `ngn` or `Naira`.
+- Map unambiguous symbols: `₦` → `NGN`, `€` → `EUR`, `£` → `GBP`, `₹` / `Rs` → `INR`.
+- For `$`: default `$` (or `US$`) to `USD` unless an explicit currency prefix/code (`CAD`, `C$`, `AUD`, `A$`, `SGD`, `S$`, `NZD`, `HKD`) or the **vendor/issuer address** (ignore customer `Bill To` / `Ship To` countries) specifies another dollar currency.
 
 ### subtotal
 - The amount before tax.

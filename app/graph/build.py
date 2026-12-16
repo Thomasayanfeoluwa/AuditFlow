@@ -39,7 +39,7 @@ from app.graph.nodes.compare import compare_readers
 from app.graph.nodes.extract import extract_with_source
 from app.graph.nodes.second_read import second_read
 from app.graph.state import GraphState
-from app.schemas import Flag, Invoice, ValidationContext
+from app.schemas import ExistingRecordSummary, Flag, Invoice, ValidationContext, VendorHistoryEntry
 from app.validation.rules import validate
 
 logger = logging.getLogger("app.graph.build")
@@ -77,22 +77,101 @@ def node_compare(state: GraphState) -> dict[str, Any]:
     return {"r14_flags": flags}
 
 
+def _load_validation_history(
+    record_id_str: str | None, current_vendor: str | None = None
+) -> tuple[list[ExistingRecordSummary], list[VendorHistoryEntry]]:
+    if not record_id_str:
+        return [], []
+    try:
+        import uuid as _uuid
+        from decimal import Decimal
+
+        from sqlalchemy import select
+
+        from app.db.models import Record
+        from app.db.session import SessionLocal
+
+        rec_uuid = _uuid.UUID(record_id_str)
+        with SessionLocal() as db:
+            current = db.get(Record, rec_uuid)
+            if current is None:
+                return [], []
+            stmt = select(Record).where(
+                Record.id != rec_uuid,
+                Record.status.in_(("approved", "auto_approved")),
+            )
+            if current.company_id is not None:
+                stmt = stmt.where(Record.company_id == current.company_id)
+            rows = db.scalars(stmt.limit(200)).all()
+
+            existing: list[ExistingRecordSummary] = []
+            history: list[VendorHistoryEntry] = []
+            norm_vendor = (current_vendor or current.vendor or "").strip().lower()
+
+            for row in rows:
+                row_total = Decimal(str(row.total)) if row.total is not None else None
+                existing.append(
+                    ExistingRecordSummary(
+                        record_id=str(row.id),
+                        vendor=row.vendor,
+                        invoice_number=row.invoice_number,
+                        invoice_date=row.invoice_date,
+                        total=row_total,
+                        currency=row.currency,
+                    )
+                )
+                if (
+                    norm_vendor
+                    and row.vendor
+                    and row.vendor.strip().lower() == norm_vendor
+                    and row.invoice_number
+                    and row.invoice_date
+                    and row_total is not None
+                    and row.currency
+                ):
+                    history.append(
+                        VendorHistoryEntry(
+                            invoice_number=row.invoice_number,
+                            invoice_date=row.invoice_date,
+                            total=row_total,
+                            currency=row.currency,
+                        )
+                    )
+            return existing, history
+    except Exception:
+        return [], []
+
+
 def node_validate(state: GraphState) -> dict[str, Any]:
-    # Cross-document context (existing_records, vendor_history) is
-    # empty for single-document pipeline tests. A later gate loads them from
-    # the database before invoking the graph.
+    r1 = state.get("inv") or Invoice()
+    existing_records, vendor_history = _load_validation_history(
+        state.get("record_id"), current_vendor=r1.vendor
+    )
     ctx = ValidationContext(
-        reader1=state.get("inv") or Invoice(),
+        reader1=r1,
         reader2=state.get("inv2") or Invoice(),
         reader2_quotes=state.get("quotes2", {}),
         document_text=state["ocr_text"],
-        existing_records=[],
-        vendor_history=[],
+        existing_records=existing_records,
+        vendor_history=vendor_history,
     )
     result = validate(ctx)
+    edited_fields = set(state.get("edited_fields") or [])
     for f in state.get("r14_flags", []):
         result.add(f)
-    return {"validation_flags": list(result.flags)}
+    has_core_manual = bool(edited_fields) and bool(
+        r1.vendor and r1.invoice_number and r1.total is not None
+    )
+    flags = [
+        f
+        for f in result.flags
+        if not (
+            (f.rule_id == "R14" and f.field in edited_fields)
+            or (f.rule_id == "R11" and "invoice_date" in edited_fields)
+            or (f.rule_id == "R12" and has_core_manual)
+        )
+    ]
+    return {"validation_flags": flags}
 
 
 def node_route(state: GraphState) -> dict[str, Any]:
@@ -143,6 +222,20 @@ def node_investigate(state: GraphState) -> dict[str, Any]:
     executions = state.get("investigator_executions") or {}
     step = state.get("investigator_step") or 0
     reviewer_answer = state.get("reviewer_answer")
+    decision_state = state.get("decision")
+    raw_instr = (
+        decision_state.get("instruction")
+        if isinstance(decision_state, dict)
+        else None
+    )
+    reviewer_instruction = str(raw_instr).strip() if raw_instr else None
+    if reviewer_instruction:
+        step = 0
+    cleared_decision = (
+        {**decision_state, "instruction": None, "instruction_mode": None}
+        if isinstance(decision_state, dict) and reviewer_instruction
+        else decision_state
+    )
 
     db = SessionLocal()
     try:
@@ -155,6 +248,7 @@ def node_investigate(state: GraphState) -> dict[str, Any]:
             executions=executions,
             step=step,
             reviewer_answer=reviewer_answer,
+            reviewer_instruction=reviewer_instruction,
         )
     except Exception as exc:
         logger.exception("Investigator failed: %s", exc)
@@ -180,6 +274,7 @@ def node_investigate(state: GraphState) -> dict[str, Any]:
             "investigation_paused": True,
             "pending_question": _extract_pending_question(messages),
             "reviewer_answer": None,
+            "decision": cleared_decision,
         }
 
     return {
@@ -191,6 +286,7 @@ def node_investigate(state: GraphState) -> dict[str, Any]:
         "investigation_paused": False,
         "pending_question": None,
         "reviewer_answer": None,
+        "decision": cleared_decision,
     }
 
 
@@ -448,6 +544,39 @@ def build_graph(
     builder.add_node("validate_after_modify", validate_fn)
     builder.add_node("validate_after_approve", validate_fn)
 
+    def _is_reason_overridable_hard(flag: Flag) -> bool:
+        return flag.rule_id in ("R11", "R14") and flag.field == "invoice_date"
+
+    def _can_approve_flags(flags: list[Flag], *, role: str, reason: str) -> bool:
+        from app.schemas import FlagSeverity
+
+        r7_flags = [f for f in flags if f.rule_id == "R7"]
+        if r7_flags and (role != "admin" or not reason):
+            return False
+
+        overridable_hard = [
+            f
+            for f in flags
+            if f.severity == FlagSeverity.hard
+            and f.rule_id != "R7"
+            and _is_reason_overridable_hard(f)
+        ]
+        if overridable_hard and (role not in ("reviewer", "admin") or not reason):
+            return False
+
+        blocking_hard = [
+            f
+            for f in flags
+            if f.severity == FlagSeverity.hard
+            and f.rule_id != "R7"
+            and not _is_reason_overridable_hard(f)
+        ]
+        if blocking_hard:
+            return False
+
+        soft = [f for f in flags if f.severity == FlagSeverity.soft]
+        return not (soft and not reason)
+
     def _after_approve(state: GraphState) -> str:
         d = state.get("decision") or {}
         action = d.get("action")
@@ -455,24 +584,9 @@ def build_graph(
             if d.get("edits"):
                 return "validate_after_approve"
             flags = state.get("validation_flags") or []
-            from app.schemas import FlagSeverity
-
             reason = (d.get("reason") or "").strip()
             role = d.get("role") or ""
-
-            r7_flags = [f for f in flags if f.rule_id == "R7"]
-            if r7_flags and (role != "admin" or not reason):
-                return "approve"
-
-            other_hard = [f for f in flags if f.severity == FlagSeverity.hard and f.rule_id != "R7"]
-            if other_hard:
-                return "approve"
-
-            soft = [f for f in flags if f.severity == FlagSeverity.soft]
-            if soft and not reason:
-                return "approve"
-
-            return "commit"
+            return "commit" if _can_approve_flags(flags, role=role, reason=reason) else "approve"
         if action == "reject":
             return "commit"
         if action == "modify":
@@ -485,28 +599,16 @@ def build_graph(
     def _after_validate_approve(state: GraphState) -> str:
         d = state.get("decision") or {}
         flags = state.get("validation_flags") or []
-        from app.schemas import FlagSeverity
-
         reason = (d.get("reason") or "").strip()
         role = d.get("role") or ""
-
-        r7_flags = [f for f in flags if f.rule_id == "R7"]
-        if r7_flags and (role != "admin" or not reason):
-            return "approve"
-
-        other_hard = [f for f in flags if f.severity == FlagSeverity.hard and f.rule_id != "R7"]
-        if other_hard:
-            return "approve"
-
-        soft = [f for f in flags if f.severity == FlagSeverity.soft]
-        if soft and not reason:
-            return "approve"
-
-        return "commit"
+        return "commit" if _can_approve_flags(flags, role=role, reason=reason) else "approve"
 
     def _after_validate_modify(state: GraphState) -> str:
         d = state.get("decision") or {}
-        if d.get("instruction"):
+        if (
+            d.get("instruction_mode") == "research"
+            and (d.get("instruction") or "").strip()
+        ):
             return "investigate"
         return "approve"
 

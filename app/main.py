@@ -60,6 +60,7 @@ from app.connectors import (
 from app.connectors.composio_client import (
     COMPOSIO_PROVIDERS,
     verify_composio_connection,
+    verify_composio_connection_cached,
 )
 from app.connectors.crypto import decrypt_config, encrypt_config, mask_config
 from app.connectors.excel import verify_excel_workbook
@@ -119,25 +120,50 @@ async def lifespan(app: FastAPI):
 
     def _recover_abandoned_records() -> None:
         try:
+            from datetime import datetime, timedelta
+
+            stale_cutoff = datetime.now(UTC) - timedelta(hours=1)
+            requeue_ids: list[str] = []
+            stale_ids: list[str] = []
+
             with SessionLocal() as db:
                 stuck = db.scalars(
                     select(Record).where(Record.status.in_(("processing", "queued")))
                 ).all()
                 if not stuck:
                     return
-                stuck_ids = [str(r.id) for r in stuck]
-                log_event(
-                    logger,
-                    logging.INFO,
-                    "startup.recovery",
-                    f"Startup recovery: re-queuing {len(stuck_ids)} abandoned records from previous run",
-                    count=len(stuck_ids),
-                    record_ids=stuck_ids,
-                )
+                for r in stuck:
+                    updated = r.updated_at or r.created_at
+                    if updated is not None and updated.tzinfo is None:
+                        updated = updated.replace(tzinfo=UTC)
+                    if updated is not None and updated < stale_cutoff:
+                        r.status = "failed"
+                        stale_ids.append(str(r.id))
+                    else:
+                        requeue_ids.append(str(r.id))
+                if stale_ids:
+                    db.commit()
+                    log_event(
+                        logger,
+                        logging.WARNING,
+                        "startup.recovery_stale",
+                        f"Startup recovery: marked {len(stale_ids)} stale records (>1h) as failed",
+                        count=len(stale_ids),
+                        record_ids=stale_ids,
+                    )
+                if requeue_ids:
+                    log_event(
+                        logger,
+                        logging.INFO,
+                        "startup.recovery",
+                        f"Startup recovery: re-queuing {len(requeue_ids)} abandoned records from previous run",
+                        count=len(requeue_ids),
+                        record_ids=requeue_ids,
+                    )
 
             from app.graph.runner import run_pipeline
 
-            for rid in stuck_ids:
+            for rid in requeue_ids:
                 try:
                     run_pipeline(rid)
                 except Exception as exc:
@@ -337,6 +363,7 @@ class DecisionRequest(BaseModel):
     reason: str | None = None
     edits: dict[str, Any] | None = None
     instruction: str | None = None
+    instruction_mode: str | None = None
     user_id: str | None = None
     user_role: str | None = None
 
@@ -410,7 +437,11 @@ _FORBIDDEN_CLOUD_CONFIG_KEYS = frozenset(
 
 def _mask_connector_config(config: dict[str, Any]) -> dict[str, Any]:
     masked = mask_config(config)
-    return {k: v for k, v in masked.items() if k not in _HIDDEN_COMPOSIO_KEYS}
+    return {
+        k: v
+        for k, v in masked.items()
+        if k not in _HIDDEN_COMPOSIO_KEYS and k != "composio_last_verified_at"
+    }
 
 
 def _serialize_record_summary(rec: Record, doc: Document | None) -> dict[str, Any]:
@@ -723,6 +754,9 @@ def update_connector(
         )
         db.commit()
         db.refresh(row)
+        from app.connectors.routes import invalidate_connector_options_cache
+
+        invalidate_connector_options_cache(company_uuid, connector_type)
         return {
             "connector_type": row.connector_type,
             "enabled": row.enabled,
@@ -750,6 +784,9 @@ def disconnect_connector(
             connector_type=connector_type,
             actor=admin.email,
         )
+        from app.connectors.routes import invalidate_connector_options_cache
+
+        invalidate_connector_options_cache(company_uuid, connector_type)
         return {
             "connector_type": connector_type,
             "enabled": False,
@@ -790,11 +827,22 @@ def test_connector(
         cfg = decrypt_config(row.config)
         result: dict[str, Any]
         if connector_type in COMPOSIO_PROVIDERS:
-            result = verify_composio_connection(
+            from app.connectors.base import persist_connector_updates
+
+            result = verify_composio_connection_cached(
                 company_id=company_uuid,
                 provider=connector_type,
                 connector_config=cfg,
+                live=live,
+                verify_fn=verify_composio_connection,
             )
+            if result.get("ok") and not result.get("cached"):
+                persist_connector_updates(
+                    db,
+                    company_uuid,
+                    connector_type,
+                    {"composio_last_verified_at": int(time.time())},
+                )
         elif connector_type == "excel":
             wb_path = str(cfg.get("workbook_path") or settings.excel_path).strip()
             result = verify_excel_workbook(wb_path)
@@ -1113,6 +1161,7 @@ def get_record_detail(
         )
 
         summary = _serialize_record_summary(rec, doc)
+        is_in_review = rec.status in ("needs_review", "needs_review_note", "blocked")
         if r1_vals:
             for fld in (
                 "vendor",
@@ -1123,10 +1172,16 @@ def get_record_detail(
                 "tax",
                 "total",
             ):
-                if summary.get(fld) is None and r1_vals.get(fld) is not None:
+                if (is_in_review or summary.get(fld) is None) and r1_vals.get(fld) is not None:
                     summary[fld] = (
                         str(r1_vals[fld]) if fld in ("subtotal", "tax", "total") else r1_vals[fld]
                     )
+        cp_flags = cp_vals.get("validation_flags")
+        if is_in_review and isinstance(cp_flags, list):
+            summary["flags"] = [
+                f.model_dump(mode="json") if hasattr(f, "model_dump") else f
+                for f in cp_flags
+            ]
 
         db_lines = [
             {
@@ -1489,6 +1544,7 @@ def list_audit_events(
 def submit_decision(
     record_id: str,
     body: DecisionRequest,
+    background_tasks: BackgroundTasks,
     user: Annotated[User | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
     if user is not None and user.role == Role.uploader:
@@ -1558,13 +1614,34 @@ def submit_decision(
         logger.exception("resume failed: %s", exc)
         raise HTTPException(status_code=500, detail=f"resume failed: {exc}") from exc
     finally:
-        flush_langfuse()
+        background_tasks.add_task(flush_langfuse)
 
     # 3. Decision and audit recorded only for committed graph executions
     db = SessionLocal()
     try:
         record = db.get(Record, record_uuid)
         if record is not None:
+            if payload["action"] == "modify":
+                from app.graph.persist import sync_record_from_state
+
+                snap_after = graph.get_state(config)
+                vals_after = snap_after.values if snap_after and isinstance(snap_after.values, dict) else {}
+                if vals_after:
+                    sync_record_from_state(db, record, vals_after)
+                    if isinstance(vals_after.get("validation_flags"), list):
+                        record.flags = [
+                            f.model_dump(mode="json") if hasattr(f, "model_dump") else f
+                            for f in vals_after["validation_flags"]
+                        ]
+                    route_map = {
+                        "auto_approve": "auto_approved",
+                        "needs_review": "needs_review",
+                        "needs_review_note": "needs_review_note",
+                        "blocked": "blocked",
+                    }
+                    new_route = vals_after.get("route")
+                    if new_route in route_map:
+                        record.status = route_map[new_route]
             decision_mod.insert_decision(db, record, payload)
             write_audit(
                 db,
@@ -1580,6 +1657,54 @@ def submit_decision(
             )
             db.refresh(record)
             if record.status == "approved":
+                snap_committed = graph.get_state(config)
+                committed_vals = (
+                    snap_committed.values
+                    if snap_committed and isinstance(snap_committed.values, dict)
+                    else {}
+                )
+                committed_flags = committed_vals.get("validation_flags") or []
+                reason_text = (payload.get("reason") or "").strip()
+                wrote_override = False
+                for fl in committed_flags:
+                    rid_code = getattr(fl, "rule_id", None) or (
+                        fl.get("rule_id") if isinstance(fl, dict) else None
+                    )
+                    fld_name = getattr(fl, "field", None) or (
+                        fl.get("field") if isinstance(fl, dict) else None
+                    )
+                    sev = getattr(fl, "severity", None) or (
+                        fl.get("severity") if isinstance(fl, dict) else None
+                    )
+                    sev_str = sev.value if hasattr(sev, "value") else str(sev or "")
+                    is_override = (
+                        (rid_code == "R7" and payload.get("role") == "admin")
+                        or (
+                            sev_str == "hard"
+                            and rid_code in ("R11", "R14")
+                            and fld_name == "invoice_date"
+                            and payload.get("role") in ("reviewer", "admin")
+                        )
+                    )
+                    if is_override and reason_text:
+                        db.add(
+                            AuditEvent(
+                                company_id=record.company_id,
+                                record_id=record.id,
+                                event_type="rule_override",
+                                actor=payload["user_id"],
+                                payload={
+                                    "rule_id": rid_code,
+                                    "field": fld_name,
+                                    "reason": reason_text,
+                                    "actor": payload["user_id"],
+                                    "decision_key": payload["decision_key"],
+                                },
+                            )
+                        )
+                        wrote_override = True
+                if wrote_override:
+                    db.commit()
                 deliver_approved_record(db, record, actor=payload["user_id"])
             elif record.status == "rejected":
                 notify_record_status(
@@ -1595,7 +1720,9 @@ def submit_decision(
                 edits=payload.get("edits"),
                 reason=payload.get("reason"),
                 actor=payload["user_id"],
+                flush=False,
             )
+            background_tasks.add_task(flush_langfuse)
     finally:
         db.close()
 

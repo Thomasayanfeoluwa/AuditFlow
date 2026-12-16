@@ -48,7 +48,7 @@ Examples of an **invalid** quote (do NOT do this):
 
 ### invoice_number
 - The **invoice's own identifier**. Not a PO number, not a customer reference.
-- Quote: the label AND value, e.g. `"Invoice Number: INV-2026-0001"`.
+- Quote: the label AND value when on the same line (e.g. `"Invoice Number: INV-2026-0001"`), or the exact `# <number>` / value token line when stacked below a header (e.g. `"# 29578"`).
 
 ### invoice_date
 - The date the invoice was **issued**. Not "Due Date", "Order Date", "Delivery Date".
@@ -57,8 +57,10 @@ Examples of an **invalid** quote (do NOT do this):
 
 ### currency
 - 3-letter ISO 4217 code, uppercase.
-- If only a symbol (₦, £, €, $) is printed, quote the symbol AND surrounding text.
-- If currency cannot be determined, return `null`.
+- Map unambiguous symbols: `₦` -> `NGN`, `€` -> `EUR`, `£` -> `GBP`, `₹` / `Rs` -> `INR`.
+- For `$`, default to `USD` unless an explicit currency prefix/code (`CAD`/`C$`, `AUD`/`A$`, `SGD`/`S$`) or the **vendor/issuer address** (ignore customer `Bill To` / `Ship To` countries) specifies another dollar currency.
+- Quote the printed symbol/code AND surrounding text (e.g. `"Total: $3,583.72"`).
+- Only return `null` if no currency symbol or code appears anywhere.
 
 ### subtotal
 - Amount before tax.
@@ -137,3 +139,10 @@ Return a single JSON object with exactly these keys, no others:
 If a field cannot be found, return null for that field (not the whole object).
 
 Do not return code fences, prose, commentary, or anything outside the JSON object.
+---
+
+## Multi-Column & Currency Clarifications (Strict Audit Rules)
+
+- **Separated labels & values:** If a label and value appear on separate lines or across spaces (e.g., `INVOICE` above `# 31421`, or `Invoice Date:` above `03/20/2023`), quote the exact value token/line (e.g., `"# 31421"` or `"03/20/2023"`). Do NOT return `null` solely because the label is on a separate line.
+- **Currency codes:** Always return the 3-letter ISO 4217 code in `value` (never a raw symbol like `"$"`). Map unambiguous symbols: `₦` -> `NGN`, `€` -> `EUR`, `£` -> `GBP`, `₹` / `Rs` -> `INR`. Default `"$"` to `"USD"` unless an explicit non-US dollar prefix/code (`CAD`/`C$`, `AUD`/`A$`, `SGD`/`S$`) or the **vendor/issuer address** (ignore `Ship To` / `Bill To` destinations) specifies another dollar currency, and quote the printed `"$"` token/line (e.g., `"Total: $3,583.72"`).
+- **Unambiguous dates:** If day vs. month is unambiguous (e.g. `03/20/2023` where `20 > 12`), return `2023-03-20`. Return `null` only if genuinely ambiguous (`03/04/2023`).

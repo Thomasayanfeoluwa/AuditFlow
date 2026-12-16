@@ -743,3 +743,48 @@ def test_fetch_connector_options_resilience_and_probing(monkeypatch):
         )
         assert zm_in["ok"] is True
         assert zm_in["fields"][0]["selected"] == "mail.zoho.in"
+
+
+def test_options_route_caches_ok_responses_and_respects_refresh_and_disconnect(monkeypatch):
+    client = TestClient(app)
+    a_hdr, _, _, comp_id = _signup_staff(client)
+    _seed_composio_connector(comp_id, "slack")
+
+    calls = 0
+
+    def _fake_fetch(_db, _cid, _prov, *, selection=None, transport=None):
+        nonlocal calls
+        calls += 1
+        return {
+            "ok": True,
+            "provider": "slack",
+            "blocker": None,
+            "fields": [
+                {
+                    "key": "channel_id",
+                    "label": "Slack Channel",
+                    "required": True,
+                    "options": [{"value": "C1", "label": "#general"}],
+                    "blocker": None,
+                    "hint": None,
+                    "selected": None,
+                }
+            ],
+        }
+
+    monkeypatch.setattr("app.connectors.routes.fetch_connector_options", _fake_fetch)
+
+    r1 = client.get("/connectors/slack/options", headers=a_hdr)
+    assert r1.status_code == 200 and r1.json()["ok"] is True
+    r2 = client.get("/connectors/slack/options", headers=a_hdr)
+    assert r2.status_code == 200 and r2.json()["ok"] is True
+    assert calls == 1  # served from cache
+
+    r3 = client.get("/connectors/slack/options?refresh=true", headers=a_hdr)
+    assert r3.status_code == 200
+    assert calls == 2  # bypassed cache
+
+    assert client.delete("/connectors/slack", headers=a_hdr).status_code == 200
+    r4 = client.get("/connectors/slack/options", headers=a_hdr)
+    assert r4.status_code == 200
+    assert calls == 3  # cache invalidated on disconnect

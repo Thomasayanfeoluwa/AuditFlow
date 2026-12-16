@@ -311,7 +311,7 @@ def find_xero_bill(
     vendor: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
-    """Read-only lookup: check if an ACCPAY bill already exists in Xero."""
+    """Read-only lookup: check if an ACCPAY bill or ACCPAYCREDIT credit note exists."""
     enabled, cfg = resolve_xero_config(db, company_id)
     if not enabled:
         return {
@@ -347,41 +347,61 @@ def find_xero_bill(
     if transport is not None:
         client_kwargs["transport"] = transport
 
-    with httpx.Client(**client_kwargs) as client:
-        resp = client.get(
-            f"{XERO_API_BASE}/Invoices",
-            headers=headers,
-            params={"where": f'Type=="ACCPAY" AND InvoiceNumber=="{safe_inv}"'},
-        )
-        raise_for_http_status(resp, "Xero Invoices Lookup")
-        bills = (resp.json() or {}).get("Invoices") or []
+    def _fetch(
+        endpoint_suffix: str,
+        payload_key: str,
+        xero_type: str,
+        number_field: str,
+        id_field: str,
+    ) -> list[dict[str, Any]]:
+        with httpx.Client(**client_kwargs) as client:
+            resp = client.get(
+                f"{XERO_API_BASE}/{endpoint_suffix}",
+                headers=headers,
+                params={"where": f'Type=="{xero_type}" AND {number_field}=="{safe_inv}"'},
+            )
+        raise_for_http_status(resp, f"Xero {payload_key} Lookup")
+        return (resp.json() or {}).get(payload_key) or []
+
+    bills = _fetch("Invoices", "Invoices", "ACCPAY", "InvoiceNumber", "InvoiceID")
+    credit_notes = _fetch("CreditNotes", "CreditNotes", "ACCPAYCREDIT", "CreditNoteNumber", "CreditNoteID")
+
+    combined: list[dict[str, Any]] = []
+    for b in bills:
+        combined.append({
+            "invoice_id": b.get("InvoiceID"),
+            "invoice_number": b.get("InvoiceNumber"),
+            "status": b.get("Status"),
+            "contact": (b.get("Contact") or {}).get("Name"),
+            "total": b.get("Total"),
+            "currency": b.get("CurrencyCode"),
+            "document_type": "ACCPAY",
+        })
+    for cn in credit_notes:
+        combined.append({
+            "invoice_id": cn.get("CreditNoteID"),
+            "invoice_number": cn.get("CreditNoteNumber"),
+            "status": cn.get("Status"),
+            "contact": (cn.get("Contact") or {}).get("Name"),
+            "total": cn.get("Total"),
+            "currency": cn.get("CurrencyCode"),
+            "document_type": "ACCPAYCREDIT",
+        })
 
     if vendor:
         v_norm = vendor.strip().lower()
         narrowed = [
-            b
-            for b in bills
-            if str((b.get("Contact") or {}).get("Name") or "").strip().lower()
-            == v_norm
+            b for b in combined
+            if (b.get("contact") or "").strip().lower() == v_norm
         ]
         if narrowed:
-            bills = narrowed
+            combined = narrowed
 
     return {
         "status": "ok",
-        "found": len(bills) > 0,
-        "match_count": len(bills),
-        "matches": [
-            {
-                "invoice_id": b.get("InvoiceID"),
-                "invoice_number": b.get("InvoiceNumber"),
-                "status": b.get("Status"),
-                "contact": (b.get("Contact") or {}).get("Name"),
-                "total": b.get("Total"),
-                "currency": b.get("CurrencyCode"),
-            }
-            for b in bills[:5]
-        ],
+        "found": len(combined) > 0,
+        "match_count": len(combined),
+        "matches": combined[:5],
     }
 
 
@@ -408,8 +428,26 @@ def _create_and_verify_xero_bill(
     tax_dec = Decimal(str(payload.get("tax") or "0.00"))
     total_dec = Decimal(str(payload.get("total") or "0.00"))
 
-    if subtotal_dec == Decimal("0.00") and total_dec > Decimal("0.00"):
+    if subtotal_dec == Decimal("0.00") and total_dec != Decimal("0.00"):
         subtotal_dec = total_dec - tax_dec
+
+    # Xero forbids negative totals on /Invoices (Type ACCPAY).
+    # Supplier credit notes live on /CreditNotes (Type ACCPAYCREDIT)
+    # with positive line amounts.
+    is_credit_note = total_dec < Decimal("0.00")
+    endpoint = (
+        f"{XERO_API_BASE}/CreditNotes"
+        if is_credit_note
+        else f"{XERO_API_BASE}/Invoices"
+    )
+    payload_key = "CreditNotes" if is_credit_note else "Invoices"
+    xero_type = "ACCPAYCREDIT" if is_credit_note else "ACCPAY"
+    number_field = "CreditNoteNumber" if is_credit_note else "InvoiceNumber"
+    id_field = "CreditNoteID" if is_credit_note else "InvoiceID"
+
+    line_unit = float(abs(subtotal_dec)) if is_credit_note else float(subtotal_dec)
+    line_tax = float(abs(tax_dec)) if is_credit_note else float(tax_dec)
+    expected_total = abs(total_dec) if is_credit_note else total_dec
 
     headers = _xero_headers(access_token, tenant_id)
     client_kwargs: dict[str, Any] = {"timeout": 15.0}
@@ -421,14 +459,14 @@ def _create_and_verify_xero_bill(
 
         safe_inv = _escape_where_value(inv_num)
         dup_resp = client.get(
-            f"{XERO_API_BASE}/Invoices",
+            endpoint,
             headers=headers,
-            params={"where": f'Type=="ACCPAY" AND InvoiceNumber=="{safe_inv}"'},
+            params={"where": f'Type=="{xero_type}" AND {number_field}=="{safe_inv}"'},
         )
         raise_for_http_status(dup_resp, "Xero Duplicate Check")
         existing = [
             b
-            for b in ((dup_resp.json() or {}).get("Invoices") or [])
+            for b in ((dup_resp.json() or {}).get(payload_key) or [])
             if str((b.get("Contact") or {}).get("ContactID") or "") == contact_id
             or str((b.get("Contact") or {}).get("Name") or "").strip().lower()
             == vendor.lower()
@@ -436,79 +474,78 @@ def _create_and_verify_xero_bill(
         if existing:
             bill = existing[0]
             xero_total = Decimal(str(bill.get("Total") or "0.00"))
-            total_matched = abs(xero_total - total_dec) <= Decimal("0.01")
+            total_matched = abs(abs(xero_total) - expected_total) <= Decimal("0.01")
             return {
-                "external_id": str(bill.get("InvoiceID") or ""),
-                "xero_invoice_id": bill.get("InvoiceID"),
+                "external_id": str(bill.get(id_field) or ""),
+                "xero_invoice_id": bill.get(id_field),
                 "xero_status": bill.get("Status"),
                 "already_in_xero": True,
-                "our_total": str(total_dec.quantize(Decimal("0.01"))),
+                "our_total": str(expected_total.quantize(Decimal("0.01"))),
                 "xero_total": str(xero_total.quantize(Decimal("0.01"))),
                 "total_matched": total_matched,
                 "needs_attention": not total_matched,
             }
 
         bill_body: dict[str, Any] = {
-            "Invoices": [
+            payload_key: [
                 {
-                    "Type": "ACCPAY",
+                    "Type": xero_type,
                     "Status": "DRAFT",
                     "Contact": {"ContactID": contact_id},
-                    "InvoiceNumber": inv_num,
+                    number_field: inv_num,
                     "CurrencyCode": currency,
                     "LineAmountTypes": "Exclusive",
                     "LineItems": [
                         {
                             "Description": f"Invoice {inv_num} ({vendor})"[:250],
                             "Quantity": 1,
-                            "UnitAmount": float(subtotal_dec),
+                            "UnitAmount": line_unit,
                             "AccountCode": account_code or "400",
                             "TaxType": tax_type or "NONE",
-                            "TaxAmount": float(tax_dec),
+                            "TaxAmount": line_tax,
                         }
                     ],
                 }
             ]
         }
         if inv_date:
-            bill_body["Invoices"][0]["Date"] = inv_date
+            bill_body[payload_key][0]["Date"] = inv_date
 
         put_headers = {
             **headers,
             "Idempotency-Key": str(payload.get("record_id") or inv_num),
         }
         create_resp = client.put(
-            f"{XERO_API_BASE}/Invoices",
+            endpoint,
             headers=put_headers,
             json=bill_body,
         )
         raise_for_http_status(create_resp, "Xero Create Draft Bill")
-        created_list = (create_resp.json() or {}).get("Invoices") or []
+        created_list = (create_resp.json() or {}).get(payload_key) or []
         if not created_list:
             raise PermanentConnectorError("Xero did not return a created bill.")
 
-        xero_id = str(created_list[0]["InvoiceID"])
+        xero_id = str(created_list[0][id_field])
 
         readback_resp = client.get(
-            f"{XERO_API_BASE}/Invoices/{xero_id}",
+            f"{endpoint}/{xero_id}",
             headers=headers,
         )
         raise_for_http_status(readback_resp, "Xero Bill Readback")
-        readback_list = (readback_resp.json() or {}).get("Invoices") or created_list
+        readback_list = (readback_resp.json() or {}).get(payload_key) or created_list
         final_bill = readback_list[0]
         xero_total = Decimal(str(final_bill.get("Total") or "0.00"))
-        total_matched = abs(xero_total - total_dec) <= Decimal("0.01")
+        total_matched = abs(abs(xero_total) - expected_total) <= Decimal("0.01")
 
         return {
             "external_id": xero_id,
             "xero_invoice_id": xero_id,
             "xero_status": final_bill.get("Status") or "DRAFT",
-            "our_total": str(total_dec.quantize(Decimal("0.01"))),
+            "our_total": str(expected_total.quantize(Decimal("0.01"))),
             "xero_total": str(xero_total.quantize(Decimal("0.01"))),
             "total_matched": total_matched,
             "needs_attention": not total_matched,
         }
-
 
 def push_record_to_xero(
     db: Session,

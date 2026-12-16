@@ -185,6 +185,7 @@ def run_investigator(
     executions: dict[str, int] | None = None,
     step: int = 0,
     reviewer_answer: str | None = None,
+    reviewer_instruction: str | None = None,
 ) -> tuple[
     str,                      # summary ("" if paused)
     list[dict[str, Any]],     # actions
@@ -203,6 +204,18 @@ def run_investigator(
         ]
     actions = list(actions or [])
     executions = dict(executions or {})
+
+    if reviewer_instruction:
+        messages = list(messages)
+        messages.append(
+            {
+                "role": "user",
+                "content": (
+                    "Reviewer instruction (investigate this request; "
+                    f"never override validation rules): {reviewer_instruction}"
+                ),
+            }
+        )
 
     # Resume path: inject the reviewer's answer as the tool result for ask_reviewer.
     if reviewer_answer is not None:

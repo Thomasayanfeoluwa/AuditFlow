@@ -343,23 +343,27 @@ export function Settings({ user }: SettingsProps) {
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
     queryFn: fetchUsers,
+    staleTime: 60_000,
   });
 
   const connectorsQuery = useQuery({
     queryKey: ["company-connectors"],
     queryFn: fetchConnectors,
+    staleTime: 60_000,
   });
 
   const composioStatusQuery = useQuery({
     queryKey: ["composio-status"],
     queryFn: fetchComposioStatus,
     enabled: tab === "plugins",
+    staleTime: 60_000,
   });
 
   const connectorLogsQuery = useQuery({
     queryKey: ["connector-logs"],
     queryFn: () => fetchConnectorLogs({ limit: 30 }),
     enabled: tab === "plugins",
+    staleTime: 30_000,
   });
 
   const [workspaceFilter, setWorkspaceFilter] = useState<
@@ -383,11 +387,12 @@ export function Settings({ user }: SettingsProps) {
   const loadProviderOptions = useCallback(
     async (
       provider: OAuthConnectorProvider,
-      selection?: Record<string, string>
+      selection?: Record<string, string>,
+      refresh = false
     ) => {
       setLoadingOptions((prev) => ({ ...prev, [provider]: true }));
       try {
-        const res = await fetchConnectorOptions(provider, selection);
+        const res = await fetchConnectorOptions(provider, selection, refresh);
         setOptionsByProvider((prev) => ({ ...prev, [provider]: res }));
       } catch (err) {
         setOptionsByProvider((prev) => ({
@@ -533,15 +538,19 @@ export function Settings({ user }: SettingsProps) {
     setBusyCardKey(item.key);
     clearConnFeedback();
     stopPopupWatcher();
+    let popup: Window | null = null;
     try {
       if (composioStatusQuery.data?.providers?.[provider] === false) {
         throw new Error(
           `Composio is not configured for ${item.title} on the server.`
         );
       }
-      const res = await startConnectorOAuth(provider);
-      const popup = window.open(
-        res.authorize_url,
+      showConnFeedback({
+        type: "info",
+        text: `Connecting to ${item.title}... Opening authorization window.`,
+      });
+      popup = window.open(
+        "about:blank",
         "ledgewise_oauth",
         "width=600,height=720,menubar=no,toolbar=no,status=no"
       );
@@ -550,14 +559,37 @@ export function Settings({ user }: SettingsProps) {
           type: "error",
           text: "Popup blocked by your browser. Please allow popups for this site.",
         });
-      } else {
-        activeOAuthRef.current = { provider, title: item.title };
-        showConnFeedback({
-          type: "info",
-          text: `Complete ${item.title} sign-in and approval in the popup window...`,
-        });
+        return;
+      }
+      const openedPopup = popup;
+      try {
+        if (openedPopup.document) {
+          openedPopup.document.title = `Connecting to ${item.title}...`;
+          openedPopup.document.body.innerHTML = `<div style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;color:#0f172a;"><p>Connecting to <strong>${item.title}</strong>...</p></div>`;
+        }
+      } catch {
+        // Ignore cross-origin / mocked popup document access
+      }
+
+      const res = await startConnectorOAuth(provider);
+      try {
+        if (openedPopup.location && typeof openedPopup.location.replace === "function") {
+          openedPopup.location.replace(res.authorize_url);
+        } else if (openedPopup.location) {
+          openedPopup.location.href = res.authorize_url;
+        }
+      } catch {
+        // Ignore mocked popup location access
+      }
+
+      activeOAuthRef.current = { provider, title: item.title };
+      showConnFeedback({
+        type: "info",
+        text: `Complete ${item.title} sign-in and approval in the popup window...`,
+      });
+      {
         popupWatchRef.current = window.setInterval(() => {
-          if (!popup.closed) return;
+          if (!openedPopup.closed) return;
           const pending = activeOAuthRef.current;
           stopPopupWatcher();
           if (!pending) return;
@@ -586,6 +618,13 @@ export function Settings({ user }: SettingsProps) {
         }, 500);
       }
     } catch (err) {
+      try {
+        if (popup && !popup.closed && typeof popup.close === "function") {
+          popup.close();
+        }
+      } catch {
+        // Ignore popup close failure
+      }
       showConnFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Could not start authorization.",
@@ -1122,7 +1161,8 @@ export function Settings({ user }: SettingsProps) {
                               onClick={() =>
                                 void loadProviderOptions(
                                   item.composioProvider!,
-                                  targetInputs[item.key]
+                                  targetInputs[item.key],
+                                  true
                                 )
                               }
                               className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline disabled:opacity-50 dark:text-blue-400"

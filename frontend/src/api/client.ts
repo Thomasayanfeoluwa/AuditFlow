@@ -671,12 +671,14 @@ export async function fetchComposioStatus(): Promise<{
 
 export async function fetchConnectorOptions(
   provider: OAuthConnectorProvider,
-  params?: Record<string, string | undefined>
+  params?: Record<string, string | undefined>,
+  refresh = false
 ): Promise<ConnectorOptionsResponse> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params || {})) {
     if (v && v.trim()) qs.set(k, v.trim());
   }
+  if (refresh) qs.set("refresh", "true");
   const query = qs.toString() ? `?${qs.toString()}` : "";
   return request<ConnectorOptionsResponse>(
     `/connectors/${provider}/options${query}`
@@ -923,6 +925,7 @@ export async function submitDecision(
     reason?: string;
     edits?: Record<string, unknown>;
     instruction?: string;
+    instruction_mode?: "note" | "research";
   }
 ): Promise<{ status: string; action: string }> {
   return request(`/records/${recordId}/decision`, {

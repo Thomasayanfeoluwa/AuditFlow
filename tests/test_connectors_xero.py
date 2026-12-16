@@ -236,6 +236,9 @@ def test_xero_refreshes_expired_token_and_readonly_lookup():
                     ]
                 },
             )
+        if request.url.path.endswith("/CreditNotes"):
+            assert request.headers["Authorization"] == "Bearer fresh-access"
+            return httpx.Response(200, json={"CreditNotes": []})
         return httpx.Response(404)
 
     transport = httpx.MockTransport(_handler)
@@ -341,3 +344,160 @@ def test_chat_push_to_xero_propose_and_confirm(monkeypatch):
         confirmed = confirm_pending_action(db, action_id=action_id, user=admin)
         assert confirmed["status"] == "confirmed"
         assert confirmed["xero"]["external_id"] == "xero-chat-99"
+
+
+def test_xero_creates_draft_credit_note_for_negative_total():
+    _, rec_id = _seed_xero_record(status="approved")
+    put_bodies: list[dict] = []
+
+    with SessionLocal() as db:
+        rec = db.get(Record, rec_id)
+        rec.vendor = "Namib Sands Workshop Supplies (Pty) Ltd"
+        rec.invoice_number = "NdC22806"
+        rec.currency = "NAD"
+        rec.subtotal = Decimal("-6372.69")
+        rec.tax = Decimal("-955.90")
+        rec.total = Decimal("-7328.59")
+        db.commit()
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "GET" and path.endswith("/Contacts"):
+            return httpx.Response(200, json={"Contacts": [{"ContactID": "c-cn-1"}]})
+        if request.method == "GET" and path.endswith("/CreditNotes"):
+            return httpx.Response(200, json={"CreditNotes": []})
+        if request.method == "PUT" and path.endswith("/CreditNotes"):
+            put_bodies.append(json.loads(request.content.decode("utf-8")))
+            return httpx.Response(
+                200,
+                json={
+                    "CreditNotes": [
+                        {"CreditNoteID": "xero-cn-1", "Status": "DRAFT", "Total": 7328.59}
+                    ]
+                },
+            )
+        if request.method == "GET" and path.endswith("/CreditNotes/xero-cn-1"):
+            return httpx.Response(
+                200,
+                json={
+                    "CreditNotes": [
+                        {"CreditNoteID": "xero-cn-1", "Status": "DRAFT", "Total": 7328.59}
+                    ]
+                },
+            )
+        return httpx.Response(404, text=f"unexpected {request.method} {path}")
+
+    transport = httpx.MockTransport(_handler)
+    with SessionLocal() as db:
+        rec = db.get(Record, rec_id)
+        res = push_record_to_xero(
+            db, rec, fast_retry_for_tests=True, transport=transport
+        )
+        assert res.ok is True
+        assert res.status == "success"
+        assert res.external_id == "xero-cn-1"
+        assert res.response_payload["total_matched"] is True
+        assert res.response_payload["needs_attention"] is False
+
+        cn = put_bodies[0]["CreditNotes"][0]
+        assert cn["Type"] == "ACCPAYCREDIT"
+        assert cn["Status"] == "DRAFT"
+        assert cn["CreditNoteNumber"] == "NdC22806"
+        assert cn["CurrencyCode"] == "NAD"
+        assert cn["LineItems"][0]["UnitAmount"] == 6372.69
+        assert cn["LineItems"][0]["TaxAmount"] == 955.9
+
+        # Second push is idempotent
+        res_dup = push_record_to_xero(
+            db, rec, fast_retry_for_tests=True, transport=transport
+        )
+        assert res_dup.status == "skipped"
+        assert len(put_bodies) == 1
+
+
+def test_xero_credit_note_missing_subtotal_uses_total_minus_tax():
+    _, rec_id = _seed_xero_record(status="approved")
+    put_bodies: list[dict] = []
+
+    with SessionLocal() as db:
+        rec = db.get(Record, rec_id)
+        rec.invoice_number = "CN-NOSUB-1"
+        rec.subtotal = None
+        rec.tax = Decimal("-50.00")
+        rec.total = Decimal("-550.00")
+        db.commit()
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "GET" and path.endswith("/Contacts"):
+            return httpx.Response(200, json={"Contacts": [{"ContactID": "c-cn-2"}]})
+        if request.method == "GET" and path.endswith("/CreditNotes"):
+            return httpx.Response(200, json={"CreditNotes": []})
+        if request.method == "PUT" and path.endswith("/CreditNotes"):
+            put_bodies.append(json.loads(request.content.decode("utf-8")))
+            return httpx.Response(
+                200,
+                json={
+                    "CreditNotes": [
+                        {"CreditNoteID": "xero-cn-2", "Status": "DRAFT", "Total": 550.00}
+                    ]
+                },
+            )
+        if request.method == "GET" and path.endswith("/CreditNotes/xero-cn-2"):
+            return httpx.Response(
+                200,
+                json={
+                    "CreditNotes": [
+                        {"CreditNoteID": "xero-cn-2", "Status": "DRAFT", "Total": 550.00}
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    with SessionLocal() as db:
+        rec = db.get(Record, rec_id)
+        res = push_record_to_xero(
+            db, rec, fast_retry_for_tests=True, transport=httpx.MockTransport(_handler)
+        )
+        assert res.ok is True
+        cn = put_bodies[0]["CreditNotes"][0]
+        assert cn["LineItems"][0]["UnitAmount"] == 500.0
+        assert cn["LineItems"][0]["TaxAmount"] == 50.0
+
+
+def test_xero_readonly_lookup_finds_credit_notes():
+    comp_id, _ = _seed_xero_record(status="approved")
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/Invoices"):
+            return httpx.Response(200, json={"Invoices": []})
+        if request.url.path.endswith("/CreditNotes"):
+            return httpx.Response(
+                200,
+                json={
+                    "CreditNotes": [
+                        {
+                            "CreditNoteID": "cn-existing-1",
+                            "CreditNoteNumber": "NdC22806",
+                            "Status": "AUTHORISED",
+                            "Contact": {"Name": "Kora Digital"},
+                            "Total": 7328.59,
+                            "CurrencyCode": "NAD",
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    with SessionLocal() as db:
+        lookup = find_xero_bill(
+            db,
+            comp_id,
+            invoice_number="NdC22806",
+            vendor="Kora Digital",
+            transport=httpx.MockTransport(_handler),
+        )
+        assert lookup["status"] == "ok"
+        assert lookup["found"] is True
+        assert lookup["matches"][0]["invoice_id"] == "cn-existing-1"
+        assert lookup["matches"][0]["document_type"] == "ACCPAYCREDIT"

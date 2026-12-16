@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Any
 
@@ -98,14 +99,34 @@ def extract_with_source(
             metadata={"prompt_version": PROMPT_VERSION},
         ) as gen:
             try:
-                response = client.models.generate_content(
-                    model=MODEL_ID,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.0,
-                    ),
-                )
+                response = None
+                delays = (0.0, 1.0, 2.5, 5.0)
+                for attempt, delay in enumerate(delays, start=1):
+                    if delay > 0:
+                        time.sleep(delay)
+                    try:
+                        response = client.models.generate_content(
+                            model=MODEL_ID,
+                            contents=contents,
+                            config=types.GenerateContentConfig(
+                                response_mime_type="application/json",
+                                temperature=0.0,
+                            ),
+                        )
+                        break
+                    except Exception as api_exc:
+                        err_s = str(api_exc)
+                        if attempt < len(delays) and (
+                            "503" in err_s or "UNAVAILABLE" in err_s or "429" in err_s
+                        ):
+                            logger.warning(
+                                "gemini transient error (attempt %d/%d): %s",
+                                attempt,
+                                len(delays),
+                                api_exc,
+                            )
+                            continue
+                        raise
                 usage = getattr(response, "usage_metadata", None)
                 in_tok = _safe_int(getattr(usage, "prompt_token_count", None))
                 out_tok = _safe_int(getattr(usage, "candidates_token_count", None))

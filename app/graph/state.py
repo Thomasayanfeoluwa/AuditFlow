@@ -31,7 +31,7 @@ class GraphState(TypedDict, total=False):
     # --- Reader 2 ---
     inv2: Invoice | None
     quotes2: dict[str, EvidenceQuote]
-    r2_model: str           # "groq:120b" | "groq:20b" | "nvidia:..." | "openrouter:..." | "all_failed"
+    r2_model: str           # "groq:120b" | "cloudflare:70b" | "all_failed"
 
     # --- Comparison and validation ---
     r14_flags: list[Flag]
@@ -55,6 +55,7 @@ class GraphState(TypedDict, total=False):
     # --- Human decision ---
     decision: dict[str, Any] | None
     decision_rounds: int
+    edited_fields: list[str]
 
     # --- Output ---
 

@@ -273,6 +273,7 @@ def score_human_decision(
     edits: dict[str, Any] | None = None,
     reason: str | None = None,
     actor: str | None = None,
+    flush: bool = True,
 ) -> bool:
     """Emit LangFuse quality scores for a human decision and any field corrections."""
     client = get_langfuse_client()
@@ -319,7 +320,8 @@ def score_human_decision(
                 comment=f"Human edited '{field_name}' during {action}",
                 metadata={"record_id": record_id, "field": field_name},
             )
-        client.flush()
+        if flush:
+            client.flush()
         return True
     except Exception as exc:
         logger.warning("Langfuse score_human_decision failed for %s: %s", record_id, exc)

@@ -127,7 +127,7 @@ def fetch_connector_options(
 
     try:
         _, client = create_provider_client(
-            db, company_id, clean_provider, transport=transport
+            db, company_id, clean_provider, transport=transport, timeout=10.0
         )
     except PermanentConnectorError as exc:
         return _error_result(clean_provider, str(exc))
