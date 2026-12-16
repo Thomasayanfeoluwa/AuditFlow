@@ -290,6 +290,31 @@ To solve multi-column PDF text scrambling without weakening Ledgewise's zero-tru
 
 **Why Layout-Preserved Text Won:** Because **Reader 1 (Gemini)** operates visually on page images (scoring `100.0%` on contemporary invoices), keeping **Reader 2** on layout-preserved text preserves **true modality independence** (visual rendering vs. textual character streams), eliminates correlated vision errors, and provides fast, sub-6-second consensus with **0.0% silent errors**.
 
+------
+
+## Production Observability & Telemetry (LangFuse)
+
+LedgeWise instruments every pipeline run, dual-reader consensus check, and human-in-the-loop pause with **LangFuse v5** tracing, PII/secret redaction, and per-span token/cost tracking:
+
+<p>
+  <strong>1. End-to-End Pipeline Trace &amp; Dual-Reader Execution Tree</strong><br>
+  <img width="1296" height="573" alt="LangFuse End-to-End Pipeline Trace" src="https://github.com/user-attachments/assets/e0842e72-2f1b-4426-8e5f-a357e02ab8d3" />
+</p>
+
+<br>
+
+<p>
+  <strong>2. Span Latency, Token Consumption &amp; Cost Telemetry</strong><br>
+  <img width="1312" height="565" alt="LangFuse Span Latency and Cost Breakdown" src="https://github.com/user-attachments/assets/4efd1eb4-4580-4ee3-be0f-4a81b4f9a7f7" />
+</p>
+
+<br>
+
+<p>
+  <strong>3. Redacted Metadata &amp; Run Provenance Inspection</strong><br>
+  <img width="1285" height="563" alt="LangFuse Redacted Metadata and Provenance" src="https://github.com/user-attachments/assets/3b771ffe-f2f5-4afb-bda5-902f5170474e" />
+</p>
+
 ---
 
 ## Build Progression (Phases 0–15)
