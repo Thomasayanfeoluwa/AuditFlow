@@ -16,6 +16,7 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Request,
 )
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -339,16 +340,36 @@ def get_connector_options_route(
 
 # ── Composio Managed Auth (All 16 Cloud Connectors) ──────────────────────────
 
+def _resolve_oauth_base_url(request: Request | None) -> str:
+    configured = (settings.oauth_redirect_base_url or "").strip().rstrip("/")
+    if configured and configured != "http://localhost:8000":
+        return configured
+    if request is not None:
+        proto = (
+            request.headers.get("x-forwarded-proto")
+            or request.url.scheme
+            or "http"
+        ).split(",")[0].strip()
+        host = (
+            request.headers.get("x-forwarded-host")
+            or request.headers.get("host")
+            or request.url.netloc
+        ).split(",")[0].strip()
+        if host:
+            return f"{proto}://{host}".rstrip("/")
+    return configured or "http://localhost:8000"
+
 
 def _start_composio_flow(
     admin: User,
     provider: str,
     *,
     redirect: bool = False,
+    request: Request | None = None,
 ):
     company_id = str(_require_company_uuid(admin))
     state = sign_oauth_state(company_id, admin.email, provider)
-    base = settings.oauth_redirect_base_url.rstrip("/")
+    base = _resolve_oauth_base_url(request)
     callback_url = f"{base}/connect/composio/{provider}/callback?state={state}"
     label = COMPOSIO_PROVIDERS.get(provider, ("", provider, ""))[1]
     try:
@@ -394,6 +415,7 @@ def composio_status_route(
 @router.get("/connect/composio/{provider}")
 def start_composio_oauth(
     provider: str,
+    request: Request,
     admin: Annotated[User, Depends(require_role(Role.admin))],
     redirect: bool = False,
 ):
@@ -404,12 +426,13 @@ def start_composio_oauth(
             status_code=400,
             detail=f"Composio is not configured for '{provider}'. Check COMPOSIO_API_KEY and Auth Config ID.",
         )
-    return _start_composio_flow(admin, provider, redirect=redirect)
+    return _start_composio_flow(admin, provider, redirect=redirect, request=request)
 
 
 @router.get("/connect/{provider}")
 def start_provider_composio_alias(
     provider: str,
+    request: Request,
     admin: Annotated[User, Depends(require_role(Role.admin))],
     redirect: bool = False,
 ):
@@ -422,7 +445,7 @@ def start_provider_composio_alias(
             status_code=400,
             detail=f"Composio is not configured for {label}. Check COMPOSIO_API_KEY and the Auth Config ID.",
         )
-    return _start_composio_flow(admin, provider, redirect=redirect)
+    return _start_composio_flow(admin, provider, redirect=redirect, request=request)
 
 
 @router.get("/connect/composio/{provider}/callback")

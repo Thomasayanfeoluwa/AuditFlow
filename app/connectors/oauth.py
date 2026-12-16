@@ -182,6 +182,7 @@ def render_oauth_popup_html(
     accent = "#0f766e" if ok else "#be123c"
     bg = "#f0fdfa" if ok else "#fff1f2"
     border = "#99f6e4" if ok else "#fecdd3"
+    auto_close_js = "setTimeout(function(){window.close();},600);" if ok else ""
 
     return (
         "<!doctype html><html><head><meta charset='utf-8'/>"
@@ -201,6 +202,6 @@ def render_oauth_popup_html(
         "try{"
         f"if(window.opener){{window.opener.postMessage({js_payload},'*');}}"
         "}catch(e){}"
-        "setTimeout(function(){window.close();},600);"
+        f"{auto_close_js}"
         "</script></body></html>"
     )

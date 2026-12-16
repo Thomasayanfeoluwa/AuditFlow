@@ -582,41 +582,74 @@ export function Settings({ user }: SettingsProps) {
         // Ignore mocked popup location access
       }
 
+      const existingConn = byType[item.backendType];
+      const wasEnabled = Boolean(existingConn?.enabled);
+      const previousUpdatedAt = existingConn?.updated_at ?? null;
+      const startedAt = Date.now();
+      let polling = false;
+
       activeOAuthRef.current = { provider, title: item.title };
       showConnFeedback({
         type: "info",
         text: `Complete ${item.title} sign-in and approval in the popup window...`,
       });
-      {
-        popupWatchRef.current = window.setInterval(() => {
-          if (!openedPopup.closed) return;
-          const pending = activeOAuthRef.current;
+
+      popupWatchRef.current = window.setInterval(() => {
+        const pending = activeOAuthRef.current;
+        if (!pending) {
           stopPopupWatcher();
-          if (!pending) return;
-          void queryClient
-            .fetchQuery({
-              queryKey: ["company-connectors"],
-              queryFn: fetchConnectors,
-            })
-            .then((fresh) => {
-              const linked = fresh.find(
-                (c) => c.connector_type === pending.provider && c.enabled
-              );
-              if (!linked) {
-                showConnFeedback({
-                  type: "error",
-                  text: `${pending.title} authorization window closed before completion.`,
-                });
+          return;
+        }
+        if (polling) return;
+        polling = true;
+
+        void queryClient
+          .fetchQuery({
+            queryKey: ["company-connectors"],
+            queryFn: fetchConnectors,
+          })
+          .then((fresh) => {
+            const linked = fresh.find(
+              (c) =>
+                c.connector_type === pending.provider &&
+                c.enabled &&
+                (!wasEnabled || c.updated_at !== previousUpdatedAt)
+            );
+            if (linked) {
+              stopPopupWatcher();
+              void queryClient.invalidateQueries({ queryKey: ["company-connectors"] });
+              void queryClient.invalidateQueries({ queryKey: ["connector-logs"] });
+              if (CONNECTOR_OPTION_PROVIDERS.has(pending.provider)) {
+                void loadProviderOptions(pending.provider);
               }
-            })
-            .catch(() => {
+              showConnFeedback({
+                type: "success",
+                text: `${pending.title} connected successfully!`,
+              });
+              return;
+            }
+
+            if (Date.now() - startedAt >= 90_000) {
+              stopPopupWatcher();
+              showConnFeedback({
+                type: "error",
+                text: `${pending.title} authorization window closed before completion.`,
+              });
+            }
+          })
+          .catch(() => {
+            if (Date.now() - startedAt >= 90_000) {
+              stopPopupWatcher();
               showConnFeedback({
                 type: "error",
                 text: `Could not verify ${pending.title} connection status.`,
               });
-            });
-        }, 500);
-      }
+            }
+          })
+          .finally(() => {
+            polling = false;
+          });
+      }, 2000);
     } catch (err) {
       try {
         if (popup && !popup.closed && typeof popup.close === "function") {
