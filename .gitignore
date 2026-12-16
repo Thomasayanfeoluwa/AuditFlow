@@ -62,3 +62,7 @@ CHANGELOG.md
 
 # Ignore internal notes
 *Handover Note.md
+
+# Ignore changelog and notes
+CHANGELOG.md
+*Handover Note.md
