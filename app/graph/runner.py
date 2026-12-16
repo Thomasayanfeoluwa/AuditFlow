@@ -16,6 +16,7 @@ from app.db.session import SessionLocal
 from app.graph.build import build_graph_persistent
 from app.graph.nodes.extract import PROMPT_VERSION as R1_PROMPT_VERSION
 from app.graph.nodes.second_read import PROMPT_VERSION as R2_PROMPT_VERSION
+from app.graph.persist import sync_record_from_state
 from app.observability.logging import bind_log_context, log_event
 from app.observability.tracing import (
     flush_langfuse,
@@ -129,6 +130,9 @@ def run_pipeline(record_id: str) -> None:
             ):
                 final = _get_graph().invoke(state, config=config)
 
+            sync_record_from_state(
+                db, record, final, r2_prompt_version=R2_PROMPT_VERSION
+            )
             route = final.get("route", "needs_review")
             record.status = _ROUTE_TO_STATUS.get(route, "needs_review")
             record.flags = [

@@ -224,3 +224,22 @@ def test_company_connector_lookup_and_payload():
         assert payload["total"] == "110.00"
         assert payload["currency"] == "USD"
         assert payload["filename"] == "test_invoice.pdf"
+
+
+def test_xero_validation_errors_are_extracted_past_300_chars():
+    padding = "x" * 400
+    payload = {
+        "ErrorNumber": 10,
+        "Type": "ValidationException",
+        "Message": "A validation exception occurred",
+        "Elements": [
+            {
+                "Padding": padding,
+                "ValidationErrors": [{"Message": "Organisation is not subscribed to currency NAD"}],
+            }
+        ],
+    }
+    resp = httpx.Response(400, json=payload)
+    with pytest.raises(PermanentConnectorError) as exc_info:
+        raise_for_http_status(resp, "Xero Create Draft Bill")
+    assert "Organisation is not subscribed to currency NAD" in str(exc_info.value)

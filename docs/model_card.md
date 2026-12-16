@@ -18,7 +18,7 @@
 | Role | Provider & Model | Notes |
 |---|---|---|
 | **Reader 1 (Extractor)** | Google Gemini (`gemini-3.5-flash-lite`) | Structured JSON extraction of 7 fields + line items; rules-based fallback on outage |
-| **Reader 2 (Second Reader)** | Groq (`openai/gpt-oss-120b`, fallback `gpt-oss-20b` → NVIDIA NIM → OpenRouter) | Independent blind read with verbatim evidence quotes; verified by code (`R14`) |
+| **Reader 2 (Second Reader)** | Groq (`openai/gpt-oss-120b`, fallback Cloudflare Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast`) | Independent blind read with verbatim evidence quotes; verified by code (`R14`) |
 | **Investigator Agent** | Google Gemini | Bounded read-only tools only (`max_tool_calls=5`, `timeout=30s`, `cost_cap=$0.02`) |
 | **Chat Assistant** | Google Gemini (`gemini-3.5-flash-lite`) | Tool-calling assistant with confirmation-gated actions (`wrong_action_rate=0.0%`) |
 | **Embeddings (Phase 9 Winner)** | Google Gemini (`gemini-embedding-2`, 1536 dims) | Selected via 40-question retrieval benchmark (`hit@1=1.000`, `false_refusal=0.033`) |

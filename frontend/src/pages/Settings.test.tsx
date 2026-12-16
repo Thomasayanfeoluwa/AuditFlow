@@ -245,8 +245,12 @@ describe("Settings Integrations (18-connector Composio flow)", () => {
       expect(screen.getByText("Slack Notifications")).toBeInTheDocument();
     });
 
-    // Click Connect on Slack (first Connect button)
+    // Click Connect on Slack (first Connect button) -> immediate optimistic feedback + synchronous popup
     fireEvent.click(screen.getAllByRole("button", { name: /^Connect$/i })[0]);
+    expect(window.open).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(/Connecting to Slack Notifications/i)
+    ).toBeInTheDocument();
 
     await waitFor(() => {
       expect(

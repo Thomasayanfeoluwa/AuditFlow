@@ -278,19 +278,23 @@ def _call_openai_compat(
             estimated_cost_usd=_estimate_cost(messages, out_text),
         )
 
-    # NVIDIA NIM OpenAI-compatible HTTP endpoint
-    if not settings.nvidia_nim_api_key:
-        return ChatTurnResult(text="NVIDIA_NIM_API_KEY is not configured.")
-    url = f"{settings.nvidia_nim_base_url.rstrip('/')}/chat/completions"
+    # Cloudflare Workers AI OpenAI-compatible HTTP endpoint
+    if not settings.cf_account_id or not settings.cf_api_token:
+        return ChatTurnResult(text="CF_ACCOUNT_ID / CF_API_TOKEN are not configured.")
+    url = (
+        f"https://api.cloudflare.com/client/v4/accounts/"
+        f"{settings.cf_account_id}/ai/v1/chat/completions"
+    )
     payload: dict[str, Any] = {
-        "model": settings.chat_model or settings.nvidia_nim_model,
+        "model": settings.chat_model or settings.cf_model,
         "messages": oa_messages,
         "temperature": 0.0,
+        "max_tokens": 2048,
     }
     if tools_spec:
         payload["tools"] = tools_spec
     headers = {
-        "Authorization": f"Bearer {settings.nvidia_nim_api_key}",
+        "Authorization": f"Bearer {settings.cf_api_token}",
         "Content-Type": "application/json",
     }
     with httpx.Client(timeout=60.0) as http_client:
@@ -326,7 +330,7 @@ def _default_chat_model(
     provider = (settings.chat_model_provider or "gemini").strip().lower()
     if provider == "gemini":
         return _call_gemini(messages, system_instruction, tools_enabled)
-    if provider in ("groq", "nvidia"):
+    if provider in ("groq", "cloudflare"):
         return _call_openai_compat(
             messages, system_instruction, tools_enabled, provider=provider
         )

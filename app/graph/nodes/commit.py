@@ -8,6 +8,7 @@ from typing import Any
 
 from app.db.models import Record
 from app.db.session import SessionLocal
+from app.graph.persist import sync_record_from_state
 from app.graph.state import GraphState
 
 logger = logging.getLogger("app.graph.commit")
@@ -49,8 +50,26 @@ def node_commit(state: GraphState) -> dict[str, Any]:
             return {}
 
         if action == "approve":
+            sync_record_from_state(db, record, state)
+            from datetime import date as _date
+            from decimal import Decimal
+
             for key, value in edits.items():
                 if hasattr(record, key):
+                    if isinstance(value, str):
+                        s = value.strip()
+                        if not s:
+                            value = None
+                        elif key in ("subtotal", "tax", "total"):
+                            value = Decimal(s.replace(",", ""))
+                        elif key == "invoice_date":
+                            value = _date.fromisoformat(s)
+                        elif key == "currency":
+                            value = s.upper()
+                        else:
+                            value = s
+                    elif key in ("subtotal", "tax", "total") and value is not None:
+                        value = Decimal(str(value))
                     setattr(record, key, value)
             record.status = "approved"
         else:  # reject

@@ -248,3 +248,86 @@ def test_composio_connection_check_verifies_account_provider_and_workspace(
 
     assert result["ok"] is True
     assert "Composio" in result["message"]
+
+
+def test_get_composio_client_uses_bounded_timeout_and_caches(monkeypatch):
+    from app.connectors import composio_client as cc
+
+    cc.reset_composio_client_cache()
+    created: list[dict] = []
+
+    class _DummyComposio:
+        def __init__(self, **kwargs):
+            created.append(kwargs)
+
+    monkeypatch.setattr(settings, "composio_api_key", "cmp_test_timeout_key")
+    monkeypatch.setattr(cc, "Composio", _DummyComposio)
+
+    c1 = cc.get_composio_client()
+    c2 = cc.get_composio_client()
+    assert c1 is c2
+    assert len(created) == 1
+    assert created[0]["timeout"] == cc.COMPOSIO_DEFAULT_TIMEOUT_SECONDS
+    assert created[0]["max_retries"] == cc.COMPOSIO_DEFAULT_MAX_RETRIES
+    cc.reset_composio_client_cache()
+
+
+def test_verify_composio_connection_cached_skips_remote_until_live(monkeypatch):
+    import time as _time
+
+    from app.connectors.composio_client import verify_composio_connection_cached
+
+    company_id = uuid.uuid4()
+    provider = "slack"
+    auth_config_id = "ac_slack_cache"
+    monkeypatch.setattr(
+        "app.connectors.composio_client.get_auth_config_id",
+        lambda _p: auth_config_id,
+    )
+
+    remote_calls = 0
+
+    def _remote_get(**_kwargs):
+        nonlocal remote_calls
+        remote_calls += 1
+        return SimpleNamespace(
+            status="ACTIVE",
+            user_id=f"company:{company_id}",
+            auth_config=SimpleNamespace(id=auth_config_id),
+            toolkit=SimpleNamespace(slug="slack"),
+        )
+
+    monkeypatch.setattr(
+        "app.connectors.composio_client.get_composio_client",
+        lambda: SimpleNamespace(connected_accounts=SimpleNamespace(get=_remote_get)),
+    )
+
+    cfg = {
+        "auth_method": "composio",
+        "composio_provider": provider,
+        "auth_config_id": auth_config_id,
+        "connected_account_id": "ca_slack_cache",
+        "composio_user_id": f"company:{company_id}",
+        "composio_status": "ACTIVE",
+        "composio_last_verified_at": int(_time.time()),
+    }
+
+    cached_res = verify_composio_connection_cached(
+        company_id=company_id,
+        provider=provider,
+        connector_config=cfg,
+        live=False,
+    )
+    assert cached_res["ok"] is True
+    assert cached_res["cached"] is True
+    assert remote_calls == 0
+
+    live_res = verify_composio_connection_cached(
+        company_id=company_id,
+        provider=provider,
+        connector_config=cfg,
+        live=True,
+    )
+    assert live_res["ok"] is True
+    assert live_res.get("cached") is not True
+    assert remote_calls == 1

@@ -26,6 +26,7 @@ const EVENT_LABELS: Record<string, string> = {
   "decision.modify": "Modified",
   reject: "Rejected",
   "decision.reject": "Rejected",
+  rule_override: "Rule Override",
 };
 
 export function formatEventLabel(eventType: string): string {
@@ -65,6 +66,13 @@ export function formatAuditSummary(
       if (keys.length > 0) parts.push(`Edited: ${keys.join(", ")}`);
     }
     return parts.length > 0 ? parts.join(" • ") : "Decision recorded";
+  }
+
+  if (eventType === "rule_override") {
+    const rule = p.rule_id ? String(p.rule_id) : "Rule";
+    const fld = p.field ? ` (${String(p.field)})` : "";
+    const reason = p.reason ? ` — ${String(p.reason)}` : "";
+    return `Overrode ${rule}${fld}${reason}`;
   }
 
   if (eventType === "connector.success") {

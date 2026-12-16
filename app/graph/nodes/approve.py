@@ -21,12 +21,33 @@ from app.db.session import SessionLocal
 from app.graph.state import GraphState
 
 
+def _coerce_edit_value(key: str, value: Any) -> Any:
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        if key in ("subtotal", "tax", "total"):
+            return stripped.replace(",", "")
+        return stripped
+    return value
+
+
 def _apply_edits(inv: Any, edits: dict[str, Any]) -> Any:
-    if inv is None:
+    if not edits:
         return inv
+    if inv is None:
+        from app.schemas import Invoice
+        inv = Invoice()
+    if hasattr(type(inv), "model_validate") and hasattr(inv, "model_dump"):
+        data = inv.model_dump()
+        fields = getattr(type(inv), "model_fields", {})
+        for key, value in edits.items():
+            if key in fields:
+                data[key] = _coerce_edit_value(key, value)
+        return type(inv).model_validate(data)
     for key, value in edits.items():
         if hasattr(inv, key):
-            setattr(inv, key, value)
+            setattr(inv, key, _coerce_edit_value(key, value))
     return inv
 
 
@@ -87,6 +108,12 @@ def node_approve(state: GraphState) -> dict[str, Any]:
             inv = _apply_edits(state.get("inv"), edits)
             if inv is not None:
                 result["inv"] = inv
+            edited = sorted(set(state.get("edited_fields") or []) | set(edits.keys()))
+            result["edited_fields"] = edited
+            result["r14_flags"] = [
+                f for f in (state.get("r14_flags") or [])
+                if getattr(f, "field", None) not in edited
+            ]
             result["decision_rounds"] = (state.get("decision_rounds") or 0) + 1
 
         # On approve: also apply edits if the reviewer corrected fields while approving.
@@ -95,5 +122,11 @@ def node_approve(state: GraphState) -> dict[str, Any]:
             inv = _apply_edits(state.get("inv"), edits)
             if inv is not None:
                 result["inv"] = inv
+            edited = sorted(set(state.get("edited_fields") or []) | set(edits.keys()))
+            result["edited_fields"] = edited
+            result["r14_flags"] = [
+                f for f in (state.get("r14_flags") or [])
+                if getattr(f, "field", None) not in edited
+            ]
 
     return result

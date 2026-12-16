@@ -26,7 +26,7 @@ describe("StatusBadge", () => {
 });
 
 describe("FieldEditor", () => {
-  it("highlights flagged fields and displays reader quotes", () => {
+  it("highlights flagged fields and displays reader quotes", async () => {
     render(
       <FieldEditor
         values={BASE_VALUES}
@@ -49,8 +49,13 @@ describe("FieldEditor", () => {
       />
     );
 
+    expect(screen.getAllByLabelText("Verifying field").length).toBeGreaterThan(0);
     expect(
-      screen.getByText("R4: Subtotal + tax does not match total")
+      await screen.findByText(
+        "R4: Subtotal + tax does not match total",
+        {},
+        { timeout: 2500 }
+      )
     ).toBeInTheDocument();
     expect(screen.getByText(/Total Due: \$115\.00/)).toBeInTheDocument();
   });
@@ -128,6 +133,89 @@ describe("DecisionBar", () => {
       target: { value: "Verified unique credit replacement" },
     });
     expect(approveAdminBtn).toBeEnabled();
+  });
+
+  it("allows approving R11/R14 on invoice_date with a written reason, but still blocks non-date R14", () => {
+    const { rerender } = render(
+      <DecisionBar
+        flags={[
+          {
+            rule_id: "R11",
+            field: "invoice_date",
+            severity: "hard",
+            message: "Ambiguous date(s): 09/03/2026",
+          },
+          {
+            rule_id: "R14",
+            field: "invoice_date",
+            severity: "hard",
+            message: "Readers disagree on invoice_date",
+          },
+        ]}
+        userRole="reviewer"
+        hasEdits={false}
+        isSubmitting={false}
+        onApprove={vi.fn()}
+        onModify={vi.fn()}
+        onReject={vi.fn()}
+      />
+    );
+
+    const approveBtn = screen.getByRole("button", { name: /Approve/i });
+    expect(approveBtn).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/Reason/i), {
+      target: { value: "Confirmed French dd/mm/yyyy date" },
+    });
+    expect(approveBtn).toBeEnabled();
+
+    rerender(
+      <DecisionBar
+        flags={[
+          {
+            rule_id: "R14",
+            field: "total",
+            severity: "hard",
+            message: "Readers disagree on total",
+          },
+        ]}
+        userRole="reviewer"
+        hasEdits={false}
+        isSubmitting={false}
+        onApprove={vi.fn()}
+        onModify={vi.fn()}
+        onReject={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("button", { name: /Approve/i })).toBeDisabled();
+  });
+
+  it("sends instructionMode='note' by default on Modify and 'research' only when Investigator toggle is checked", () => {
+    const onModify = vi.fn();
+    render(
+      <DecisionBar
+        flags={[]}
+        userRole="reviewer"
+        hasEdits={true}
+        isSubmitting={false}
+        onApprove={vi.fn()}
+        onModify={onModify}
+        onReject={vi.fn()}
+      />
+    );
+
+    const instrBox = screen.getByLabelText(/Re-check Instruction/i);
+    const toggle = screen.getByLabelText(/Ask AI Investigator to re-check/i);
+    const modifyBtn = screen.getByRole("button", { name: /Modify/i });
+
+    fireEvent.change(instrBox, { target: { value: "Fixed vendor spelling" } });
+    fireEvent.click(modifyBtn);
+    expect(onModify).toHaveBeenLastCalledWith("Fixed vendor spelling", "", "note");
+
+    fireEvent.change(instrBox, { target: { value: "Check page 2 total" } });
+    fireEvent.click(toggle);
+    fireEvent.click(modifyBtn);
+    expect(onModify).toHaveBeenLastCalledWith("Check page 2 total", "", "research");
   });
 });
 

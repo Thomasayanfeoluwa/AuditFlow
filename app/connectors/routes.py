@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 import uuid
 from typing import Annotated, Any
 
@@ -52,6 +54,26 @@ from app.db.models import Record
 from app.db.session import SessionLocal
 
 router = APIRouter()
+
+_OPTIONS_CACHE_TTL_SECONDS = 300.0
+_options_cache: dict[tuple[str, str, tuple[tuple[str, str], ...]], tuple[float, dict[str, Any]]] = {}
+_options_cache_lock = threading.Lock()
+
+
+def invalidate_connector_options_cache(
+    company_id: uuid.UUID | str,
+    provider: str | None = None,
+) -> None:
+    """Drop cached dropdown options when a connector is linked, updated, or removed."""
+    cid = str(company_id)
+    with _options_cache_lock:
+        keys = [
+            k
+            for k in _options_cache
+            if k[0] == cid and (provider is None or k[1] == provider)
+        ]
+        for k in keys:
+            _options_cache.pop(k, None)
 
 
 def _require_company_uuid(user: User) -> uuid.UUID:
@@ -273,6 +295,7 @@ def get_connector_options_route(
     api_domain: str | None = None,
     tenant_id: str | None = None,
     environment: str | None = None,
+    refresh: bool = False,
 ) -> dict[str, Any]:
     company_uuid = _require_company_uuid(admin)
     selection = {
@@ -288,13 +311,30 @@ def get_connector_options_route(
         }.items()
         if v is not None
     }
+    clean_provider = (provider or "").strip().lower()
+    cache_key = (
+        str(company_uuid),
+        clean_provider,
+        tuple(sorted((k, str(v).strip()) for k, v in selection.items() if str(v).strip())),
+    )
+    if not refresh:
+        with _options_cache_lock:
+            entry = _options_cache.get(cache_key)
+            if entry is not None and (time.monotonic() - entry[0]) < _OPTIONS_CACHE_TTL_SECONDS:
+                return entry[1]
+
     with SessionLocal() as db:
-        return fetch_connector_options(
+        res = fetch_connector_options(
             db,
             company_uuid,
             provider,
             selection=selection,
         )
+
+    if res.get("ok"):
+        with _options_cache_lock:
+            _options_cache[cache_key] = (time.monotonic(), res)
+    return res
 
 
 # ── Composio Managed Auth (All 16 Cloud Connectors) ──────────────────────────
@@ -485,6 +525,7 @@ def composio_oauth_callback(
                     )
                 ),
             )
+            invalidate_connector_options_cache(company_uuid, provider)
         except ValueError as exc:
             return HTMLResponse(
                 content=render_oauth_popup_html(

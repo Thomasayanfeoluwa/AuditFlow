@@ -1,0 +1,3519 @@
+{
+  "benchmark_label": "after",
+  "timestamp": "2026-12-14T20:34:03.090189",
+  "total_documents": 50,
+  "reader1_field_accuracy_pct": 98.01,
+  "reader2_field_accuracy_pct": 90.37,
+  "r14_disagreement_rate_pct": 44.0,
+  "human_review_count": 50,
+  "auto_approve_count": 0,
+  "silent_errors": 0,
+  "silent_error_rate_pct": 0.0,
+  "reader2_sources": {
+    "groq:120b": 28,
+    "cloudflare:70b": 22,
+    "all_failed": 0
+  },
+  "documents": [
+    {
+      "file": "AmazonWebServices.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": false,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": false,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Amazon Web Services, Inc.",
+        "invoice_number": "42183017",
+        "invoice_date": "2014-08-03",
+        "currency": "USD",
+        "subtotal": "4.11",
+        "tax": "0.0",
+        "total": "4.11",
+        "line_items": [
+          {
+            "description": "AWS Data Transfer",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "0.01"
+          },
+          {
+            "description": "Amazon Elastic Compute Cloud",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "1.87"
+          },
+          {
+            "description": "Amazon Glacier",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "2.22"
+          },
+          {
+            "description": "Amazon Simple Storage Service",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "0.01"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Amazon Web Services, Inc.",
+        "invoice_number": "42183017",
+        "invoice_date": "2014-08-03",
+        "currency": "USD",
+        "subtotal": null,
+        "tax": "0.0",
+        "total": "4.11",
+        "line_items": []
+      }
+    },
+    {
+      "file": "aws_random_invoice1.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "ABC Private Limited",
+        "invoice_number": "123PQR456",
+        "invoice_date": "2021-01-01",
+        "currency": "USD",
+        "subtotal": "6169.4",
+        "tax": "61.69",
+        "total": "6231.09",
+        "line_items": [
+          {
+            "description": "Product 1",
+            "quantity": "1",
+            "unit_price": "1000.0",
+            "amount": "1000.0"
+          },
+          {
+            "description": "Service 3",
+            "quantity": null,
+            "unit_price": "2789.0",
+            "amount": "2789.0"
+          },
+          {
+            "description": "Product 2",
+            "quantity": "2",
+            "unit_price": "106.04",
+            "amount": "212.08"
+          },
+          {
+            "description": "Product 3",
+            "quantity": "1",
+            "unit_price": "2168.32",
+            "amount": "2168.32"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "ABC Private Limited",
+        "invoice_number": "123PQR456",
+        "invoice_date": "2021-01-01",
+        "currency": "USD",
+        "subtotal": null,
+        "tax": "61.69",
+        "total": "6231.09",
+        "line_items": [
+          {
+            "description": "Product 1",
+            "quantity": "1",
+            "unit_price": "1000.0",
+            "amount": "1000.0"
+          },
+          {
+            "description": "Service",
+            "quantity": "3",
+            "unit_price": "2789.0",
+            "amount": "2789.0"
+          },
+          {
+            "description": "Product 2",
+            "quantity": "2",
+            "unit_price": "106.04",
+            "amount": "212.08"
+          },
+          {
+            "description": "Product 3",
+            "quantity": "1",
+            "unit_price": "2168.32",
+            "amount": "2168.32"
+          }
+        ]
+      }
+    },
+    {
+      "file": "aws_random_invoice2.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": false,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Logo Name Company",
+        "invoice_number": "123PQR456",
+        "invoice_date": "2021-05-01",
+        "currency": "USD",
+        "subtotal": "7000.0",
+        "tax": "1400.0",
+        "total": "8400.0",
+        "line_items": [
+          {
+            "description": "Product description 1",
+            "quantity": "1",
+            "unit_price": "1000.0",
+            "amount": "1000.0"
+          },
+          {
+            "description": "Product description 2",
+            "quantity": "2",
+            "unit_price": "1000.0",
+            "amount": "2000.0"
+          },
+          {
+            "description": "Product description 3",
+            "quantity": "1",
+            "unit_price": "1000.0",
+            "amount": "1000.0"
+          },
+          {
+            "description": "Product description 4",
+            "quantity": "3",
+            "unit_price": "1000.0",
+            "amount": "3000.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Logo Name",
+        "invoice_number": "123PQR456",
+        "invoice_date": "2021-05-01",
+        "currency": null,
+        "subtotal": "7000.0",
+        "tax": "1400.0",
+        "total": "8400.0",
+        "line_items": [
+          {
+            "description": "Product description 1",
+            "quantity": "1",
+            "unit_price": "1000.0",
+            "amount": "1000.0"
+          },
+          {
+            "description": "Product description 2",
+            "quantity": "2",
+            "unit_price": "1000.0",
+            "amount": "2000.0"
+          },
+          {
+            "description": "Product description 3",
+            "quantity": "1",
+            "unit_price": "1000.0",
+            "amount": "1000.0"
+          },
+          {
+            "description": "Product description 4",
+            "quantity": "3",
+            "unit_price": "1000.0",
+            "amount": "3000.0"
+          }
+        ]
+      }
+    },
+    {
+      "file": "AzureInterior.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "auto_approve",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R15",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": false,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Azure Interior",
+        "invoice_number": "INV/2023/03/0008",
+        "invoice_date": "2023-03-20",
+        "currency": "USD",
+        "subtotal": "262.9",
+        "tax": "16.94",
+        "total": "279.84",
+        "line_items": [
+          {
+            "description": "[17589684] Beeswax XL\nAcme beeswax",
+            "quantity": "1.0",
+            "unit_price": "42.0",
+            "amount": "42.0"
+          },
+          {
+            "description": "[FURN_7777] Office Chair",
+            "quantity": "1.0",
+            "unit_price": "70.0",
+            "amount": "70.0"
+          },
+          {
+            "description": "*987123* Olive Oil\nOur Olive Oil is delivered in a re-usable glass container",
+            "quantity": "1.0",
+            "unit_price": "1.0",
+            "amount": "0.9"
+          },
+          {
+            "description": "[LUX_TRF] Luxury Truffles",
+            "quantity": "15.0",
+            "unit_price": "10.0",
+            "amount": "150.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Global Wholesaler",
+        "invoice_number": "INV/2023/03/0008",
+        "invoice_date": "2023-03-20",
+        "currency": "USD",
+        "subtotal": "262.9",
+        "tax": "16.94",
+        "total": "279.84",
+        "line_items": [
+          {
+            "description": "[17589684] Beeswax XL",
+            "quantity": "1.0",
+            "unit_price": "42.0",
+            "amount": "42.0"
+          },
+          {
+            "description": "[FURN_7777] Office Chair",
+            "quantity": "1.0",
+            "unit_price": "70.0",
+            "amount": "70.0"
+          },
+          {
+            "description": "*987123* Olive Oil",
+            "quantity": "1.0",
+            "unit_price": "1.0",
+            "amount": "0.9"
+          },
+          {
+            "description": "[LUX_TRF] Luxury Truffles",
+            "quantity": "15.0",
+            "unit_price": "10.0",
+            "amount": "150.0"
+          }
+        ]
+      }
+    },
+    {
+      "file": "coolblue1.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R13",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Coolblue B.V.",
+        "invoice_number": "993548900",
+        "invoice_date": "2014-04-19",
+        "currency": "EUR",
+        "subtotal": "593.36",
+        "tax": "124.61",
+        "total": "717.97",
+        "line_items": [
+          {
+            "description": "Apple iPad Air Wifi 16 GB Zilver",
+            "quantity": "1",
+            "unit_price": "399.0",
+            "amount": "399.0"
+          },
+          {
+            "description": "Incl. Thuiskopieheffing: Thuiskopie \u20ac3.50",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": "4.24"
+          },
+          {
+            "description": "Decoded Leather Slim Cover Apple iPad Air 2 Zwart",
+            "quantity": "1",
+            "unit_price": "69.99",
+            "amount": "69.99"
+          },
+          {
+            "description": "Nintendo 3DS XL Wit + Blauw",
+            "quantity": "1",
+            "unit_price": "189.0",
+            "amount": "189.0"
+          },
+          {
+            "description": "Nintendo AC-adapter",
+            "quantity": "1",
+            "unit_price": "14.99",
+            "amount": "14.99"
+          },
+          {
+            "description": "Mario Kart 7 3DS",
+            "quantity": "1",
+            "unit_price": "44.99",
+            "amount": "44.99"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Coolblue B.V.",
+        "invoice_number": "993548900",
+        "invoice_date": "2014-04-19",
+        "currency": "EUR",
+        "subtotal": "593.36",
+        "tax": "124.61",
+        "total": "717.97",
+        "line_items": []
+      }
+    },
+    {
+      "file": "coolblue2.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Coolblue B.V.",
+        "invoice_number": "992288600",
+        "invoice_date": "2014-03-29",
+        "currency": "EUR",
+        "subtotal": "4053.67",
+        "tax": "851.27",
+        "total": "4904.94",
+        "line_items": [
+          {
+            "description": "Decoded Leather Sleeve 15,4'' Vintage Bruin",
+            "quantity": "2",
+            "unit_price": "99.99",
+            "amount": "199.98"
+          },
+          {
+            "description": "Apple MacBook Pro Retina 13,3'' + Apple Magic Mouse",
+            "quantity": "1",
+            "unit_price": "2321.0",
+            "amount": "2321.0"
+          },
+          {
+            "description": "Apple MacBook Pro Retina 15,4'' 256 GB",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": null
+          },
+          {
+            "description": "Incl. Thuiskopieheffing: Thuiskopie \u20ac3.50",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": "4.24"
+          },
+          {
+            "description": "Apple Magic Mouse",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": null
+          },
+          {
+            "description": "Microsoft Office Mac Home and Student 2011 NL PKC",
+            "quantity": "1",
+            "unit_price": "124.99",
+            "amount": "124.99"
+          },
+          {
+            "description": "HP USB 3.0 Port Replicator 3005pr (H1L08ET)",
+            "quantity": "1",
+            "unit_price": "159.99",
+            "amount": "159.99"
+          },
+          {
+            "description": "MSI GS60 2QE-226NL Ghost Pro",
+            "quantity": "1",
+            "unit_price": "1999.0",
+            "amount": "1999.0"
+          },
+          {
+            "description": "Serienummer: GS60 2QE-226NLK141900003666",
+            "quantity": null,
+            "unit_price": null,
+            "amount": null
+          },
+          {
+            "description": "Hex Outpost Origin Rugzak 15'' Grijs",
+            "quantity": "1",
+            "unit_price": "79.99",
+            "amount": "79.99"
+          },
+          {
+            "description": "Case-Mate Barely There Case Sony Xperia Z3 Transparant",
+            "quantity": "1",
+            "unit_price": "19.99",
+            "amount": "19.99"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Coolblue B.V.",
+        "invoice_number": "992288600",
+        "invoice_date": "2014-03-29",
+        "currency": "EUR",
+        "subtotal": "4904.94",
+        "tax": "851.27",
+        "total": "4904.94",
+        "line_items": []
+      }
+    },
+    {
+      "file": "FlipkartInvoice.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R13",
+        "R14",
+        "R15",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": false,
+        "invoice_number": false,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": false,
+        "invoice_number": false,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "tax": false,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "WS Retail Services Pvt. Ltd.,",
+        "invoice_number": "# BLR_WFLD20151000982590",
+        "invoice_date": "2015-10-20",
+        "currency": "INR",
+        "subtotal": "278.61",
+        "tax": "40.39",
+        "total": "319.0",
+        "line_items": [
+          {
+            "description": "SanDisk Ultra 16 GB MicroSDHC Class 10 48 MB/s Memory Card",
+            "quantity": "1",
+            "unit_price": "278.61",
+            "amount": "319.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "WS Retail Services Pvt. Ltd",
+        "invoice_number": "# BLR_WFLD20151000982590",
+        "invoice_date": "2015-10-20",
+        "currency": "INR",
+        "subtotal": null,
+        "tax": null,
+        "total": "319.0",
+        "line_items": []
+      }
+    },
+    {
+      "file": "free_fiber.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R13",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": false,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Free",
+        "invoice_number": "562044387",
+        "invoice_date": "2015-07-02",
+        "currency": "EUR",
+        "subtotal": "24.99",
+        "tax": "5.0",
+        "total": "29.99",
+        "line_items": [
+          {
+            "description": "Abonnements, forfaits et options",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "29.99"
+          },
+          {
+            "description": "Communications",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "0.0"
+          },
+          {
+            "description": "Services ponctuels ou occasionnels",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "0.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Free Service Abonn\u00e9",
+        "invoice_number": "562044387",
+        "invoice_date": "2015-07-02",
+        "currency": "EUR",
+        "subtotal": "24.99",
+        "tax": "5.0",
+        "total": "29.99",
+        "line_items": []
+      }
+    },
+    {
+      "file": "invoice_Aaron Bergman_36258.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "36258",
+        "invoice_date": "2012-03-06",
+        "currency": "USD",
+        "subtotal": "48.71",
+        "tax": null,
+        "total": "50.1",
+        "line_items": [
+          {
+            "description": "Global Push Button Manager's Chair, Indigo\nChairs, Furniture, FUR-CH-4421",
+            "quantity": "1",
+            "unit_price": "48.71",
+            "amount": "48.71"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "36258",
+        "invoice_date": "2012-03-06",
+        "currency": "USD",
+        "subtotal": "48.71",
+        "tax": null,
+        "total": "50.1",
+        "line_items": [
+          {
+            "description": "Global Push Button Manager's Chair, Indigo",
+            "quantity": "1",
+            "unit_price": "48.71",
+            "amount": "48.71"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Aaron Bergman_36260.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R1",
+        "R12",
+        "R14"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "invoice_date": true,
+        "currency": true,
+        "total": true
+      },
+      "r2_matches": {
+        "invoice_date": true,
+        "currency": false,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": null,
+        "invoice_number": null,
+        "invoice_date": "2023-06-05",
+        "currency": "USD",
+        "subtotal": null,
+        "tax": null,
+        "total": "0.0",
+        "line_items": []
+      },
+      "r2_extracted": {
+        "vendor": null,
+        "invoice_number": null,
+        "invoice_date": "2023-06-05",
+        "currency": null,
+        "subtotal": null,
+        "tax": null,
+        "total": "0.0",
+        "line_items": []
+      }
+    },
+    {
+      "file": "invoice_Aaron Hawkins_38461.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R1",
+        "R12",
+        "R14"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "invoice_date": true,
+        "currency": true,
+        "total": true
+      },
+      "r2_matches": {
+        "invoice_date": true,
+        "currency": false,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": null,
+        "invoice_number": null,
+        "invoice_date": "2023-06-05",
+        "currency": "USD",
+        "subtotal": null,
+        "tax": null,
+        "total": "0.0",
+        "line_items": []
+      },
+      "r2_extracted": {
+        "vendor": null,
+        "invoice_number": null,
+        "invoice_date": "2023-06-05",
+        "currency": null,
+        "subtotal": null,
+        "tax": null,
+        "total": "0.0",
+        "line_items": []
+      }
+    },
+    {
+      "file": "invoice_Adrian Barton_25445.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "25445",
+        "invoice_date": "2012-12-27",
+        "currency": "USD",
+        "subtotal": "3200.04",
+        "tax": null,
+        "total": "3583.72",
+        "line_items": [
+          {
+            "description": "Sharp Wireless Fax, Digital\nCopiers, Technology, TEC-CO-6010",
+            "quantity": "3",
+            "unit_price": "1066.68",
+            "amount": "3200.04"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "25445",
+        "invoice_date": "2012-12-27",
+        "currency": null,
+        "subtotal": "3200.04",
+        "tax": null,
+        "total": "3583.72",
+        "line_items": [
+          {
+            "description": "Sharp Wireless Fax, Digital",
+            "quantity": "3",
+            "unit_price": "1066.68",
+            "amount": "3200.04"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Alan Dominguez_31421.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "31421",
+        "invoice_date": "2012-12-25",
+        "currency": "USD",
+        "subtotal": "1801.67",
+        "tax": null,
+        "total": "1319.71",
+        "line_items": [
+          {
+            "description": "Global Deluxe High-Back Manager's Chair\nChairs, Furniture, FUR-CH-4400",
+            "quantity": "3",
+            "unit_price": "600.56",
+            "amount": "1801.67"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "31421",
+        "invoice_date": "2012-12-25",
+        "currency": "USD",
+        "subtotal": "1801.67",
+        "tax": null,
+        "total": "1319.71",
+        "line_items": [
+          {
+            "description": "Global Deluxe High-Back Manager's Chair",
+            "quantity": "3",
+            "unit_price": "600.56",
+            "amount": "1801.67"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Alan Shonely_31899.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "31899",
+        "invoice_date": "2012-03-14",
+        "currency": "USD",
+        "subtotal": "142.78",
+        "tax": null,
+        "total": "126.25",
+        "line_items": [
+          {
+            "description": "Hot File 7-Pocket, Floor Stand\nStorage, Office Supplies, OFF-ST-4752",
+            "quantity": "1",
+            "unit_price": "142.78",
+            "amount": "142.78"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "31899",
+        "invoice_date": "2012-03-14",
+        "currency": "USD",
+        "subtotal": "142.78",
+        "tax": null,
+        "total": "126.25",
+        "line_items": [
+          {
+            "description": "Hot File 7-Pocket, Floor Stand",
+            "quantity": "1",
+            "unit_price": "142.78",
+            "amount": "142.78"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Allen Armold_32105.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "32105",
+        "invoice_date": "2013-02-02",
+        "currency": "USD",
+        "subtotal": "449.91",
+        "tax": null,
+        "total": "495.07",
+        "line_items": [
+          {
+            "description": "Kensington SlimBlade Notebook Wireless Mouse with Nano\nReceiver\nAccessories, Technology, TEC-AC-4938",
+            "quantity": "3",
+            "unit_price": "149.97",
+            "amount": "449.91"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "32105",
+        "invoice_date": "2013-02-02",
+        "currency": "USD",
+        "subtotal": "449.91",
+        "tax": null,
+        "total": "495.07",
+        "line_items": [
+          {
+            "description": "Kensington SlimBlade Notebook Wireless Mouse with Nano",
+            "quantity": "3",
+            "unit_price": "149.97",
+            "amount": "449.91"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Andrew Roberts_31906.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "31906",
+        "invoice_date": "2012-05-22",
+        "currency": "USD",
+        "subtotal": "110.38",
+        "tax": null,
+        "total": "71.11",
+        "line_items": [
+          {
+            "description": "Motorola L804 Phones, Technology, TEC-PH-5257",
+            "quantity": "2",
+            "unit_price": "55.19",
+            "amount": "110.38"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "31906",
+        "invoice_date": "2012-05-22",
+        "currency": "USD",
+        "subtotal": "110.38",
+        "tax": null,
+        "total": "71.11",
+        "line_items": [
+          {
+            "description": "Motorola L804",
+            "quantity": "2",
+            "unit_price": "55.19",
+            "amount": "110.38"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Anna Andreadi_39301.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R1",
+        "R12",
+        "R14"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "invoice_date": true,
+        "currency": true,
+        "total": true
+      },
+      "r2_matches": {
+        "invoice_date": true,
+        "currency": false,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": null,
+        "invoice_number": null,
+        "invoice_date": "2023-06-05",
+        "currency": "USD",
+        "subtotal": null,
+        "tax": null,
+        "total": "0.0",
+        "line_items": []
+      },
+      "r2_extracted": {
+        "vendor": null,
+        "invoice_number": null,
+        "invoice_date": "2023-06-05",
+        "currency": null,
+        "subtotal": null,
+        "tax": null,
+        "total": "0.0",
+        "line_items": []
+      }
+    },
+    {
+      "file": "invoice_Anthony Jacobs_32162.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "32162",
+        "invoice_date": "2012-01-11",
+        "currency": "USD",
+        "subtotal": "2.89",
+        "tax": null,
+        "total": "4.11",
+        "line_items": [
+          {
+            "description": "Avery 482 Labels, Office Supplies, OFF-LA-3201",
+            "quantity": "1",
+            "unit_price": "2.89",
+            "amount": "2.89"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "32162",
+        "invoice_date": "2012-01-11",
+        "currency": "USD",
+        "subtotal": "2.89",
+        "tax": null,
+        "total": "4.11",
+        "line_items": [
+          {
+            "description": "Avery 482",
+            "quantity": "1",
+            "unit_price": "2.89",
+            "amount": "2.89"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Art Foster_34581.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R15",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": false,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "34581",
+        "invoice_date": "2012-09-11",
+        "currency": "USD",
+        "subtotal": "447.47",
+        "tax": null,
+        "total": "140.49",
+        "line_items": [
+          {
+            "description": "Premier Elliptical Ring Binder, Black\nBinders, Office Supplies, OFF-BI-5636",
+            "quantity": "7",
+            "unit_price": "63.92",
+            "amount": "447.47"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": null,
+        "invoice_date": "2012-09-11",
+        "currency": "USD",
+        "subtotal": "447.47",
+        "tax": null,
+        "total": "140.49",
+        "line_items": [
+          {
+            "description": "Premier Elliptical Ring Binder, Black",
+            "quantity": "7",
+            "unit_price": "63.92",
+            "amount": "447.47"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Astrea Jones_39561.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "39561",
+        "invoice_date": "2012-12-29",
+        "currency": "USD",
+        "subtotal": "368.82",
+        "tax": null,
+        "total": "382.11",
+        "line_items": [
+          {
+            "description": "Kensington 6 Outlet SmartSocket Surge Protector\nAppliances, Office Supplies, OFF-AP-4931",
+            "quantity": "3",
+            "unit_price": "122.94",
+            "amount": "368.82"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "39561",
+        "invoice_date": "2012-12-29",
+        "currency": "USD",
+        "subtotal": "368.82",
+        "tax": null,
+        "total": "382.11",
+        "line_items": [
+          {
+            "description": "Kensington 6 Outlet SmartSocket Surge Protector",
+            "quantity": "3",
+            "unit_price": "122.94",
+            "amount": "368.82"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Benjamin Patterson_22999.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "22999",
+        "invoice_date": "2013-02-24",
+        "currency": "USD",
+        "subtotal": "7514.88",
+        "tax": null,
+        "total": "8218.96",
+        "line_items": [
+          {
+            "description": "Office Star Executive Leather Armchair, Red\nChairs, Furniture, FUR-CH-5443",
+            "quantity": "4",
+            "unit_price": "1878.72",
+            "amount": "7514.88"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "22999",
+        "invoice_date": "2013-02-24",
+        "currency": null,
+        "subtotal": "7514.88",
+        "tax": null,
+        "total": "8218.96",
+        "line_items": [
+          {
+            "description": "Office Star Executive Leather Armchair, Red",
+            "quantity": "4",
+            "unit_price": "1878.72",
+            "amount": "7514.88"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Brooke Gillingham_4891.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R15",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "4891",
+        "invoice_date": "2012-12-07",
+        "currency": "USD",
+        "subtotal": "20041.34",
+        "tax": null,
+        "total": "16341.73",
+        "line_items": [
+          {
+            "description": "SAFCO Executive Leather Armchair, Adjustable\nChairs, Furniture, FUR-CH-5773",
+            "quantity": "9",
+            "unit_price": "2226.82",
+            "amount": "20041.34"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "4891",
+        "invoice_date": "2012-12-07",
+        "currency": null,
+        "subtotal": "20041.34",
+        "tax": null,
+        "total": "16341.73",
+        "line_items": [
+          {
+            "description": "SAFCO Executive Leather Armchair, Adjustable",
+            "quantity": "9",
+            "unit_price": "2226.82",
+            "amount": "20041.34"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Carol Triggs_15981.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "15981",
+        "invoice_date": "2013-01-12",
+        "currency": "USD",
+        "subtotal": "1837.35",
+        "tax": null,
+        "total": "1916.48",
+        "line_items": [
+          {
+            "description": "Tenex Lockers, Blue\nStorage, Office Supplies, OFF-ST-6261",
+            "quantity": "3",
+            "unit_price": "612.45",
+            "amount": "1837.35"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "15981",
+        "invoice_date": "2013-01-12",
+        "currency": null,
+        "subtotal": "1837.35",
+        "tax": null,
+        "total": "1916.48",
+        "line_items": [
+          {
+            "description": "Tenex Lockers, Blue",
+            "quantity": "3",
+            "unit_price": "612.45",
+            "amount": "1837.35"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Clay Rozendal_29578.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R15",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "29578",
+        "invoice_date": "2012-08-11",
+        "currency": "USD",
+        "subtotal": "8128.38",
+        "tax": null,
+        "total": "5326.84",
+        "line_items": [
+          {
+            "description": "Hewlett Copy Machine, Laser\nCopiers, Technology, TEC-CO-4570",
+            "quantity": "7",
+            "unit_price": "1161.2",
+            "amount": "8128.38"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "29578",
+        "invoice_date": "2012-08-11",
+        "currency": null,
+        "subtotal": "8128.38",
+        "tax": null,
+        "total": "5326.84",
+        "line_items": [
+          {
+            "description": "Hewlett Copy Machine, Laser",
+            "quantity": "7",
+            "unit_price": "1161.2",
+            "amount": "8128.38"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Dario Medina_29912.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "29912",
+        "invoice_date": "2012-08-21",
+        "currency": "USD",
+        "subtotal": "5785.02",
+        "tax": null,
+        "total": "5916.24",
+        "line_items": [
+          {
+            "description": "Motorola Smart Phone, Cordless\nPhones, Technology, TEC-PH-5267",
+            "quantity": "3",
+            "unit_price": "1928.34",
+            "amount": "5785.02"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "29912",
+        "invoice_date": "2012-08-21",
+        "currency": null,
+        "subtotal": "5785.02",
+        "tax": null,
+        "total": "5916.24",
+        "line_items": [
+          {
+            "description": "Motorola Smart Phone, Cordless",
+            "quantity": "3",
+            "unit_price": "1928.34",
+            "amount": "5785.02"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Debra Catini_13957.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "13957",
+        "invoice_date": "2012-06-21",
+        "currency": "USD",
+        "subtotal": "4846.39",
+        "tax": null,
+        "total": "4431.53",
+        "line_items": [
+          {
+            "description": "Harbour Creations Rocking Chair, Adjustable\nChairs, Furniture, FUR-CH-4544",
+            "quantity": "6",
+            "unit_price": "807.73",
+            "amount": "4846.39"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "13957",
+        "invoice_date": "2012-06-21",
+        "currency": null,
+        "subtotal": "4846.39",
+        "tax": null,
+        "total": "4431.53",
+        "line_items": [
+          {
+            "description": "Harbour Creations Rocking Chair, Adjustable",
+            "quantity": "6",
+            "unit_price": "807.73",
+            "amount": "4846.39"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Don Jones_16316.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "16316",
+        "invoice_date": "2012-01-15",
+        "currency": "USD",
+        "subtotal": "1053.24",
+        "tax": null,
+        "total": "1145.34",
+        "line_items": [
+          {
+            "description": "Hewlett Copy Machine, Laser\nCopiers, Technology, TEC-CO-4570",
+            "quantity": "2",
+            "unit_price": "526.62",
+            "amount": "1053.24"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "16316",
+        "invoice_date": "2012-01-15",
+        "currency": "USD",
+        "subtotal": "1053.24",
+        "tax": null,
+        "total": "1145.34",
+        "line_items": [
+          {
+            "description": "Hewlett Copy Machine, Laser",
+            "quantity": "2",
+            "unit_price": "526.62",
+            "amount": "1053.24"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Eric Murdock_30440.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "30440",
+        "invoice_date": "2013-01-15",
+        "currency": "USD",
+        "subtotal": "2914.56",
+        "tax": null,
+        "total": "2984.09",
+        "line_items": [
+          {
+            "description": "Cisco Audio Dock, VoIP\nPhones, Technology, TEC-PH-3786",
+            "quantity": "4",
+            "unit_price": "728.64",
+            "amount": "2914.56"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "30440",
+        "invoice_date": "2013-01-15",
+        "currency": "USD",
+        "subtotal": "2914.56",
+        "tax": null,
+        "total": "2984.09",
+        "line_items": [
+          {
+            "description": "Cisco Audio Dock, VoIP Phones, Technology, TEC-PH-3786",
+            "quantity": "4",
+            "unit_price": "728.64",
+            "amount": "2914.56"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Fred Wasserman_27932.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "27932",
+        "invoice_date": "2012-10-14",
+        "currency": "USD",
+        "subtotal": "2876.04",
+        "tax": null,
+        "total": "2956.97",
+        "line_items": [
+          {
+            "description": "Hewlett Fax Machine, Digital\nCopiers, Technology, TEC-CO-4576",
+            "quantity": "3",
+            "unit_price": "958.68",
+            "amount": "2876.04"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "27932",
+        "invoice_date": "2012-10-14",
+        "currency": null,
+        "subtotal": "2876.04",
+        "tax": null,
+        "total": "2956.97",
+        "line_items": [
+          {
+            "description": "Hewlett Fax Machine, Digital",
+            "quantity": "3",
+            "unit_price": "958.68",
+            "amount": "2876.04"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Heather Jas_22216.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "22216",
+        "invoice_date": "2012-07-29",
+        "currency": "USD",
+        "subtotal": "1024.09",
+        "tax": null,
+        "total": "938.18",
+        "line_items": [
+          {
+            "description": "KitchenAid Microwave, White\nAppliances, Office Supplies, OFF-AP-4959",
+            "quantity": "2",
+            "unit_price": "512.04",
+            "amount": "1024.09"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "22216",
+        "invoice_date": "2012-07-29",
+        "currency": "USD",
+        "subtotal": "1024.09",
+        "tax": null,
+        "total": "938.18",
+        "line_items": [
+          {
+            "description": "KitchenAid Microwave, White",
+            "quantity": "2",
+            "unit_price": "512.04",
+            "amount": "1024.09"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Jason Klamczynski_21586.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "21586",
+        "invoice_date": "2012-05-01",
+        "currency": "USD",
+        "subtotal": "16524.0",
+        "tax": null,
+        "total": "17276.47",
+        "line_items": [
+          {
+            "description": "SAFCO Executive Leather Armchair, Black\nChairs, Furniture, FUR-CH-5774",
+            "quantity": "6",
+            "unit_price": "2754.0",
+            "amount": "16524.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "21586",
+        "invoice_date": "2012-05-01",
+        "currency": "USD",
+        "subtotal": "16524.0",
+        "tax": null,
+        "total": "17276.47",
+        "line_items": [
+          {
+            "description": "SAFCO Executive Leather Armchair, Black",
+            "quantity": "6",
+            "unit_price": "2754.0",
+            "amount": "16524.0"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Jim Sink_11713.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "11713",
+        "invoice_date": "2012-06-06",
+        "currency": "USD",
+        "subtotal": "1519.29",
+        "tax": null,
+        "total": "1600.26",
+        "line_items": [
+          {
+            "description": "Dania Floating Shelf Set, Metal\nBookcases, Furniture, FUR-BO-3897",
+            "quantity": "3",
+            "unit_price": "506.43",
+            "amount": "1519.29"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "11713",
+        "invoice_date": "2012-06-06",
+        "currency": "USD",
+        "subtotal": "1519.29",
+        "tax": null,
+        "total": "1600.26",
+        "line_items": [
+          {
+            "description": "Dania Floating Shelf Set, Metal",
+            "quantity": "3",
+            "unit_price": "506.43",
+            "amount": "1519.29"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Justin Deggeller_45011.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "45011",
+        "invoice_date": "2012-06-22",
+        "currency": "USD",
+        "subtotal": "3057.12",
+        "tax": null,
+        "total": "3152.71",
+        "line_items": [
+          {
+            "description": "Hewlett Fax and Copier, High-Speed\nCopiers, Technology, TEC-CO-4573",
+            "quantity": "4",
+            "unit_price": "764.28",
+            "amount": "3057.12"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "45011",
+        "invoice_date": "2012-06-22",
+        "currency": "USD",
+        "subtotal": "3057.12",
+        "tax": null,
+        "total": "3152.71",
+        "line_items": [
+          {
+            "description": "Hewlett Fax and Copier, High-Speed",
+            "quantity": "4",
+            "unit_price": "764.28",
+            "amount": "3057.12"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Laura Armstrong_17476.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R15",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "17476",
+        "invoice_date": "2012-12-20",
+        "currency": "USD",
+        "subtotal": "30179.68",
+        "tax": null,
+        "total": "27300.91",
+        "line_items": [
+          {
+            "description": "Smead Lockers, Blue\nStorage, Office Supplies, OFF-ST-6046",
+            "quantity": "13",
+            "unit_price": "2321.51",
+            "amount": "30179.68"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "17476",
+        "invoice_date": "2012-12-20",
+        "currency": null,
+        "subtotal": "30179.68",
+        "tax": null,
+        "total": "27300.91",
+        "line_items": [
+          {
+            "description": "Smead Lockers, Blue",
+            "quantity": "13",
+            "unit_price": "2321.51",
+            "amount": "30179.68"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Magdelene Morse_45798.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "45798",
+        "invoice_date": "2012-12-26",
+        "currency": "USD",
+        "subtotal": "4830.24",
+        "tax": null,
+        "total": "5108.58",
+        "line_items": [
+          {
+            "description": "StarTech Inkjet, Wireless\nMachines, Technology, TEC-MA-6142",
+            "quantity": "4",
+            "unit_price": "1207.56",
+            "amount": "4830.24"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "45798",
+        "invoice_date": "2012-12-26",
+        "currency": "USD",
+        "subtotal": "4830.24",
+        "tax": null,
+        "total": "5108.58",
+        "line_items": [
+          {
+            "description": "StarTech Inkjet, Wireless Machines, Technology, TEC-MA-6142",
+            "quantity": "4",
+            "unit_price": "1207.56",
+            "amount": "4830.24"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Melanie Seite_14389.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "14389",
+        "invoice_date": "2012-07-13",
+        "currency": "USD",
+        "subtotal": "3825.36",
+        "tax": null,
+        "total": "3767.8",
+        "line_items": [
+          {
+            "description": "Okidata Printer, Red Machines, Technology, TEC-MA-5511",
+            "quantity": "4",
+            "unit_price": "956.34",
+            "amount": "3825.36"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "14389",
+        "invoice_date": "2012-07-13",
+        "currency": "USD",
+        "subtotal": "3825.36",
+        "tax": null,
+        "total": "3767.8",
+        "line_items": [
+          {
+            "description": "Okidata Printer, Red",
+            "quantity": "4",
+            "unit_price": "956.34",
+            "amount": "3825.36"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Mike Pelletier_25451.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R15",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "25451",
+        "invoice_date": "2012-06-30",
+        "currency": "USD",
+        "subtotal": "11329.42",
+        "tax": null,
+        "total": "8093.04",
+        "line_items": [
+          {
+            "description": "Lesro Round Table, Rectangular\nTables, Furniture, FUR-TA-5064",
+            "quantity": "6",
+            "unit_price": "1888.24",
+            "amount": "11329.42"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "25451",
+        "invoice_date": "2012-06-30",
+        "currency": "USD",
+        "subtotal": "11329.42",
+        "tax": null,
+        "total": "8093.04",
+        "line_items": [
+          {
+            "description": "Lesro Round Table, Rectangular",
+            "quantity": "6",
+            "unit_price": "1888.24",
+            "amount": "11329.42"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Nathan Gelder_41883.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "41883",
+        "invoice_date": "2012-03-30",
+        "currency": "USD",
+        "subtotal": "1648.44",
+        "tax": null,
+        "total": "1848.53",
+        "line_items": [
+          {
+            "description": "Dania Classic Bookcase, Pine\nBookcases, Furniture, FUR-BO-3891",
+            "quantity": "2",
+            "unit_price": "824.22",
+            "amount": "1648.44"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "41883",
+        "invoice_date": "2012-03-30",
+        "currency": "USD",
+        "subtotal": "1648.44",
+        "tax": null,
+        "total": "1848.53",
+        "line_items": [
+          {
+            "description": "Dania Classic Bookcase, Pine",
+            "quantity": "2",
+            "unit_price": "824.22",
+            "amount": "1648.44"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Patrick O'Brill_9063.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "9063",
+        "invoice_date": "2013-03-05",
+        "currency": "USD",
+        "subtotal": "1214.72",
+        "tax": null,
+        "total": "1282.03",
+        "line_items": [
+          {
+            "description": "Novimex Executive Leather Armchair, Adjustable\nChairs, Furniture, FUR-CH-5378",
+            "quantity": "2",
+            "unit_price": "607.36",
+            "amount": "1214.72"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "9063",
+        "invoice_date": "2013-03-05",
+        "currency": "USD",
+        "subtotal": "1214.72",
+        "tax": null,
+        "total": "1282.03",
+        "line_items": [
+          {
+            "description": "Novimex Executive Leather Armchair, Adjustable",
+            "quantity": "2",
+            "unit_price": "607.36",
+            "amount": "1214.72"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Peter McVee_23159.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "23159",
+        "invoice_date": "2012-06-29",
+        "currency": "USD",
+        "subtotal": "1066.32",
+        "tax": null,
+        "total": "662.87",
+        "line_items": [
+          {
+            "description": "Barricks Round Table, Fully Assembled\nTables, Furniture, FUR-TA-3349",
+            "quantity": "2",
+            "unit_price": "533.16",
+            "amount": "1066.32"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "23159",
+        "invoice_date": "2012-06-29",
+        "currency": "USD",
+        "subtotal": "1066.32",
+        "tax": null,
+        "total": "662.87",
+        "line_items": [
+          {
+            "description": "Barricks Round Table, Fully Assembled",
+            "quantity": "2",
+            "unit_price": "533.16",
+            "amount": "1066.32"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Richard Eichhorn_22988.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "22988",
+        "invoice_date": "2013-02-24",
+        "currency": "USD",
+        "subtotal": "1401.3",
+        "tax": null,
+        "total": "1381.94",
+        "line_items": [
+          {
+            "description": "Safco Library with Doors, Metal\nBookcases, Furniture, FUR-BO-5785",
+            "quantity": "2",
+            "unit_price": "700.65",
+            "amount": "1401.3"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "22988",
+        "invoice_date": "2013-02-24",
+        "currency": "USD",
+        "subtotal": "1401.3",
+        "tax": null,
+        "total": "1381.94",
+        "line_items": [
+          {
+            "description": "Safco Library with Doors, Metal",
+            "quantity": "2",
+            "unit_price": "700.65",
+            "amount": "1401.3"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Ross Baird_9595.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "9595",
+        "invoice_date": "2013-02-17",
+        "currency": "USD",
+        "subtotal": "4773.6",
+        "tax": null,
+        "total": "4873.22",
+        "line_items": [
+          {
+            "description": "Smead Lockers, Industrial\nStorage, Office Supplies, OFF-ST-6047",
+            "quantity": "6",
+            "unit_price": "795.6",
+            "amount": "4773.6"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "9595",
+        "invoice_date": "2013-02-17",
+        "currency": "USD",
+        "subtotal": "4773.6",
+        "tax": null,
+        "total": "4873.22",
+        "line_items": [
+          {
+            "description": "Smead Lockers, Industrial",
+            "quantity": "6",
+            "unit_price": "795.6",
+            "amount": "4773.6"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Sarah Bern_24394.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "24394",
+        "invoice_date": "2012-12-28",
+        "currency": "USD",
+        "subtotal": "578.5",
+        "tax": null,
+        "total": "652.46",
+        "line_items": [
+          {
+            "description": "Motorola Smart Phone, Cordless\nPhones, Technology, TEC-PH-5267",
+            "quantity": "1",
+            "unit_price": "578.5",
+            "amount": "578.5"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "24394",
+        "invoice_date": "2012-12-28",
+        "currency": "USD",
+        "subtotal": "578.5",
+        "tax": null,
+        "total": "652.46",
+        "line_items": [
+          {
+            "description": "Motorola Smart Phone, Cordless",
+            "quantity": "1",
+            "unit_price": "578.5",
+            "amount": "578.5"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Shirley Schmidt_14495.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "14495",
+        "invoice_date": "2012-12-27",
+        "currency": "USD",
+        "subtotal": "7886.7",
+        "tax": null,
+        "total": "4012.61",
+        "line_items": [
+          {
+            "description": "Safco Classic Bookcase, Traditional\nBookcases, Furniture, FUR-BO-5763",
+            "quantity": "6",
+            "unit_price": "1314.45",
+            "amount": "7886.7"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "14495",
+        "invoice_date": "2012-12-27",
+        "currency": "USD",
+        "subtotal": "7886.7",
+        "tax": null,
+        "total": "4012.61",
+        "line_items": [
+          {
+            "description": "Safco Classic Bookcase, Traditional",
+            "quantity": "6",
+            "unit_price": "1314.45",
+            "amount": "7886.7"
+          }
+        ]
+      }
+    },
+    {
+      "file": "invoice_Susan Vittorini_25949.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "25949",
+        "invoice_date": "2012-06-02",
+        "currency": "USD",
+        "subtotal": "5835.89",
+        "tax": null,
+        "total": "5348.85",
+        "line_items": [
+          {
+            "description": "Harbour Creations Swivel Stool, Red\nChairs, Furniture, FUR-CH-4563",
+            "quantity": "6",
+            "unit_price": "972.65",
+            "amount": "5835.89"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "SuperStore",
+        "invoice_number": "25949",
+        "invoice_date": "2012-06-02",
+        "currency": "USD",
+        "subtotal": "5835.89",
+        "tax": null,
+        "total": "5348.85",
+        "line_items": [
+          {
+            "description": "Harbour Creations Swivel Stool, Red",
+            "quantity": "6",
+            "unit_price": "972.65",
+            "amount": "5835.89"
+          }
+        ]
+      }
+    },
+    {
+      "file": "NetpresseInvoice.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "auto_approve",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R14",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": false,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "NETPRESSE",
+        "invoice_number": "2022089083",
+        "invoice_date": "2022-11-28",
+        "currency": "EUR",
+        "subtotal": "46.68",
+        "tax": "9.34",
+        "total": "56.02",
+        "line_items": [
+          {
+            "description": "le-tout-lyon.fr du 06/12/2022",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "45.93"
+          },
+          {
+            "description": "Justificatif PDF",
+            "quantity": "1",
+            "unit_price": "0.75",
+            "amount": "0.75"
+          },
+          {
+            "description": "Justificatif Papier",
+            "quantity": "0",
+            "unit_price": "3.5",
+            "amount": "0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "ALEXINUX",
+        "invoice_number": "2022089083",
+        "invoice_date": "2022-11-28",
+        "currency": "EUR",
+        "subtotal": "46.68",
+        "tax": "9.34",
+        "total": "56.02",
+        "line_items": [
+          {
+            "description": "le-tout-lyon.fr du 06/12/2022",
+            "quantity": "1",
+            "unit_price": "45.93",
+            "amount": "45.93"
+          },
+          {
+            "description": "Justificatif PDF",
+            "quantity": "1",
+            "unit_price": "0.75",
+            "amount": "0.75"
+          },
+          {
+            "description": "Justificatif Papier",
+            "quantity": "0",
+            "unit_price": "3.5",
+            "amount": "0"
+          }
+        ]
+      }
+    },
+    {
+      "file": "oyo.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R1",
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": false,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": false,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Oravel Stays Pvt. Ltd.",
+        "invoice_number": null,
+        "invoice_date": "2017-12-31",
+        "currency": "INR",
+        "subtotal": null,
+        "tax": null,
+        "total": "1939.0",
+        "line_items": [
+          {
+            "description": "Room Charges",
+            "quantity": "1.0",
+            "unit_price": "1939.0",
+            "amount": "1939.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Oravel Stays Pvt. Ltd.",
+        "invoice_number": null,
+        "invoice_date": "2017-12-31",
+        "currency": "INR",
+        "subtotal": null,
+        "tax": null,
+        "total": "1939.0",
+        "line_items": [
+          {
+            "description": "Room Charges",
+            "quantity": "1",
+            "unit_price": "1939.0",
+            "amount": "1939.0"
+          }
+        ]
+      }
+    },
+    {
+      "file": "QualityHosting.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R2",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": false,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "QualityHosting AG",
+        "invoice_number": "30064443",
+        "invoice_date": "2014-05-07",
+        "currency": "EUR",
+        "subtotal": null,
+        "tax": null,
+        "total": "34.73",
+        "line_items": [
+          {
+            "description": "Small Business StandardExchange 2010 Grundgeb\u00fchr pro Einheit Dienst: OUDJQ_strukan 01.05.14-31.05.14",
+            "quantity": "1",
+            "unit_price": "3.89",
+            "amount": "3.89"
+          },
+          {
+            "description": "Small Business QualityExchange 2010 Grundgeb\u00fchr pro Einheit Dienst: OUDJQ_schneider 01.05.14-31.05.14",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010 Grundgeb\u00fchr pro Einheit Dienst: OUDJQ_minar 01.05.14-31.05.14",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010 Grundgeb\u00fchr pro Einheit Dienst: OUDJQ_mayr 01.05.14-31.05.14",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010 Grundgeb\u00fchr pro Einheit Dienst: OUDJQ_jenewein 01.05.14-31.05.14",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010 Grundgeb\u00fchr pro Einheit Dienst: OUDJQ_jauernik 01.05.14-31.05.14",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business StandardExchange 2010 Grundgeb\u00fchr pro Einheit Dienst: OUDJQ_office 01.05.14-31.05.14",
+            "quantity": "1",
+            "unit_price": "3.89",
+            "amount": "3.89"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "QualityHosting AG",
+        "invoice_number": "30064443",
+        "invoice_date": "2014-05-07",
+        "currency": "EUR",
+        "subtotal": null,
+        "tax": null,
+        "total": "34.73",
+        "line_items": [
+          {
+            "description": "Small Business StandardExchange 2010",
+            "quantity": "1",
+            "unit_price": "3.89",
+            "amount": "3.89"
+          },
+          {
+            "description": "Small Business QualityExchange 2010",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business QualityExchange 2010",
+            "quantity": "1",
+            "unit_price": "5.39",
+            "amount": "5.39"
+          },
+          {
+            "description": "Small Business StandardExchange 2010",
+            "quantity": "1",
+            "unit_price": "3.89",
+            "amount": "3.89"
+          }
+        ]
+      }
+    },
+    {
+      "file": "saeco.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "human_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R12",
+        "R13",
+        "R14",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "e-Luscious Nederland B.V. iov Saeco.com",
+        "invoice_number": "VF1005193039",
+        "invoice_date": "2022-09-08",
+        "currency": "EUR",
+        "subtotal": "41.31",
+        "tax": "8.68",
+        "total": "49.99",
+        "line_items": [
+          {
+            "description": "Onderhoudsset CA6707/10",
+            "quantity": "1",
+            "unit_price": "49.99",
+            "amount": "49.99"
+          },
+          {
+            "description": "SX Flyer SAECO Korting KVDNL",
+            "quantity": "1",
+            "unit_price": "0.0",
+            "amount": "0.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Strategic Corp",
+        "invoice_number": "VF1005193039",
+        "invoice_date": "2022-09-08",
+        "currency": "EUR",
+        "subtotal": "41.31",
+        "tax": "8.68",
+        "total": "49.99",
+        "line_items": [
+          {
+            "description": "Onderhoudsset CA6707/10",
+            "quantity": "1",
+            "unit_price": "49.99",
+            "amount": "49.99"
+          },
+          {
+            "description": "SX Flyer SAECO Korting KVDNL",
+            "quantity": "1",
+            "unit_price": "0.0",
+            "amount": "0.0"
+          }
+        ]
+      }
+    },
+    {
+      "file": "SammyMaystoneLinesTest.pdf",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "decision": "needs_review",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [
+        "R12",
+        "R9"
+      ],
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Sammy Maystone",
+        "invoice_number": "invoice_number_1",
+        "invoice_date": "2022-01-01",
+        "currency": "USD",
+        "subtotal": "127.5",
+        "tax": "0.0",
+        "total": "127.5",
+        "line_items": [
+          {
+            "description": "Service A",
+            "quantity": "12",
+            "unit_price": "10.0",
+            "amount": "120.0"
+          },
+          {
+            "description": "Service B",
+            "quantity": "5",
+            "unit_price": "1.5",
+            "amount": "7.5"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Sammy Maystone",
+        "invoice_number": "invoice_number_1",
+        "invoice_date": "2022-01-01",
+        "currency": "USD",
+        "subtotal": "127.5",
+        "tax": "0.0",
+        "total": "127.5",
+        "line_items": [
+          {
+            "description": "Service A",
+            "quantity": "12",
+            "unit_price": "10.0",
+            "amount": "120.0"
+          },
+          {
+            "description": "Service B",
+            "quantity": "5",
+            "unit_price": "1.5",
+            "amount": "7.5"
+          }
+        ]
+      }
+    }
+  ]
+}

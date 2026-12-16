@@ -24,18 +24,17 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_base_url: str = "https://api.groq.com/openai/v1"
 
-    openrouter_api_key: str = ""
-    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    cf_account_id: str = ""
+    cf_api_token: str = ""
+    cf_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
+    # Embeddings / Reranker only
     nvidia_nim_api_key: str = ""
     nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
 
-    # Reader 2 Models & Fallbacks
+    # Reader 2 Models (Groq primary -> Cloudflare Workers AI fallback)
     second_reader_provider: str = "groq"
     second_reader_model: str = "openai/gpt-oss-120b"
-    second_reader_fallback_model: str = "openai/gpt-oss-20b"
-    nvidia_nim_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
-    openrouter_model: str = "nvidia/nemotron-3.5-lightning:free"
 
     agent_enabled: bool = True
     agent_max_tool_calls: int = 5
@@ -132,7 +131,7 @@ class Settings(BaseSettings):
     retrieval_min_score: float = 0.73  # calibrated on 40-question retrieval exam
 
     # Chat Assistant & Pending Actions
-    chat_model_provider: str = "gemini"  # gemini | groq | nvidia
+    chat_model_provider: str = "gemini"  # gemini | groq | cloudflare
     chat_model: str = "gemini-3.5-flash-lite"
     chat_max_tool_calls: int = 6
     chat_daily_messages_per_user: int = 100

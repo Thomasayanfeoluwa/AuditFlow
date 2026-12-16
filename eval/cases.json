@@ -1,16 +1,5 @@
 {
   "version": 1,
-  "_notes": {
-    "purpose": "Master blueprint of the 30 exam documents. File 3 (make_samples.py) reads this to generate the documents AND write eval/labels/*.json.",
-    "money_format": "JSON numbers. Every amount is a clean decimal; no float precision loss for the values chosen.",
-    "preseed_assumption": "The exam runner (File 7) preseed 5 fake past invoices per vendor before processing, so R9 (new vendor) and R10 (unusual amount) behave as if vendors are known. Without preseed, the first doc from each vendor fires R9 as a soft note.",
-    "source_types": {
-      "generated": "make_samples.py renders a clean PDF.",
-      "degraded": "make_samples.py renders a clean PDF, then degrades it (blur/rotate/compress/swap digits) to simulate a photo or scan.",
-      "photo": "make_samples.py renders a printable PDF; the human prints it and takes a real phone photo. File 3 provides a helper checklist."
-    },
-    "expected_flags": "Rule IDs the eval expects to fire. Absence does NOT mean no flag \u2014 R9 (new vendor) may fire on the first doc per vendor; that is treated as expected and ignored by scoring."
-  },
   "documents": [
     {
       "file": "clean_01.pdf",

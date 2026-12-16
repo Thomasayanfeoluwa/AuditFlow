@@ -23,7 +23,11 @@ interface DecisionBarProps {
   hasEdits: boolean;
   isSubmitting: boolean;
   onApprove: (reason: string) => void;
-  onModify: (instruction: string, reason: string) => void;
+  onModify: (
+    instruction: string,
+    reason: string,
+    instructionMode?: "note" | "research"
+  ) => void;
   onReject: (reason: string) => void;
   onExportNavigate?: (format: string) => void;
   disabled?: boolean;
@@ -41,28 +45,51 @@ export function DecisionBar({
   disabled = false,
 }: DecisionBarProps) {
   const [instruction, setInstruction] = useState("");
+  const [askInvestigator, setAskInvestigator] = useState(false);
   const [reason, setReason] = useState("");
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState("wrong_amount");
   const [showExportMenu, setShowExportMenu] = useState(false);
 
+  const isReasonOverridableDateHard = (f: FlagItem) =>
+    f.severity === "hard" &&
+    (f.rule_id === "R11" || f.rule_id === "R14") &&
+    f.field === "invoice_date";
+
   const hasR7 = flags.some((f) => f.rule_id === "R7");
+  const hasOverridableDateHard = flags.some(isReasonOverridableDateHard);
   const hasOtherHard = flags.some(
-    (f) => f.severity === "hard" && f.rule_id !== "R7"
+    (f) =>
+      f.severity === "hard" &&
+      f.rule_id !== "R7" &&
+      !isReasonOverridableDateHard(f)
   );
   const hasSoft = flags.some((f) => f.severity === "soft");
 
   const r7BlockedForUser = hasR7 && userRole !== "admin";
-  const hardBlocked = (hasOtherHard && !hasEdits) || r7BlockedForUser;
-  const reasonRequiredForApprove = hasSoft || (hasR7 && userRole === "admin");
+  const dateHardBlockedForUser =
+    hasOverridableDateHard &&
+    userRole !== "reviewer" &&
+    userRole !== "admin";
+  const hardBlocked =
+    (hasOtherHard && !hasEdits) ||
+    r7BlockedForUser ||
+    dateHardBlockedForUser;
+  const reasonRequiredForApprove =
+    hasSoft ||
+    (hasR7 && userRole === "admin") ||
+    hasOverridableDateHard;
   const missingReason = reasonRequiredForApprove && !reason.trim();
   const canApprove = !disabled && !isSubmitting && !hardBlocked && !missingReason;
 
   const triggerModify = () => {
     const text = instruction.trim();
     if (!hasEdits && !text) return;
-    onModify(text, reason.trim());
+    const mode: "note" | "research" =
+      askInvestigator && text ? "research" : "note";
+    onModify(text, reason.trim(), mode);
     setInstruction("");
+    setAskInvestigator(false);
   };
 
   useEffect(() => {
@@ -84,13 +111,18 @@ export function DecisionBar({
         setShowRejectBox(true);
       } else if (key === "m" && (hasEdits || instruction.trim())) {
         e.preventDefault();
-        onModify(instruction.trim(), reason.trim());
+        const text = instruction.trim();
+        const mode: "note" | "research" =
+          askInvestigator && text ? "research" : "note";
+        onModify(text, reason.trim(), mode);
         setInstruction("");
+        setAskInvestigator(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    askInvestigator,
     canApprove,
     disabled,
     hasEdits,
@@ -117,9 +149,22 @@ export function DecisionBar({
           disabled={disabled || isSubmitting}
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
-          placeholder="Optional: tell the verification assistant what to re-check (e.g. 'Check the invoice date on page 2'), then click Modify (M)..."
+          placeholder="Optional note or re-check instruction, then click Modify (M)..."
           className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-blue-500"
         />
+        <label className="mt-2 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <input
+            id="ask-investigator-toggle"
+            type="checkbox"
+            disabled={disabled || isSubmitting || !instruction.trim()}
+            checked={askInvestigator && Boolean(instruction.trim())}
+            onChange={(e) => setAskInvestigator(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600 disabled:opacity-40"
+          />
+          <span>
+            Ask AI Investigator to re-check (runs AI verification, ~15–25s; leave unchecked for instant save)
+          </span>
+        </label>
       </div>
 
       {/* Written reason (required for soft notes or Admin R7 override) */}
@@ -144,9 +189,11 @@ export function DecisionBar({
           placeholder={
             hasR7
               ? "Admin override reason for duplicate invoice..."
-              : hasSoft
-                ? "Explain why you are approving this note..."
-                : "Optional note for the audit log..."
+              : hasOverridableDateHard
+                ? "Confirm the invoice date from the document (e.g. 'Confirmed dd/mm/yyyy date')..."
+                : hasSoft
+                  ? "Explain why you are approving this note..."
+                  : "Optional note for the audit log..."
           }
           className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15 dark:border-[#1E3352] dark:bg-[#071324] dark:text-white dark:focus:border-blue-500"
         />
@@ -168,6 +215,16 @@ export function DecisionBar({
           <span>
             Hard errors must be fixed before approving. Edit the red-highlighted
             fields above, or submit a Modify instruction.
+          </span>
+        </div>
+      )}
+
+      {!r7BlockedForUser && !hasOtherHard && hasOverridableDateHard && !hasEdits && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+          <AlertOctagon className="h-4 w-4 shrink-0" />
+          <span>
+            Date check (R11/R14 on invoice date): verify the date on the document
+            and enter a written reason below to approve, or edit the field above.
           </span>
         </div>
       )}

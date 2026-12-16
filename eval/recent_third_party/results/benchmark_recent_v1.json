@@ -1,0 +1,5198 @@
+{
+  "benchmark_label": "recent_v1",
+  "timestamp": "2026-12-15T20:29:00.037709",
+  "total_documents": 50,
+  "reader1_field_accuracy_pct": 100.0,
+  "reader1_correct_fields": "350/350",
+  "reader2_field_accuracy_pct": 98.0,
+  "reader2_correct_fields": "343/350",
+  "r14_disagreement_rate_pct": 4.0,
+  "r14_disagreement_count": "2/50",
+  "false_alarm_rate_pct": 2.22,
+  "false_alarm_count": "1/45",
+  "safety_catch_rate_pct": 100.0,
+  "safety_catch_count": "5/5",
+  "silent_errors": 0,
+  "silent_error_rate_pct": 0.0,
+  "strict_routes": {
+    "needs_review_note": 44,
+    "needs_review": 6
+  },
+  "operational_routes": {
+    "auto_approve": 44,
+    "needs_review": 6
+  },
+  "rule_counts": {
+    "R4": 3,
+    "R14": 2,
+    "R11": 1,
+    "R13": 1,
+    "R1": 1
+  },
+  "reader2_sources": {
+    "cloudflare:70b": 47,
+    "groq:120b": 2,
+    "all_failed": 1
+  },
+  "documents": [
+    {
+      "doc_id": "clean-gb-mono-plain",
+      "file": "clean-gb-mono-plain.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Mersey Office Supplies Ltd",
+        "invoice_number": "IN0003904",
+        "invoice_date": "2025-08-08",
+        "currency": "GBP",
+        "subtotal": "12491.95",
+        "tax": "2498.39",
+        "total": "14990.34",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "27",
+            "unit_price": "59.93",
+            "amount": "1618.11"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "7",
+            "unit_price": "447.76",
+            "amount": "3134.32"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "15",
+            "unit_price": "103.06",
+            "amount": "1545.9"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "38",
+            "unit_price": "162.99",
+            "amount": "6193.62"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Mersey Office Supplies Ltd",
+        "invoice_number": "IN0003904",
+        "invoice_date": "2025-08-08",
+        "currency": "GBP",
+        "subtotal": "12491.95",
+        "tax": "2498.39",
+        "total": "14990.34",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "27",
+            "unit_price": "59.93",
+            "amount": "1618.11"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "7",
+            "unit_price": "447.76",
+            "amount": "3134.32"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "15",
+            "unit_price": "103.06",
+            "amount": "1545.9"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "38",
+            "unit_price": "162.99",
+            "amount": "6193.62"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-gb-serif",
+      "file": "clean-gb-serif.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Pennine Tyre & Parts Limited",
+        "invoice_number": "IN0049923",
+        "invoice_date": "2025-08-27",
+        "currency": "GBP",
+        "subtotal": "18011.58",
+        "tax": "3602.32",
+        "total": "21613.9",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "40",
+            "unit_price": "59.66",
+            "amount": "2386.4"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "10",
+            "unit_price": "451.36",
+            "amount": "4513.6"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "6",
+            "unit_price": "794.03",
+            "amount": "4764.18"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "6",
+            "unit_price": "1057.9",
+            "amount": "6347.4"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Pennine Tyre & Parts Limited",
+        "invoice_number": "IN0049923",
+        "invoice_date": "2025-08-27",
+        "currency": "GBP",
+        "subtotal": "18011.58",
+        "tax": "3602.32",
+        "total": "21613.9",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "40",
+            "unit_price": "59.66",
+            "amount": "2386.4"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "10",
+            "unit_price": "451.36",
+            "amount": "4513.6"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "6",
+            "unit_price": "794.03",
+            "amount": "4764.18"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "6",
+            "unit_price": "1057.9",
+            "amount": "6347.4"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-na-bulk-consumables",
+      "file": "clean-na-bulk-consumables.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Kalahari Office Supplies (Pty) Ltd",
+        "invoice_number": "RF-95917",
+        "invoice_date": "2026-07-11",
+        "currency": "NAD",
+        "subtotal": "498.0",
+        "tax": "74.7",
+        "total": "572.7",
+        "line_items": [
+          {
+            "description": "Cable ties 200mm, black",
+            "quantity": "500",
+            "unit_price": "0.12",
+            "amount": "60.0"
+          },
+          {
+            "description": "Split pins 3mm",
+            "quantity": "1200",
+            "unit_price": "0.08",
+            "amount": "96.0"
+          },
+          {
+            "description": "Hose clamps 32mm",
+            "quantity": "36",
+            "unit_price": "9.5",
+            "amount": "342.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Kalahari Office Supplies (Pty) Ltd",
+        "invoice_number": "RF-95917",
+        "invoice_date": "2026-07-11",
+        "currency": "NAD",
+        "subtotal": "498.0",
+        "tax": "74.7",
+        "total": "572.7",
+        "line_items": [
+          {
+            "description": "Cable ties 200mm, black",
+            "quantity": "500",
+            "unit_price": "0.12",
+            "amount": "60.0"
+          },
+          {
+            "description": "Split pins 3mm",
+            "quantity": "1200",
+            "unit_price": "0.08",
+            "amount": "96.0"
+          },
+          {
+            "description": "Hose clamps 32mm",
+            "quantity": "36",
+            "unit_price": "9.5",
+            "amount": "342.0"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-na-center-letterhead",
+      "file": "clean-na-center-letterhead.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Erongo Tyre & Parts (Pty) Ltd",
+        "invoice_number": "2026/1898",
+        "invoice_date": "2026-07-13",
+        "currency": "NAD",
+        "subtotal": "11078.41",
+        "tax": "1661.76",
+        "total": "12740.17",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "16",
+            "unit_price": "58.93",
+            "amount": "942.88"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "19",
+            "unit_price": "169.33",
+            "amount": "3217.27"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "2",
+            "unit_price": "734.98",
+            "amount": "1469.96"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "5",
+            "unit_price": "1089.66",
+            "amount": "5448.3"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Erongo Tyre & Parts (Pty) Ltd",
+        "invoice_number": "2026/1898",
+        "invoice_date": "2026-07-13",
+        "currency": "NAD",
+        "subtotal": "11078.41",
+        "tax": "1661.76",
+        "total": "12740.17",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "16",
+            "unit_price": "58.93",
+            "amount": "942.88"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "19",
+            "unit_price": "169.33",
+            "amount": "3217.27"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "2",
+            "unit_price": "734.98",
+            "amount": "1469.96"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "5",
+            "unit_price": "1089.66",
+            "amount": "5448.3"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-us-landscape",
+      "file": "clean-us-landscape.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Prairie Office Supplies Co",
+        "invoice_number": "IN0017577",
+        "invoice_date": "2026-07-30",
+        "currency": "USD",
+        "subtotal": "31690.58",
+        "tax": "1901.43",
+        "total": "33592.01",
+        "line_items": [
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "8",
+            "unit_price": "329.91",
+            "amount": "2639.28"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "3",
+            "unit_price": "5868.17",
+            "amount": "17604.51"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "1",
+            "unit_price": "456.39",
+            "amount": "456.39"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "2",
+            "unit_price": "1722.74",
+            "amount": "3445.48"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "4",
+            "unit_price": "266.38",
+            "amount": "1065.52"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "6",
+            "unit_price": "1079.9",
+            "amount": "6479.4"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Prairie Office Supplies Co",
+        "invoice_number": "IN0017577",
+        "invoice_date": "2026-07-30",
+        "currency": "USD",
+        "subtotal": "31690.58",
+        "tax": "1901.43",
+        "total": "33592.01",
+        "line_items": [
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "8",
+            "unit_price": "329.91",
+            "amount": "2639.28"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "3",
+            "unit_price": "5868.17",
+            "amount": "17604.51"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "1",
+            "unit_price": "456.39",
+            "amount": "456.39"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "2",
+            "unit_price": "1722.74",
+            "amount": "3445.48"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "4",
+            "unit_price": "266.38",
+            "amount": "1065.52"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "6",
+            "unit_price": "1079.9",
+            "amount": "6479.4"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-us-many-line-items",
+      "file": "clean-us-many-line-items.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Greenleaf Office Supply",
+        "invoice_number": "GLO-9301",
+        "invoice_date": "2024-04-22",
+        "currency": "USD",
+        "subtotal": "1629.25",
+        "tax": "130.34",
+        "total": "1759.59",
+        "line_items": [
+          {
+            "description": "Ballpoint pens, blue (box of 60)",
+            "quantity": "6",
+            "unit_price": "18.5",
+            "amount": "111.0"
+          },
+          {
+            "description": "Legal pads, yellow, 8.5x14 (pack of 12)",
+            "quantity": "8",
+            "unit_price": "24.0",
+            "amount": "192.0"
+          },
+          {
+            "description": "Manila file folders, letter size (box of 100)",
+            "quantity": "4",
+            "unit_price": "32.5",
+            "amount": "130.0"
+          },
+          {
+            "description": "Hanging file folders (box of 25)",
+            "quantity": "5",
+            "unit_price": "18.75",
+            "amount": "93.75"
+          },
+          {
+            "description": "Three-ring binders, 2-inch (pack of 6)",
+            "quantity": "3",
+            "unit_price": "42.0",
+            "amount": "126.0"
+          },
+          {
+            "description": "Sticky notes, 3x3 (pack of 12 pads)",
+            "quantity": "10",
+            "unit_price": "14.25",
+            "amount": "142.5"
+          },
+          {
+            "description": "Stapler, heavy-duty, 25-sheet capacity",
+            "quantity": "4",
+            "unit_price": "28.5",
+            "amount": "114.0"
+          },
+          {
+            "description": "Staples, standard (box of 5000)",
+            "quantity": "6",
+            "unit_price": "6.75",
+            "amount": "40.5"
+          },
+          {
+            "description": "Paper clips, jumbo (box of 100)",
+            "quantity": "8",
+            "unit_price": "3.5",
+            "amount": "28.0"
+          },
+          {
+            "description": "Binder clips, assorted sizes",
+            "quantity": "4",
+            "unit_price": "12.0",
+            "amount": "48.0"
+          },
+          {
+            "description": "Scissors, 8-inch titanium-bonded",
+            "quantity": "6",
+            "unit_price": "15.5",
+            "amount": "93.0"
+          },
+          {
+            "description": "Tape dispensers with refills",
+            "quantity": "4",
+            "unit_price": "22.0",
+            "amount": "88.0"
+          },
+          {
+            "description": "Desk organizer, mesh metal",
+            "quantity": "3",
+            "unit_price": "34.0",
+            "amount": "102.0"
+          },
+          {
+            "description": "Label maker, electronic",
+            "quantity": "2",
+            "unit_price": "89.0",
+            "amount": "178.0"
+          },
+          {
+            "description": "Printer labels, address (pack of 3000)",
+            "quantity": "5",
+            "unit_price": "28.5",
+            "amount": "142.5"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Greenleaf Office Supply",
+        "invoice_number": "GLO-9301",
+        "invoice_date": "2024-04-22",
+        "currency": "USD",
+        "subtotal": "1629.25",
+        "tax": "130.34",
+        "total": "1759.59",
+        "line_items": [
+          {
+            "description": "Ballpoint pens, blue (box of 60)",
+            "quantity": "6",
+            "unit_price": "18.5",
+            "amount": "111.0"
+          },
+          {
+            "description": "Legal pads, yellow, 8.5x14 (pack of 12)",
+            "quantity": "8",
+            "unit_price": "24.0",
+            "amount": "192.0"
+          },
+          {
+            "description": "Manila file folders, letter size (box of 100)",
+            "quantity": "4",
+            "unit_price": "32.5",
+            "amount": "130.0"
+          },
+          {
+            "description": "Hanging file folders (box of 25)",
+            "quantity": "5",
+            "unit_price": "18.75",
+            "amount": "93.75"
+          },
+          {
+            "description": "Three-ring binders, 2-inch (pack of 6)",
+            "quantity": "3",
+            "unit_price": "42.0",
+            "amount": "126.0"
+          },
+          {
+            "description": "Sticky notes, 3x3 (pack of 12 pads)",
+            "quantity": "10",
+            "unit_price": "14.25",
+            "amount": "142.5"
+          },
+          {
+            "description": "Stapler, heavy-duty, 25-sheet capacity",
+            "quantity": "4",
+            "unit_price": "28.5",
+            "amount": "114.0"
+          },
+          {
+            "description": "Staples, standard (box of 5000)",
+            "quantity": "6",
+            "unit_price": "6.75",
+            "amount": "40.5"
+          },
+          {
+            "description": "Paper clips, jumbo (box of 100)",
+            "quantity": "8",
+            "unit_price": "3.5",
+            "amount": "28.0"
+          },
+          {
+            "description": "Binder clips, assorted sizes",
+            "quantity": "4",
+            "unit_price": "12.0",
+            "amount": "48.0"
+          },
+          {
+            "description": "Scissors, 8-inch titanium-bonded",
+            "quantity": "6",
+            "unit_price": "15.5",
+            "amount": "93.0"
+          },
+          {
+            "description": "Tape dispensers with refills",
+            "quantity": "4",
+            "unit_price": "22.0",
+            "amount": "88.0"
+          },
+          {
+            "description": "Desk organizer, mesh metal",
+            "quantity": "3",
+            "unit_price": "34.0",
+            "amount": "102.0"
+          },
+          {
+            "description": "Label maker, electronic",
+            "quantity": "2",
+            "unit_price": "89.0",
+            "amount": "178.0"
+          },
+          {
+            "description": "Printer labels, address (pack of 3000)",
+            "quantity": "5",
+            "unit_price": "28.5",
+            "amount": "142.5"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-us-single-service",
+      "file": "clean-us-single-service.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Brightware Software Inc",
+        "invoice_number": "BW-2024-1287",
+        "invoice_date": "2024-04-25",
+        "currency": "USD",
+        "subtotal": "4500.0",
+        "tax": "388.13",
+        "total": "4888.13",
+        "line_items": [
+          {
+            "description": "Monthly security monitoring and incident response (April 2024)",
+            "quantity": "1",
+            "unit_price": "4500.0",
+            "amount": "4500.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Brightware Software Inc",
+        "invoice_number": "BW-2024-1287",
+        "invoice_date": "2024-04-25",
+        "currency": "USD",
+        "subtotal": "4500.0",
+        "tax": "388.13",
+        "total": "4888.13",
+        "line_items": [
+          {
+            "description": "Monthly security monitoring and incident response (April 2024)",
+            "quantity": "1",
+            "unit_price": "4500.0",
+            "amount": "4500.0"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-us-tax-only",
+      "file": "clean-us-tax-only.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Brightware Software Inc",
+        "invoice_number": "BW-2024-1142",
+        "invoice_date": "2024-03-31",
+        "currency": "USD",
+        "subtotal": "12000.0",
+        "tax": "1035.0",
+        "total": "13035.0",
+        "line_items": [
+          {
+            "description": "Senior engineering consulting (40 hrs @ $245)",
+            "quantity": "40",
+            "unit_price": "245.0",
+            "amount": "9800.0"
+          },
+          {
+            "description": "Architecture review and documentation",
+            "quantity": "1",
+            "unit_price": "2200.0",
+            "amount": "2200.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Brightware Software Inc",
+        "invoice_number": "BW-2024-1142",
+        "invoice_date": "2024-03-31",
+        "currency": "USD",
+        "subtotal": "12000.0",
+        "tax": "1035.0",
+        "total": "13035.0",
+        "line_items": [
+          {
+            "description": "Senior engineering consulting (40 hrs @ $245)",
+            "quantity": "40",
+            "unit_price": "245.0",
+            "amount": "9800.0"
+          },
+          {
+            "description": "Architecture review and documentation",
+            "quantity": "1",
+            "unit_price": "2200.0",
+            "amount": "2200.0"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-us-zero-shipping-explicit",
+      "file": "clean-us-zero-shipping-explicit.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Greenleaf Office Supply",
+        "invoice_number": "GLO-9412",
+        "invoice_date": "2024-04-30",
+        "currency": "USD",
+        "subtotal": "2225.0",
+        "tax": "178.0",
+        "total": "2403.0",
+        "line_items": [
+          {
+            "description": "Digital download \u2014 office productivity suite (per seat, annual)",
+            "quantity": "25",
+            "unit_price": "89.0",
+            "amount": "2225.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Greenleaf Office Supply",
+        "invoice_number": "GLO-9412",
+        "invoice_date": "2024-04-30",
+        "currency": "USD",
+        "subtotal": "2225.0",
+        "tax": "178.0",
+        "total": "2403.0",
+        "line_items": [
+          {
+            "description": "Digital download \u2014 office productivity suite (per seat, annual)",
+            "quantity": "25",
+            "unit_price": "89.0",
+            "amount": "2225.0"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-za-band-space-groups",
+      "file": "clean-za-band-space-groups.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Drakensig Tyre & Parts (Pty) Ltd",
+        "invoice_number": "INV-2026-29551",
+        "invoice_date": "2026-06-19",
+        "currency": "ZAR",
+        "subtotal": "37501.09",
+        "tax": "5625.16",
+        "total": "43126.25",
+        "line_items": [
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "4",
+            "unit_price": "464.36",
+            "amount": "1857.44"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "4",
+            "unit_price": "408.24",
+            "amount": "1632.96"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "7",
+            "unit_price": "389.27",
+            "amount": "2724.89"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "6",
+            "unit_price": "5214.3",
+            "amount": "31285.8"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Drakensig Tyre & Parts (Pty) Ltd",
+        "invoice_number": "INV-2026-29551",
+        "invoice_date": "2026-06-19",
+        "currency": "ZAR",
+        "subtotal": "37501.09",
+        "tax": "5625.16",
+        "total": "43126.25",
+        "line_items": [
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "4",
+            "unit_price": "464.36",
+            "amount": "1857.44"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "4",
+            "unit_price": "408.24",
+            "amount": "1632.96"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "7",
+            "unit_price": "389.27",
+            "amount": "2724.89"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "6",
+            "unit_price": "5214.3",
+            "amount": "31285.8"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-za-code-zebra",
+      "file": "clean-za-code-zebra.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Highveld Tyre & Parts (Pty) Ltd",
+        "invoice_number": "013456",
+        "invoice_date": "2025-07-28",
+        "currency": "ZAR",
+        "subtotal": "10208.07",
+        "tax": "1531.21",
+        "total": "11739.28",
+        "line_items": [
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "3",
+            "unit_price": "194.02",
+            "amount": "582.06"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "3",
+            "unit_price": "80.81",
+            "amount": "242.43"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "4",
+            "unit_price": "360.03",
+            "amount": "1440.12"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "880.95",
+            "amount": "3523.8"
+          },
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "7",
+            "unit_price": "362.98",
+            "amount": "2540.86"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "8",
+            "unit_price": "234.85",
+            "amount": "1878.8"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Highveld Tyre & Parts (Pty) Ltd",
+        "invoice_number": "013456",
+        "invoice_date": "2025-07-28",
+        "currency": "ZAR",
+        "subtotal": "10208.07",
+        "tax": "1531.21",
+        "total": "11739.28",
+        "line_items": [
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "3",
+            "unit_price": "194.02",
+            "amount": "582.06"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "3",
+            "unit_price": "80.81",
+            "amount": "242.43"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "4",
+            "unit_price": "360.03",
+            "amount": "1440.12"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "880.95",
+            "amount": "3523.8"
+          },
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "7",
+            "unit_price": "362.98",
+            "amount": "2540.86"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "8",
+            "unit_price": "234.85",
+            "amount": "1878.8"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-zm-banner",
+      "file": "clean-zm-banner.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Luangwa Packaging Ltd",
+        "invoice_number": "KN-94439",
+        "invoice_date": "2025-03-18",
+        "currency": "ZMW",
+        "subtotal": "39582.4",
+        "tax": "6333.18",
+        "total": "45915.58",
+        "line_items": [
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "1396.59",
+            "amount": "5586.36"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "4",
+            "unit_price": "1303.78",
+            "amount": "5215.12"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "6",
+            "unit_price": "1468.38",
+            "amount": "8810.28"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "4",
+            "unit_price": "4992.66",
+            "amount": "19970.64"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Luangwa Packaging Ltd",
+        "invoice_number": "KN-94439",
+        "invoice_date": "2025-03-18",
+        "currency": "ZMW",
+        "subtotal": "39582.4",
+        "tax": "6333.18",
+        "total": "45915.58",
+        "line_items": [
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "1396.59",
+            "amount": "5586.36"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "4",
+            "unit_price": "1303.78",
+            "amount": "5215.12"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "6",
+            "unit_price": "1468.38",
+            "amount": "8810.28"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "4",
+            "unit_price": "4992.66",
+            "amount": "19970.64"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-eur-1",
+      "file": "currency-eur-1.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Nordhafen Workshop Supplies GmbH",
+        "invoice_number": "2026/4301",
+        "invoice_date": "2026-01-18",
+        "currency": "EUR",
+        "subtotal": "13947.32",
+        "tax": "2649.99",
+        "total": "16597.31",
+        "line_items": [
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "14",
+            "unit_price": "137.38",
+            "amount": "1923.32"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "9",
+            "unit_price": "700.94",
+            "amount": "6308.46"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "4",
+            "unit_price": "426.54",
+            "amount": "1706.16"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "38",
+            "unit_price": "105.51",
+            "amount": "4009.38"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Nordhafen Workshop Supplies GmbH",
+        "invoice_number": "2026/4301",
+        "invoice_date": "2026-01-18",
+        "currency": "EUR",
+        "subtotal": "13947.32",
+        "tax": "2649.99",
+        "total": "16597.31",
+        "line_items": [
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "14",
+            "unit_price": "137.38",
+            "amount": "1923.32"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "9",
+            "unit_price": "700.94",
+            "amount": "6308.46"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "4",
+            "unit_price": "426.54",
+            "amount": "1706.16"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "38",
+            "unit_price": "105.51",
+            "amount": "4009.38"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-eur-2",
+      "file": "currency-eur-2.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Waalhaven Industrial Supply B.V.",
+        "invoice_number": "BN-19064",
+        "invoice_date": "2025-06-06",
+        "currency": "EUR",
+        "subtotal": "8367.15",
+        "tax": "1757.1",
+        "total": "10124.25",
+        "line_items": [
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "2",
+            "unit_price": "905.12",
+            "amount": "1810.24"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "9",
+            "unit_price": "305.57",
+            "amount": "2750.13"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "2",
+            "unit_price": "1324.83",
+            "amount": "2649.66"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "4",
+            "unit_price": "289.28",
+            "amount": "1157.12"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Waalhaven Industrial Supply B.V.",
+        "invoice_number": "BN-19064",
+        "invoice_date": "2025-06-06",
+        "currency": "EUR",
+        "subtotal": "8367.15",
+        "tax": "1757.1",
+        "total": "10124.25",
+        "line_items": [
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "2",
+            "unit_price": "905.12",
+            "amount": "1810.24"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "9",
+            "unit_price": "305.57",
+            "amount": "2750.13"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "2",
+            "unit_price": "1324.83",
+            "amount": "2649.66"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "4",
+            "unit_price": "289.28",
+            "amount": "1157.12"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-gbp-1",
+      "file": "currency-gbp-1.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Mersey Engineering Supplies Limited",
+        "invoice_number": "INV-2026-52362",
+        "invoice_date": "2025-08-27",
+        "currency": "GBP",
+        "subtotal": "20266.25",
+        "tax": "4053.25",
+        "total": "24319.5",
+        "line_items": [
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "2",
+            "unit_price": "370.34",
+            "amount": "740.68"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "2",
+            "unit_price": "6458.38",
+            "amount": "12916.76"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "9",
+            "unit_price": "410.21",
+            "amount": "3691.89"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "4",
+            "unit_price": "729.23",
+            "amount": "2916.92"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Mersey Engineering Supplies Limited",
+        "invoice_number": "INV-2026-52362",
+        "invoice_date": "2025-08-27",
+        "currency": "GBP",
+        "subtotal": "20266.25",
+        "tax": "4053.25",
+        "total": "24319.5",
+        "line_items": [
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "2",
+            "unit_price": "370.34",
+            "amount": "740.68"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "2",
+            "unit_price": "6458.38",
+            "amount": "12916.76"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "9",
+            "unit_price": "410.21",
+            "amount": "3691.89"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "4",
+            "unit_price": "729.23",
+            "amount": "2916.92"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-multi-line-nad",
+      "file": "currency-multi-line-nad.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Etosha Gate Clearing & Forwarding (Pty) Ltd",
+        "invoice_number": "AA-80309",
+        "invoice_date": "2026-08-15",
+        "currency": "NAD",
+        "subtotal": "51530.43",
+        "tax": "7729.56",
+        "total": "59259.99",
+        "line_items": [
+          {
+            "description": "Ocean freight Shanghai - Walvis Bay",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "41968.58"
+          },
+          {
+            "description": "Origin handling",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "7424.51"
+          },
+          {
+            "description": "Port dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "1069.8"
+          },
+          {
+            "description": "Cargo dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "1067.54"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Etosha Gate Clearing & Forwarding (Pty) Ltd",
+        "invoice_number": "AA-80309",
+        "invoice_date": "2026-08-15",
+        "currency": "NAD",
+        "subtotal": "51530.43",
+        "tax": "7729.56",
+        "total": "59259.99",
+        "line_items": [
+          {
+            "description": "Ocean freight Shanghai - Walvis Bay",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "41968.58"
+          },
+          {
+            "description": "Origin handling",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "7424.51"
+          },
+          {
+            "description": "Port dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "1069.8"
+          },
+          {
+            "description": "Cargo dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "1067.54"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-multi-line-zar",
+      "file": "currency-multi-line-zar.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Klipspruit Border Services CC",
+        "invoice_number": "KL-69497",
+        "invoice_date": "2026-01-21",
+        "currency": "ZAR",
+        "subtotal": "43054.8",
+        "tax": "6458.22",
+        "total": "49513.02",
+        "line_items": [
+          {
+            "description": "Ocean freight Shanghai - Walvis Bay",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "33282.51"
+          },
+          {
+            "description": "Origin handling",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "6838.42"
+          },
+          {
+            "description": "Port dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "2317.48"
+          },
+          {
+            "description": "Cargo dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "616.39"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Klipspruit Border Services CC",
+        "invoice_number": "KL-69497",
+        "invoice_date": "2026-01-21",
+        "currency": "ZAR",
+        "subtotal": "43054.8",
+        "tax": "6458.22",
+        "total": "49513.02",
+        "line_items": [
+          {
+            "description": "Ocean freight Shanghai - Walvis Bay",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "33282.51"
+          },
+          {
+            "description": "Origin handling",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "6838.42"
+          },
+          {
+            "description": "Port dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "2317.48"
+          },
+          {
+            "description": "Cargo dues",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "616.39"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-nad-1",
+      "file": "currency-nad-1.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Okavango Packaging (Pty) Ltd",
+        "invoice_number": "INV-2026-71012",
+        "invoice_date": "2026-07-06",
+        "currency": "NAD",
+        "subtotal": "50240.32",
+        "tax": "7536.05",
+        "total": "57776.37",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "55",
+            "unit_price": "93.46",
+            "amount": "5140.3"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "6",
+            "unit_price": "333.49",
+            "amount": "2000.94"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "29",
+            "unit_price": "150.24",
+            "amount": "4356.96"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "6",
+            "unit_price": "6457.02",
+            "amount": "38742.12"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Okavango Packaging (Pty) Ltd",
+        "invoice_number": "INV-2026-71012",
+        "invoice_date": "2026-07-06",
+        "currency": "NAD",
+        "subtotal": "50240.32",
+        "tax": "7536.05",
+        "total": "57776.37",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "55",
+            "unit_price": "93.46",
+            "amount": "5140.3"
+          },
+          {
+            "description": "Copy paper A4 80gsm, box of 5 reams",
+            "quantity": "6",
+            "unit_price": "333.49",
+            "amount": "2000.94"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "29",
+            "unit_price": "150.24",
+            "amount": "4356.96"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "6",
+            "unit_price": "6457.02",
+            "amount": "38742.12"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-nad-2",
+      "file": "currency-nad-2.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Namib Sands Workshop Supplies CC",
+        "invoice_number": "079582",
+        "invoice_date": "2026-02-15",
+        "currency": "NAD",
+        "subtotal": "10136.89",
+        "tax": "1520.53",
+        "total": "11657.42",
+        "line_items": [
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "8",
+            "unit_price": "283.46",
+            "amount": "2267.68"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "7",
+            "unit_price": "372.98",
+            "amount": "2610.86"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "10",
+            "unit_price": "251.01",
+            "amount": "2510.1"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "5",
+            "unit_price": "549.65",
+            "amount": "2748.25"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Namib Sands Workshop Supplies CC",
+        "invoice_number": "079582",
+        "invoice_date": "2026-02-15",
+        "currency": "NAD",
+        "subtotal": "10136.89",
+        "tax": "1520.53",
+        "total": "11657.42",
+        "line_items": [
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "8",
+            "unit_price": "283.46",
+            "amount": "2267.68"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "7",
+            "unit_price": "372.98",
+            "amount": "2610.86"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "10",
+            "unit_price": "251.01",
+            "amount": "2510.1"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "5",
+            "unit_price": "549.65",
+            "amount": "2748.25"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-nad-bare-dollar",
+      "file": "currency-nad-bare-dollar.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review",
+      "route": "needs_review",
+      "expected_route": "auto_approve",
+      "r14_fired": true,
+      "flags_fired": [
+        "R14"
+      ],
+      "r14_messages": [
+        "Readers disagree on currency: NAD vs USD",
+        "Readers disagree on currency: 'NAD' vs 'USD'"
+      ],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": false,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Skeleton Bay Engineering Supplies (Pty) Ltd",
+        "invoice_number": "016850",
+        "invoice_date": "2025-04-02",
+        "currency": "NAD",
+        "subtotal": "11070.82",
+        "tax": "1660.62",
+        "total": "12731.44",
+        "line_items": [
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "13",
+            "unit_price": "172.92",
+            "amount": "2247.96"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "5",
+            "unit_price": "412.25",
+            "amount": "2061.25"
+          },
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "12",
+            "unit_price": "169.46",
+            "amount": "2033.52"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "3",
+            "unit_price": "1576.03",
+            "amount": "4728.09"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Skeleton Bay Engineering Supplies (Pty) Ltd",
+        "invoice_number": "016850",
+        "invoice_date": "2025-04-02",
+        "currency": "USD",
+        "subtotal": "11070.82",
+        "tax": "1660.62",
+        "total": "12731.44",
+        "line_items": [
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "13",
+            "unit_price": "172.92",
+            "amount": "2247.96"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "5",
+            "unit_price": "412.25",
+            "amount": "2061.25"
+          },
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "12",
+            "unit_price": "169.46",
+            "amount": "2033.52"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "3",
+            "unit_price": "1576.03",
+            "amount": "4728.09"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-usd-1",
+      "file": "currency-usd-1.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Ironbridge Tyre & Parts Co",
+        "invoice_number": "F-26-6054",
+        "invoice_date": "2025-11-11",
+        "currency": "USD",
+        "subtotal": "30850.98",
+        "tax": "1928.19",
+        "total": "32779.17",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "22",
+            "unit_price": "81.23",
+            "amount": "1787.06"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "37",
+            "unit_price": "145.73",
+            "amount": "5392.01"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "2",
+            "unit_price": "379.83",
+            "amount": "759.66"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "5",
+            "unit_price": "4582.45",
+            "amount": "22912.25"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Ironbridge Tyre & Parts Co",
+        "invoice_number": "F-26-6054",
+        "invoice_date": "2025-11-11",
+        "currency": "USD",
+        "subtotal": "30850.98",
+        "tax": "1928.19",
+        "total": "32779.17",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "22",
+            "unit_price": "81.23",
+            "amount": "1787.06"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "37",
+            "unit_price": "145.73",
+            "amount": "5392.01"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "2",
+            "unit_price": "379.83",
+            "amount": "759.66"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "5",
+            "unit_price": "4582.45",
+            "amount": "22912.25"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-zar-1",
+      "file": "currency-zar-1.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Karoo Tyre & Parts (Pty) Ltd",
+        "invoice_number": "IN0091021",
+        "invoice_date": "2025-04-23",
+        "currency": "ZAR",
+        "subtotal": "22962.88",
+        "tax": "3444.43",
+        "total": "26407.31",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "42",
+            "unit_price": "66.79",
+            "amount": "2805.18"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "4",
+            "unit_price": "2065.34",
+            "amount": "8261.36"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "938.81",
+            "amount": "3755.24"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "6",
+            "unit_price": "1356.85",
+            "amount": "8141.1"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Karoo Tyre & Parts (Pty) Ltd",
+        "invoice_number": "IN0091021",
+        "invoice_date": "2025-04-23",
+        "currency": "ZAR",
+        "subtotal": "22962.88",
+        "tax": "3444.43",
+        "total": "26407.31",
+        "line_items": [
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "42",
+            "unit_price": "66.79",
+            "amount": "2805.18"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "4",
+            "unit_price": "2065.34",
+            "amount": "8261.36"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "938.81",
+            "amount": "3755.24"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "6",
+            "unit_price": "1356.85",
+            "amount": "8141.1"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "currency-zar-2",
+      "file": "currency-zar-2.pdf",
+      "category": "currency",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Highveld Workshop Supplies (Pty) Ltd",
+        "invoice_number": "TI072355",
+        "invoice_date": "2026-05-15",
+        "currency": "ZAR",
+        "subtotal": "30917.22",
+        "tax": "4637.58",
+        "total": "35554.8",
+        "line_items": [
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "1",
+            "unit_price": "724.42",
+            "amount": "724.42"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "2",
+            "unit_price": "1063.65",
+            "amount": "2127.3"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "5",
+            "unit_price": "5426.62",
+            "amount": "27133.1"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "10",
+            "unit_price": "93.24",
+            "amount": "932.4"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Highveld Workshop Supplies (Pty) Ltd",
+        "invoice_number": "TI072355",
+        "invoice_date": "2026-05-15",
+        "currency": "ZAR",
+        "subtotal": "30917.22",
+        "tax": "4637.58",
+        "total": "35554.8",
+        "line_items": [
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "1",
+            "unit_price": "724.42",
+            "amount": "724.42"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "2",
+            "unit_price": "1063.65",
+            "amount": "2127.3"
+          },
+          {
+            "description": "Truck tyre 315/80R22.5 drive",
+            "quantity": "5",
+            "unit_price": "5426.62",
+            "amount": "27133.1"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "10",
+            "unit_price": "93.24",
+            "amount": "932.4"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-carrier-na-5",
+      "file": "freight-carrier-na-5.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Namib Sands Transport (Pty) Ltd",
+        "invoice_number": "AS-903",
+        "invoice_date": "2025-03-16",
+        "currency": "NAD",
+        "subtotal": "28943.29",
+        "tax": "4341.49",
+        "total": "33284.78",
+        "line_items": [
+          {
+            "description": "Linehaul Windhoek - Lusaka",
+            "quantity": "1",
+            "unit_price": "23026.23",
+            "amount": "23026.23"
+          },
+          {
+            "description": "Fuel surcharge 18%",
+            "quantity": "23026.23",
+            "unit_price": null,
+            "amount": "4144.72"
+          },
+          {
+            "description": "Border crossing fee",
+            "quantity": "1",
+            "unit_price": "974.58",
+            "amount": "974.58"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "797.76",
+            "amount": "797.76"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Namib Sands Transport (Pty) Ltd",
+        "invoice_number": "AS-903",
+        "invoice_date": "2025-03-16",
+        "currency": "NAD",
+        "subtotal": "28943.29",
+        "tax": "4341.49",
+        "total": "33284.78",
+        "line_items": [
+          {
+            "description": "Linehaul Windhoek - Lusaka",
+            "quantity": "1",
+            "unit_price": "23026.23",
+            "amount": "23026.23"
+          },
+          {
+            "description": "Fuel surcharge 18%",
+            "quantity": "1",
+            "unit_price": "23026.23",
+            "amount": "4144.72"
+          },
+          {
+            "description": "Border crossing fee",
+            "quantity": "1",
+            "unit_price": "974.58",
+            "amount": "974.58"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "797.76",
+            "amount": "797.76"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-carrier-us-1",
+      "file": "freight-carrier-us-1.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Redwood Line Haul Co",
+        "invoice_number": "2026/4214",
+        "invoice_date": "2026-05-01",
+        "currency": "USD",
+        "subtotal": "1376.99",
+        "tax": "122.21",
+        "total": "1499.2",
+        "line_items": [
+          {
+            "description": "Linehaul Felixstowe - Leeds",
+            "quantity": "1",
+            "unit_price": "940.08",
+            "amount": "940.08"
+          },
+          {
+            "description": "Fuel surcharge 18%",
+            "quantity": "940.08",
+            "unit_price": null,
+            "amount": "169.21"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "28.65",
+            "amount": "28.65"
+          },
+          {
+            "description": "Toll fees recovered",
+            "quantity": "1",
+            "unit_price": "118.07",
+            "amount": "118.07"
+          },
+          {
+            "description": "Border crossing fee",
+            "quantity": "1",
+            "unit_price": "120.98",
+            "amount": "120.98"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Redwood Line Haul Co",
+        "invoice_number": "2026/4214",
+        "invoice_date": "2026-05-01",
+        "currency": "USD",
+        "subtotal": "1376.99",
+        "tax": "122.21",
+        "total": "1499.2",
+        "line_items": [
+          {
+            "description": "Linehaul Felixstowe - Leeds",
+            "quantity": "1",
+            "unit_price": "940.08",
+            "amount": "940.08"
+          },
+          {
+            "description": "Fuel surcharge 18%",
+            "quantity": "1",
+            "unit_price": "169.21",
+            "amount": "169.21"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "28.65",
+            "amount": "28.65"
+          },
+          {
+            "description": "Toll fees recovered",
+            "quantity": "1",
+            "unit_price": "118.07",
+            "amount": "118.07"
+          },
+          {
+            "description": "Border crossing fee",
+            "quantity": "1",
+            "unit_price": "120.98",
+            "amount": "120.98"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-carrier-us-2",
+      "file": "freight-carrier-us-2.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Summit Cargo LLC",
+        "invoice_number": "INV-2026-11954",
+        "invoice_date": "2025-05-31",
+        "currency": "USD",
+        "subtotal": "3181.61",
+        "tax": "282.37",
+        "total": "3463.98",
+        "line_items": [
+          {
+            "description": "Linehaul Durban - Ndola",
+            "quantity": "1",
+            "unit_price": "2390.27",
+            "amount": "2390.27"
+          },
+          {
+            "description": "Fuel surcharge 22.5%",
+            "quantity": "2390.27",
+            "unit_price": null,
+            "amount": "537.81"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "37.97",
+            "amount": "37.97"
+          },
+          {
+            "description": "Toll fees recovered",
+            "quantity": "1",
+            "unit_price": "122.17",
+            "amount": "122.17"
+          },
+          {
+            "description": "Lumper / offloading fee",
+            "quantity": "1",
+            "unit_price": "93.39",
+            "amount": "93.39"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Summit Cargo LLC",
+        "invoice_number": "INV-2026-11954",
+        "invoice_date": "2025-05-31",
+        "currency": "USD",
+        "subtotal": "3181.61",
+        "tax": "282.37",
+        "total": "3463.98",
+        "line_items": [
+          {
+            "description": "Linehaul Durban - Ndola",
+            "quantity": "1",
+            "unit_price": "2390.27",
+            "amount": "2390.27"
+          },
+          {
+            "description": "Fuel surcharge 22.5%",
+            "quantity": "1",
+            "unit_price": "2390.27",
+            "amount": "537.81"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "37.97",
+            "amount": "37.97"
+          },
+          {
+            "description": "Toll fees recovered",
+            "quantity": "1",
+            "unit_price": "122.17",
+            "amount": "122.17"
+          },
+          {
+            "description": "Lumper / offloading fee",
+            "quantity": "1",
+            "unit_price": "93.39",
+            "amount": "93.39"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-carrier-za-3",
+      "file": "freight-carrier-za-3.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Karoo Carriers (Pty) Ltd",
+        "invoice_number": "INV-2026-15508",
+        "invoice_date": "2026-04-07",
+        "currency": "ZAR",
+        "subtotal": "43343.94",
+        "tax": "6501.59",
+        "total": "49845.53",
+        "line_items": [
+          {
+            "description": "Linehaul Kitwe - Walvis Bay",
+            "quantity": "1",
+            "unit_price": "34978.05",
+            "amount": "34978.05"
+          },
+          {
+            "description": "Fuel surcharge 22.5%",
+            "quantity": "34978.05",
+            "unit_price": "0.225",
+            "amount": "7870.06"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "495.83",
+            "amount": "495.83"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Karoo Carriers (Pty) Ltd",
+        "invoice_number": "INV-2026-15508",
+        "invoice_date": "2026-04-07",
+        "currency": "ZAR",
+        "subtotal": "43343.94",
+        "tax": "6501.59",
+        "total": "49845.53",
+        "line_items": [
+          {
+            "description": "Linehaul Kitwe - Walvis Bay",
+            "quantity": "1",
+            "unit_price": "34978.05",
+            "amount": "34978.05"
+          },
+          {
+            "description": "Fuel surcharge 22.5%",
+            "quantity": "1",
+            "unit_price": "34978.05",
+            "amount": "7870.06"
+          },
+          {
+            "description": "Tarping fee",
+            "quantity": "1",
+            "unit_price": "495.83",
+            "amount": "495.83"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-carrier-za-4",
+      "file": "freight-carrier-za-4.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Drakensig Freight (Pty) Ltd",
+        "invoice_number": "2026/2251",
+        "invoice_date": "2026-01-18",
+        "currency": "ZAR",
+        "subtotal": "21279.25",
+        "tax": "3191.89",
+        "total": "24471.14",
+        "line_items": [
+          {
+            "description": "Linehaul Durban - Ndola",
+            "quantity": "1",
+            "unit_price": "15898.47",
+            "amount": "15898.47"
+          },
+          {
+            "description": "Fuel surcharge 22.5%",
+            "quantity": "15898.47",
+            "unit_price": null,
+            "amount": "3577.16"
+          },
+          {
+            "description": "Toll fees recovered",
+            "quantity": "1",
+            "unit_price": "593.1",
+            "amount": "593.1"
+          },
+          {
+            "description": "Redelivery charge",
+            "quantity": "1",
+            "unit_price": "1210.52",
+            "amount": "1210.52"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Drakensig Freight (Pty) Ltd",
+        "invoice_number": "2026/2251",
+        "invoice_date": "2026-01-18",
+        "currency": "ZAR",
+        "subtotal": "21279.25",
+        "tax": "3191.89",
+        "total": "24471.14",
+        "line_items": [
+          {
+            "description": "Linehaul Durban - Ndola",
+            "quantity": "1",
+            "unit_price": "15898.47",
+            "amount": "15898.47"
+          },
+          {
+            "description": "Fuel surcharge 22.5%",
+            "quantity": "1",
+            "unit_price": "15898.47",
+            "amount": "3577.16"
+          },
+          {
+            "description": "Toll fees recovered",
+            "quantity": "1",
+            "unit_price": "593.1",
+            "amount": "593.1"
+          },
+          {
+            "description": "Redelivery charge",
+            "quantity": "1",
+            "unit_price": "1210.52",
+            "amount": "1210.52"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-clearing-na-2",
+      "file": "freight-clearing-na-2.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Etosha Gate Border Services (Pty) Ltd",
+        "invoice_number": "2026/4896",
+        "invoice_date": "2026-05-20",
+        "currency": "NAD",
+        "subtotal": "19795.95",
+        "tax": "247.4",
+        "total": "20043.35",
+        "line_items": [
+          {
+            "description": "Customs duty (disbursement)",
+            "quantity": "1",
+            "unit_price": "6205.79",
+            "amount": "6205.79"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "2676.45",
+            "amount": "2676.45"
+          },
+          {
+            "description": "Import VAT paid on behalf (disbursement)",
+            "quantity": "1",
+            "unit_price": "9264.4",
+            "amount": "9264.4"
+          },
+          {
+            "description": "Cargo inspection attendance",
+            "quantity": "1",
+            "unit_price": "716.72",
+            "amount": "716.72"
+          },
+          {
+            "description": "Delivery order handling",
+            "quantity": "1",
+            "unit_price": "449.55",
+            "amount": "449.55"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "483.04",
+            "amount": "483.04"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Etosha Gate Border Services (Pty) Ltd",
+        "invoice_number": "2026/4896",
+        "invoice_date": "2026-05-20",
+        "currency": "NAD",
+        "subtotal": "19795.95",
+        "tax": "247.4",
+        "total": "20043.35",
+        "line_items": [
+          {
+            "description": "Customs duty (disbursement)",
+            "quantity": "1",
+            "unit_price": "6205.79",
+            "amount": "6205.79"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "2676.45",
+            "amount": "2676.45"
+          },
+          {
+            "description": "Import VAT paid on behalf (disbursement)",
+            "quantity": "1",
+            "unit_price": "9264.4",
+            "amount": "9264.4"
+          },
+          {
+            "description": "Cargo inspection attendance",
+            "quantity": "1",
+            "unit_price": "716.72",
+            "amount": "716.72"
+          },
+          {
+            "description": "Delivery order handling",
+            "quantity": "1",
+            "unit_price": "449.55",
+            "amount": "449.55"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "483.04",
+            "amount": "483.04"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-clearing-na-3",
+      "file": "freight-clearing-na-3.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Erongo Border Services CC",
+        "invoice_number": "BS-25746",
+        "invoice_date": "2025-10-31",
+        "currency": "NAD",
+        "subtotal": "53625.87",
+        "tax": "457.53",
+        "total": "54083.4",
+        "line_items": [
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "3435.15",
+            "amount": "3435.15"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "3210.98",
+            "amount": "3210.98"
+          },
+          {
+            "description": "Customs duty (disbursement)",
+            "quantity": "1",
+            "unit_price": "43929.56",
+            "amount": "43929.56"
+          },
+          {
+            "description": "Delivery order handling",
+            "quantity": "1",
+            "unit_price": "393.71",
+            "amount": "393.71"
+          },
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "2234.01",
+            "amount": "2234.01"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "422.46",
+            "amount": "422.46"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Erongo Border Services CC",
+        "invoice_number": "BS-25746",
+        "invoice_date": "2025-10-31",
+        "currency": "NAD",
+        "subtotal": "53625.87",
+        "tax": "457.53",
+        "total": "54083.4",
+        "line_items": [
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "3435.15",
+            "amount": "3435.15"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "3210.98",
+            "amount": "3210.98"
+          },
+          {
+            "description": "Customs duty (disbursement)",
+            "quantity": "1",
+            "unit_price": "43929.56",
+            "amount": "43929.56"
+          },
+          {
+            "description": "Delivery order handling",
+            "quantity": "1",
+            "unit_price": "393.71",
+            "amount": "393.71"
+          },
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "2234.01",
+            "amount": "2234.01"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "422.46",
+            "amount": "422.46"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-clearing-za-4",
+      "file": "freight-clearing-za-4.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Suidkus Shipping Agencies CC",
+        "invoice_number": "INV-2026-86335",
+        "invoice_date": "2025-01-22",
+        "currency": "ZAR",
+        "subtotal": "45020.98",
+        "tax": "599.98",
+        "total": "45620.96",
+        "line_items": [
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "1424.68",
+            "amount": "1424.68"
+          },
+          {
+            "description": "Import VAT paid on behalf (disbursement)",
+            "quantity": "1",
+            "unit_price": "34537.65",
+            "amount": "34537.65"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "5058.76",
+            "amount": "5058.76"
+          },
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "2543.31",
+            "amount": "2543.31"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "830.15",
+            "amount": "830.15"
+          },
+          {
+            "description": "Cargo inspection attendance",
+            "quantity": "1",
+            "unit_price": "626.43",
+            "amount": "626.43"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Suidkus Shipping Agencies CC",
+        "invoice_number": "INV-2026-86335",
+        "invoice_date": "2025-01-22",
+        "currency": "ZAR",
+        "subtotal": "45020.98",
+        "tax": "599.98",
+        "total": "45620.96",
+        "line_items": [
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "1424.68",
+            "amount": "1424.68"
+          },
+          {
+            "description": "Import VAT paid on behalf (disbursement)",
+            "quantity": "1",
+            "unit_price": "34537.65",
+            "amount": "34537.65"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "5058.76",
+            "amount": "5058.76"
+          },
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "2543.31",
+            "amount": "2543.31"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "830.15",
+            "amount": "830.15"
+          },
+          {
+            "description": "Cargo inspection attendance",
+            "quantity": "1",
+            "unit_price": "626.43",
+            "amount": "626.43"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-clearing-za-5",
+      "file": "freight-clearing-za-5.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Klipspruit Clearing & Forwarding (Pty) Ltd",
+        "invoice_number": "2026/5129",
+        "invoice_date": "2026-08-22",
+        "currency": "ZAR",
+        "subtotal": "9545.85",
+        "tax": "240.62",
+        "total": "9786.47",
+        "line_items": [
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "2012.67",
+            "amount": "2012.67"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "2669.0",
+            "amount": "2669.0"
+          },
+          {
+            "description": "Import VAT paid on behalf (disbursement)",
+            "quantity": "1",
+            "unit_price": "3260.05",
+            "amount": "3260.05"
+          },
+          {
+            "description": "Delivery order handling",
+            "quantity": "1",
+            "unit_price": "525.78",
+            "amount": "525.78"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "414.34",
+            "amount": "414.34"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "664.01",
+            "amount": "664.01"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Klipspruit Clearing & Forwarding (Pty) Ltd",
+        "invoice_number": "2026/5129",
+        "invoice_date": "2026-08-22",
+        "currency": "ZAR",
+        "subtotal": "9545.85",
+        "tax": "240.62",
+        "total": "9786.47",
+        "line_items": [
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "2012.67",
+            "amount": "2012.67"
+          },
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "2669.0",
+            "amount": "2669.0"
+          },
+          {
+            "description": "Import VAT paid on behalf (disbursement)",
+            "quantity": "1",
+            "unit_price": "3260.05",
+            "amount": "3260.05"
+          },
+          {
+            "description": "Delivery order handling",
+            "quantity": "1",
+            "unit_price": "525.78",
+            "amount": "525.78"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "414.34",
+            "amount": "414.34"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "664.01",
+            "amount": "664.01"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-clearing-za-6",
+      "file": "freight-clearing-za-6.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Drakensig Border Services (Pty) Ltd",
+        "invoice_number": "F-26-5037",
+        "invoice_date": "2025-09-04",
+        "currency": "ZAR",
+        "subtotal": "12013.54",
+        "tax": "290.32",
+        "total": "12303.86",
+        "line_items": [
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "4254.09",
+            "amount": "4254.09"
+          },
+          {
+            "description": "Port charges - wharfage (disbursement)",
+            "quantity": "1",
+            "unit_price": "2358.48",
+            "amount": "2358.48"
+          },
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "3465.48",
+            "amount": "3465.48"
+          },
+          {
+            "description": "Cargo inspection attendance",
+            "quantity": "1",
+            "unit_price": "488.71",
+            "amount": "488.71"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "646.15",
+            "amount": "646.15"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "800.63",
+            "amount": "800.63"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Drakensig Border Services (Pty) Ltd",
+        "invoice_number": "F-26-5037",
+        "invoice_date": "2025-09-04",
+        "currency": "ZAR",
+        "subtotal": "12013.54",
+        "tax": "290.32",
+        "total": "12303.86",
+        "line_items": [
+          {
+            "description": "Container storage, 4 days (disbursement)",
+            "quantity": "1",
+            "unit_price": "4254.09",
+            "amount": "4254.09"
+          },
+          {
+            "description": "Port charges - wharfage (disbursement)",
+            "quantity": "1",
+            "unit_price": "2358.48",
+            "amount": "2358.48"
+          },
+          {
+            "description": "Shipping line release fee (disbursement)",
+            "quantity": "1",
+            "unit_price": "3465.48",
+            "amount": "3465.48"
+          },
+          {
+            "description": "Cargo inspection attendance",
+            "quantity": "1",
+            "unit_price": "488.71",
+            "amount": "488.71"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "646.15",
+            "amount": "646.15"
+          },
+          {
+            "description": "Bill of entry preparation",
+            "quantity": "1",
+            "unit_price": "800.63",
+            "amount": "800.63"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-trip-reference-1",
+      "file": "freight-trip-reference-1.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Skeleton Bay Haulage (Pty) Ltd",
+        "invoice_number": "INV-2026-96480",
+        "invoice_date": "2025-04-25",
+        "currency": "NAD",
+        "subtotal": "52752.33",
+        "tax": "7912.85",
+        "total": "60665.18",
+        "line_items": [
+          {
+            "description": "Container haulage 40ft {a} depot",
+            "quantity": "2",
+            "unit_price": "11785.87",
+            "amount": "23571.74"
+          },
+          {
+            "description": "Linehaul {a} - {b}",
+            "quantity": "1",
+            "unit_price": "29180.59",
+            "amount": "29180.59"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Skeleton Bay Haulage (Pty) Ltd",
+        "invoice_number": "INV-2026-96480",
+        "invoice_date": "2025-04-25",
+        "currency": "NAD",
+        "subtotal": "52752.33",
+        "tax": "7912.85",
+        "total": "60665.18",
+        "line_items": [
+          {
+            "description": "Container haulage 40ft {a} depot",
+            "quantity": "2",
+            "unit_price": "11785.87",
+            "amount": "23571.74"
+          },
+          {
+            "description": "Linehaul {a} - {b}",
+            "quantity": "1",
+            "unit_price": "29180.59",
+            "amount": "29180.59"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-trip-reference-2",
+      "file": "freight-trip-reference-2.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Drakensig Transport (Pty) Ltd",
+        "invoice_number": "TL-96821",
+        "invoice_date": "2025-08-19",
+        "currency": "ZAR",
+        "subtotal": "49181.56",
+        "tax": "7377.23",
+        "total": "56558.79",
+        "line_items": [
+          {
+            "description": "Cross-border transit {a} - {b}",
+            "quantity": "1",
+            "unit_price": "45076.41",
+            "amount": "45076.41"
+          },
+          {
+            "description": "Abnormal load escort",
+            "quantity": "1",
+            "unit_price": "4105.15",
+            "amount": "4105.15"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Drakensig Transport (Pty) Ltd",
+        "invoice_number": "TL-96821",
+        "invoice_date": "2025-08-19",
+        "currency": "ZAR",
+        "subtotal": "49181.56",
+        "tax": "7377.23",
+        "total": "56558.79",
+        "line_items": [
+          {
+            "description": "Cross-border transit {a} - {b}",
+            "quantity": "1",
+            "unit_price": "45076.41",
+            "amount": "45076.41"
+          },
+          {
+            "description": "Abnormal load escort",
+            "quantity": "1",
+            "unit_price": "4105.15",
+            "amount": "4105.15"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "freight-trip-reference-4",
+      "file": "freight-trip-reference-4.pdf",
+      "category": "freight",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Etosha Gate Cargo (Pty) Ltd",
+        "invoice_number": "2026/6798",
+        "invoice_date": "2025-04-28",
+        "currency": "NAD",
+        "subtotal": "22402.07",
+        "tax": "3360.31",
+        "total": "25762.38",
+        "line_items": [
+          {
+            "description": "Abnormal load escort",
+            "quantity": "1",
+            "unit_price": "5721.05",
+            "amount": "5721.05"
+          },
+          {
+            "description": "Container haulage 40ft {a} depot",
+            "quantity": "2",
+            "unit_price": "8340.51",
+            "amount": "16681.02"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Etosha Gate Cargo (Pty) Ltd",
+        "invoice_number": "2026/6798",
+        "invoice_date": "2025-04-28",
+        "currency": "NAD",
+        "subtotal": "22402.07",
+        "tax": "3360.31",
+        "total": "25762.38",
+        "line_items": [
+          {
+            "description": "Abnormal load escort",
+            "quantity": "1",
+            "unit_price": "5721.05",
+            "amount": "5721.05"
+          },
+          {
+            "description": "Container haulage 40ft {a} depot",
+            "quantity": "2",
+            "unit_price": "8340.51",
+            "amount": "16681.02"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-exclusive-vat-column-gb",
+      "file": "tax-exclusive-vat-column-gb.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Severn Industrial Supply Ltd",
+        "invoice_number": "F-26-6724",
+        "invoice_date": "2025-09-09",
+        "currency": "GBP",
+        "subtotal": "16681.31",
+        "tax": "3336.26",
+        "total": "20017.57",
+        "line_items": [
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "6",
+            "unit_price": "884.37",
+            "amount": "5306.22"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "3",
+            "unit_price": "1459.56",
+            "amount": "4378.68"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "3",
+            "unit_price": "1708.53",
+            "amount": "5125.59"
+          },
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "2",
+            "unit_price": "377.01",
+            "amount": "754.02"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "16",
+            "unit_price": "69.8",
+            "amount": "1116.8"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Severn Industrial Supply Ltd",
+        "invoice_number": "F-26-6724",
+        "invoice_date": "2025-09-09",
+        "currency": "GBP",
+        "subtotal": "16681.31",
+        "tax": "3336.26",
+        "total": "20017.57",
+        "line_items": [
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "6",
+            "unit_price": "884.37",
+            "amount": "5306.22"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "3",
+            "unit_price": "1459.56",
+            "amount": "4378.68"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "3",
+            "unit_price": "1708.53",
+            "amount": "5125.59"
+          },
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "2",
+            "unit_price": "377.01",
+            "amount": "754.02"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "16",
+            "unit_price": "69.8",
+            "amount": "1116.8"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-exclusive-vat-column-za",
+      "file": "tax-exclusive-vat-column-za.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Vaalrand Packaging (Pty) Ltd",
+        "invoice_number": "TN-6058",
+        "invoice_date": "2025-12-17",
+        "currency": "ZAR",
+        "subtotal": "13838.26",
+        "tax": "2075.74",
+        "total": "15914.0",
+        "line_items": [
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "9",
+            "unit_price": "940.71",
+            "amount": "8466.39"
+          },
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "1",
+            "unit_price": "189.77",
+            "amount": "189.77"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "9",
+            "unit_price": "216.72",
+            "amount": "1950.48"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "2",
+            "unit_price": "496.12",
+            "amount": "992.24"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "18",
+            "unit_price": "124.41",
+            "amount": "2239.38"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Vaalrand Packaging (Pty) Ltd",
+        "invoice_number": "TN-6058",
+        "invoice_date": "2025-12-17",
+        "currency": "ZAR",
+        "subtotal": "13838.26",
+        "tax": "2075.74",
+        "total": "15914.0",
+        "line_items": [
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "9",
+            "unit_price": "940.71",
+            "amount": "8466.39"
+          },
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "1",
+            "unit_price": "189.77",
+            "amount": "189.77"
+          },
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "9",
+            "unit_price": "216.72",
+            "amount": "1950.48"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "2",
+            "unit_price": "496.12",
+            "amount": "992.24"
+          },
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "18",
+            "unit_price": "124.41",
+            "amount": "2239.38"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-percentage-line-1",
+      "file": "tax-percentage-line-1.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Etosha Gate Shipping Agencies CC",
+        "invoice_number": "IN0001653",
+        "invoice_date": "2026-05-20",
+        "currency": "NAD",
+        "subtotal": "4353.39",
+        "tax": "653.01",
+        "total": "5006.4",
+        "line_items": [
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "1725.96",
+            "amount": "1725.96"
+          },
+          {
+            "description": "Agency fee on customs value",
+            "quantity": "160003.53",
+            "unit_price": null,
+            "amount": "2000.04"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "627.39",
+            "amount": "627.39"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Etosha Gate Shipping Agencies CC",
+        "invoice_number": "IN0001653",
+        "invoice_date": "2026-05-20",
+        "currency": "NAD",
+        "subtotal": "4353.39",
+        "tax": "653.01",
+        "total": "5006.4",
+        "line_items": [
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "1725.96",
+            "amount": "1725.96"
+          },
+          {
+            "description": "Agency fee on customs value",
+            "quantity": "1",
+            "unit_price": "2000.04",
+            "amount": "2000.04"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "627.39",
+            "amount": "627.39"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-percentage-line-2",
+      "file": "tax-percentage-line-2.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Suidkus Clearing & Forwarding CC",
+        "invoice_number": "IN0035632",
+        "invoice_date": "2025-02-18",
+        "currency": "ZAR",
+        "subtotal": "3582.26",
+        "tax": "537.34",
+        "total": "4119.6",
+        "line_items": [
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "1829.67",
+            "amount": "1829.67"
+          },
+          {
+            "description": "Agency fee on customs value",
+            "quantity": "77867.7",
+            "unit_price": null,
+            "amount": "1401.62"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "350.97",
+            "amount": "350.97"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Suidkus Clearing & Forwarding CC",
+        "invoice_number": "IN0035632",
+        "invoice_date": "2025-02-18",
+        "currency": "ZAR",
+        "subtotal": "3582.26",
+        "tax": "537.34",
+        "total": "4119.6",
+        "line_items": [
+          {
+            "description": "Customs clearance fee",
+            "quantity": "1",
+            "unit_price": "1829.67",
+            "amount": "1829.67"
+          },
+          {
+            "description": "Agency fee on customs value",
+            "quantity": "1",
+            "unit_price": "868.67",
+            "amount": "1401.62"
+          },
+          {
+            "description": "Documentation fee",
+            "quantity": "1",
+            "unit_price": "350.97",
+            "amount": "350.97"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-sage-subtotal-after-vat-1",
+      "file": "tax-sage-subtotal-after-vat-1.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Namib Sands Industrial Supply (Pty) Ltd",
+        "invoice_number": "TI080660",
+        "invoice_date": "2025-11-20",
+        "currency": "NAD",
+        "subtotal": "7903.29",
+        "tax": "1185.49",
+        "total": "9088.78",
+        "line_items": [
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "4",
+            "unit_price": "567.33",
+            "amount": "2269.32"
+          },
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "12",
+            "unit_price": "68.27",
+            "amount": "819.24"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "7",
+            "unit_price": "92.43",
+            "amount": "647.01"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "9",
+            "unit_price": "463.08",
+            "amount": "4167.72"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Namib Sands Industrial Supply (Pty) Ltd",
+        "invoice_number": "TI080660",
+        "invoice_date": "2025-11-20",
+        "currency": "NAD",
+        "subtotal": "7903.29",
+        "tax": "1185.49",
+        "total": "9088.78",
+        "line_items": [
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "4",
+            "unit_price": "567.33",
+            "amount": "2269.32"
+          },
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "12",
+            "unit_price": "68.27",
+            "amount": "819.24"
+          },
+          {
+            "description": "Nitrile work gloves, size L (pack 12)",
+            "quantity": "7",
+            "unit_price": "92.43",
+            "amount": "647.01"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "9",
+            "unit_price": "463.08",
+            "amount": "4167.72"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-sage-subtotal-after-vat-2",
+      "file": "tax-sage-subtotal-after-vat-2.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Highveld Packaging (Pty) Ltd",
+        "invoice_number": "049181",
+        "invoice_date": "2026-02-28",
+        "currency": "ZAR",
+        "subtotal": "12843.69",
+        "tax": "1926.55",
+        "total": "14770.24",
+        "line_items": [
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "6",
+            "unit_price": "457.08",
+            "amount": "2742.48"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "5",
+            "unit_price": "887.24",
+            "amount": "4436.2"
+          },
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "15",
+            "unit_price": "197.31",
+            "amount": "2959.65"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "676.34",
+            "amount": "2705.36"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Highveld Packaging (Pty) Ltd",
+        "invoice_number": "049181",
+        "invoice_date": "2026-02-28",
+        "currency": "ZAR",
+        "subtotal": "12843.69",
+        "tax": "1926.55",
+        "total": "14770.24",
+        "line_items": [
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "6",
+            "unit_price": "457.08",
+            "amount": "2742.48"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "5",
+            "unit_price": "887.24",
+            "amount": "4436.2"
+          },
+          {
+            "description": "Angle grinder discs 115mm (10)",
+            "quantity": "15",
+            "unit_price": "197.31",
+            "amount": "2959.65"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "4",
+            "unit_price": "676.34",
+            "amount": "2705.36"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-withholding-na",
+      "file": "tax-withholding-na.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Erongo IT Services CC",
+        "invoice_number": "2026/2421",
+        "invoice_date": "2026-05-16",
+        "currency": "NAD",
+        "subtotal": "9061.27",
+        "tax": "1359.19",
+        "total": "10420.46",
+        "line_items": [
+          {
+            "description": "Network switch configuration",
+            "quantity": "1",
+            "unit_price": "1192.45",
+            "amount": "1192.45"
+          },
+          {
+            "description": "Monthly IT support retainer",
+            "quantity": "1",
+            "unit_price": "7868.82",
+            "amount": "7868.82"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Erongo IT Services CC",
+        "invoice_number": "2026/2421",
+        "invoice_date": "2026-05-16",
+        "currency": "NAD",
+        "subtotal": "9061.27",
+        "tax": "1359.19",
+        "total": "10420.46",
+        "line_items": [
+          {
+            "description": "Network switch configuration",
+            "quantity": "1",
+            "unit_price": "1192.45",
+            "amount": "1192.45"
+          },
+          {
+            "description": "Monthly IT support retainer",
+            "quantity": "1",
+            "unit_price": "7868.82",
+            "amount": "7868.82"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-withholding-zm",
+      "file": "tax-withholding-zm.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Zambezi Reach IT Services Ltd",
+        "invoice_number": "IN0024445",
+        "invoice_date": "2026-01-05",
+        "currency": "ZMW",
+        "subtotal": "15229.15",
+        "tax": "2436.66",
+        "total": "17665.81",
+        "line_items": [
+          {
+            "description": "Office cleaning, monthly contract",
+            "quantity": "1",
+            "unit_price": "6804.32",
+            "amount": "6804.32"
+          },
+          {
+            "description": "Monthly IT support retainer",
+            "quantity": "1",
+            "unit_price": "8424.83",
+            "amount": "8424.83"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Zambezi Reach IT Services Ltd",
+        "invoice_number": "IN0024445",
+        "invoice_date": "2026-01-05",
+        "currency": "ZMW",
+        "subtotal": "15229.15",
+        "tax": "2436.66",
+        "total": "17665.81",
+        "line_items": [
+          {
+            "description": "Office cleaning, monthly contract",
+            "quantity": "1",
+            "unit_price": "6804.32",
+            "amount": "6804.32"
+          },
+          {
+            "description": "Monthly IT support retainer",
+            "quantity": "1",
+            "unit_price": "8424.83",
+            "amount": "8424.83"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "tax-zero-rated-za",
+      "file": "tax-zero-rated-za.pdf",
+      "category": "tax",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review_note",
+      "route": "auto_approve",
+      "expected_route": "auto_approve",
+      "r14_fired": false,
+      "flags_fired": [],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Karoo Cargo (Pty) Ltd",
+        "invoice_number": "TI099928",
+        "invoice_date": "2026-05-30",
+        "currency": "ZAR",
+        "subtotal": "40491.83",
+        "tax": "0.0",
+        "total": "40491.83",
+        "line_items": [
+          {
+            "description": "Export transport Walvis Bay - Lusaka",
+            "quantity": "1",
+            "unit_price": "40491.83",
+            "amount": "40491.83"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Karoo Cargo (Pty) Ltd",
+        "invoice_number": "TI099928",
+        "invoice_date": "2026-05-30",
+        "currency": "ZAR",
+        "subtotal": "40491.83",
+        "tax": "0.0",
+        "total": "40491.83",
+        "line_items": [
+          {
+            "description": "Export transport Walvis Bay - Lusaka",
+            "quantity": "1",
+            "unit_price": "40491.83",
+            "amount": "40491.83"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "clean-us-overpaid-invoice",
+      "file": "clean-us-overpaid-invoice.pdf",
+      "category": "clean",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review",
+      "route": "needs_review",
+      "expected_route": "needs_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R11",
+        "R4"
+      ],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Foundry Metalworks",
+        "invoice_number": "FND-2024-05-0044",
+        "invoice_date": "2024-05-09",
+        "currency": "USD",
+        "subtotal": "2370.0",
+        "tax": "142.2",
+        "total": "3100.0",
+        "line_items": [
+          {
+            "description": "Custom steel gate, 10ft",
+            "quantity": "1",
+            "unit_price": "1800.0",
+            "amount": "1800.0"
+          },
+          {
+            "description": "Installation labor (6 hrs)",
+            "quantity": "6",
+            "unit_price": "95.0",
+            "amount": "570.0"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Foundry Metalworks",
+        "invoice_number": "FND-2024-05-0044",
+        "invoice_date": "2024-05-09",
+        "currency": "USD",
+        "subtotal": "2370.0",
+        "tax": "142.2",
+        "total": "3100.0",
+        "line_items": [
+          {
+            "description": "Custom steel gate, 10ft",
+            "quantity": "1",
+            "unit_price": "1800.0",
+            "amount": "1800.0"
+          },
+          {
+            "description": "Installation labor (6 hrs)",
+            "quantity": "6",
+            "unit_price": "95.0",
+            "amount": "570.0"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "hard-lines-vs-subtotal",
+      "file": "hard-lines-vs-subtotal.pdf",
+      "category": "hard",
+      "reader1_source": "gemini",
+      "reader2_source": "cloudflare:70b",
+      "strict_route": "needs_review",
+      "route": "needs_review",
+      "expected_route": "needs_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R13"
+      ],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Blouberg Tyre & Parts (Pty) Ltd",
+        "invoice_number": "IN0009065",
+        "invoice_date": "2026-03-14",
+        "currency": "ZAR",
+        "subtotal": "10661.48",
+        "tax": "1494.6",
+        "total": "12156.08",
+        "line_items": [
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "1",
+            "unit_price": "304.24",
+            "amount": "304.24"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "3",
+            "unit_price": "565.22",
+            "amount": "1695.66"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "9",
+            "unit_price": "440.22",
+            "amount": "3961.98"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "9",
+            "unit_price": "444.68",
+            "amount": "4002.12"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Blouberg Tyre & Parts (Pty) Ltd",
+        "invoice_number": "IN0009065",
+        "invoice_date": "2026-03-14",
+        "currency": "ZAR",
+        "subtotal": "10661.48",
+        "tax": "1494.6",
+        "total": "12156.08",
+        "line_items": [
+          {
+            "description": "Hex bolts M12 x 50 galvanised (box 50)",
+            "quantity": "1",
+            "unit_price": "304.24",
+            "amount": "304.24"
+          },
+          {
+            "description": "Safety boots, steel toe, size 9",
+            "quantity": "3",
+            "unit_price": "565.22",
+            "amount": "1695.66"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "9",
+            "unit_price": "440.22",
+            "amount": "3961.98"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "9",
+            "unit_price": "444.68",
+            "amount": "4002.12"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "hard-total-inflated",
+      "file": "hard-total-inflated.pdf",
+      "category": "hard",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "strict_route": "needs_review",
+      "route": "needs_review",
+      "expected_route": "needs_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R4"
+      ],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Blouberg Industrial Supply CC",
+        "invoice_number": "RA-81392",
+        "invoice_date": "2025-01-16",
+        "currency": "ZAR",
+        "subtotal": "15659.82",
+        "tax": "2348.97",
+        "total": "21430.46",
+        "line_items": [
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "9",
+            "unit_price": "243.05",
+            "amount": "2187.45"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "7",
+            "unit_price": "348.37",
+            "amount": "2438.59"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "5",
+            "unit_price": "773.42",
+            "amount": "3867.1"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "4",
+            "unit_price": "1791.67",
+            "amount": "7166.68"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Blouberg Industrial Supply CC",
+        "invoice_number": "RA-81392",
+        "invoice_date": "2025-01-16",
+        "currency": "ZAR",
+        "subtotal": "15659.82",
+        "tax": "2348.97",
+        "total": "21430.46",
+        "line_items": [
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "9",
+            "unit_price": "243.05",
+            "amount": "2187.45"
+          },
+          {
+            "description": "Ratchet straps 50mm x 9m (4)",
+            "quantity": "7",
+            "unit_price": "348.37",
+            "amount": "2438.59"
+          },
+          {
+            "description": "Air filter element, heavy duty",
+            "quantity": "5",
+            "unit_price": "773.42",
+            "amount": "3867.1"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "4",
+            "unit_price": "1791.67",
+            "amount": "7166.68"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "hard-total-small-residual",
+      "file": "hard-total-small-residual.pdf",
+      "category": "hard",
+      "reader1_source": "gemini",
+      "reader2_source": "groq:120b",
+      "strict_route": "needs_review",
+      "route": "needs_review",
+      "expected_route": "needs_review",
+      "r14_fired": false,
+      "flags_fired": [
+        "R4"
+      ],
+      "r14_messages": [],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r1_extracted": {
+        "vendor": "Erongo Engineering Supplies (Pty) Ltd",
+        "invoice_number": "2026/9165",
+        "invoice_date": "2025-09-08",
+        "currency": "NAD",
+        "subtotal": "8732.29",
+        "tax": "1309.84",
+        "total": "10443.82",
+        "line_items": [
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "5",
+            "unit_price": "165.67",
+            "amount": "828.35"
+          },
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "3",
+            "unit_price": "389.57",
+            "amount": "1168.71"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "1",
+            "unit_price": "1358.99",
+            "amount": "1358.99"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "4",
+            "unit_price": "1344.06",
+            "amount": "5376.24"
+          }
+        ]
+      },
+      "r2_extracted": {
+        "vendor": "Erongo Engineering Supplies (Pty) Ltd",
+        "invoice_number": "2026/9165",
+        "invoice_date": "2025-09-08",
+        "currency": "NAD",
+        "subtotal": "8732.29",
+        "tax": "1309.84",
+        "total": "10443.82",
+        "line_items": [
+          {
+            "description": "Stretch wrap film 500mm x 300m",
+            "quantity": "5",
+            "unit_price": "165.67",
+            "amount": "828.35"
+          },
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "3",
+            "unit_price": "389.57",
+            "amount": "1168.71"
+          },
+          {
+            "description": "Brake pads, trailer axle set",
+            "quantity": "1",
+            "unit_price": "1358.99",
+            "amount": "1358.99"
+          },
+          {
+            "description": "Engine oil 15W-40, 20 L drum",
+            "quantity": "4",
+            "unit_price": "1344.06",
+            "amount": "5376.24"
+          }
+        ]
+      }
+    },
+    {
+      "doc_id": "hard-missing-invoice-number-1",
+      "file": "hard-missing-invoice-number-1.pdf",
+      "category": "hard",
+      "reader1_source": "gemini",
+      "reader2_source": "all_failed",
+      "strict_route": "needs_review",
+      "route": "needs_review",
+      "expected_route": "needs_review",
+      "r14_fired": true,
+      "flags_fired": [
+        "R1",
+        "R14"
+      ],
+      "r14_messages": [
+        "Reader 2 unavailable \u2014 second blind read did not complete; cannot verify independent agreement"
+      ],
+      "all_r1_fields_correct": true,
+      "silent_error": false,
+      "r1_matches": {
+        "vendor": true,
+        "invoice_number": true,
+        "invoice_date": true,
+        "currency": true,
+        "subtotal": true,
+        "tax": true,
+        "total": true
+      },
+      "r2_matches": {
+        "vendor": false,
+        "invoice_number": true,
+        "invoice_date": false,
+        "currency": false,
+        "subtotal": false,
+        "tax": false,
+        "total": false
+      },
+      "r1_extracted": {
+        "vendor": "Okavango Engineering Supplies (Pty) Ltd",
+        "invoice_number": null,
+        "invoice_date": "2026-04-06",
+        "currency": "NAD",
+        "subtotal": "11726.98",
+        "tax": "1759.05",
+        "total": "13486.03",
+        "line_items": [
+          {
+            "description": "Pallet strapping kit",
+            "quantity": "6",
+            "unit_price": "391.22",
+            "amount": "2347.32"
+          },
+          {
+            "description": "Hydraulic hose 1/2in, per metre",
+            "quantity": "58",
+            "unit_price": "83.4",
+            "amount": "4837.2"
+          },
+          {
+            "description": "LED work lamp 24V",
+            "quantity": "1",
+            "unit_price": "261.19",
+            "amount": "261.19"
+          },
+          {
+            "description": "Toner cartridge, black, high yield",
+            "quantity": "3",
+            "unit_price": "1427.09",
+            "amount": "4281.27"
+          }
+        ]
+      },
+      "r2_extracted": null
+    }
+  ]
+}
