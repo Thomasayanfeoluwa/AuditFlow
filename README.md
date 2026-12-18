@@ -292,6 +292,12 @@ To solve multi-column PDF text scrambling without weakening Ledgewise's zero-tru
 
 ------
 
+
+
+https://github.com/user-attachments/assets/c0d2db5f-670f-4ed9-a102-14bb608bfee4
+
+
+
 ## Production Observability & Telemetry (LangFuse)
 
 LedgeWise instruments every pipeline run, dual-reader consensus check, and human-in-the-loop pause with **LangFuse v5** tracing, PII/secret redaction, and per-span token/cost tracking:
